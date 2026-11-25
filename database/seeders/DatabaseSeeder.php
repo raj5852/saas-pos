@@ -1,0 +1,36 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
+
+class DatabaseSeeder extends Seeder
+{
+    use WithoutModelEvents;
+
+    /**
+     * Seed the application's database.
+     */
+    public function run(): void
+    {
+        $tenant = Tenant::query()->create([
+            'name' => 'Demo Store',
+        ]);
+
+        User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'admin',
+            'email' => 'admin@admin.com',
+            'password' => 'password',
+        ]);
+
+        $this->callWith(BrandSeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(CategorySeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(UnitSeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(CustomerSeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(SupplierSeeder::class, ['tenantId' => $tenant->id]);
+    }
+}

@@ -1,0 +1,17 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ factoryImport }}
+use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\BelongsToTenant;
+
+class {{ class }} extends Model
+{
+    {{ factory }}
+
+    use BelongsToTenant;
+
+
+    protected $guarded = [];
+}

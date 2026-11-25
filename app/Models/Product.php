@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use App\Services\StockInTextConverter;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+#[Fillable([
+    'product_name',
+    'product_code',
+    'category_id',
+    'brand_id',
+    'unit_id',
+    'sub_unit',
+    'main_unit_name',
+    'sub_unit_name',
+    'unit_operator',
+    'related_by_value',
+    'sale_price',
+    'sub_unit_sale_price',
+    'purchase_cost',
+    'product_details',
+    'product_image',
+])]
+class Product extends Model
+{
+    use BelongsToTenant;
+
+    /**
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<Brand, $this>
+     */
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function subUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'sub_unit');
+    }
+
+    /**
+     * @return HasOne<ProductInventory, $this>
+     */
+    public function inventory(): HasOne
+    {
+        return $this->hasOne(ProductInventory::class);
+    }
+
+    public function hasSubUnitStock(): bool
+    {
+        return filled($this->sub_unit_name)
+            && filled($this->related_by_value);
+    }
+
+    public function convertMainQuantityToSubUnits(int $mainQuantity): int
+    {
+        if (! $this->hasSubUnitStock()) {
+            return $mainQuantity;
+        }
+
+        return $mainQuantity * (int) $this->related_by_value;
+    }
+
+    public function subUnitPriceFromMain(float $mainUnitPrice): ?float
+    {
+        if (! $this->hasSubUnitStock()) {
+            return null;
+        }
+
+        return $mainUnitPrice / (int) $this->related_by_value;
+    }
+
+    public function resolvedSubUnitSalePrice(): ?float
+    {
+        if (! $this->hasSubUnitStock()) {
+            return null;
+        }
+
+        if ($this->sub_unit_sale_price !== null) {
+            return (float) $this->sub_unit_sale_price;
+        }
+
+        return $this->subUnitPriceFromMain((float) $this->sale_price);
+    }
+
+    public static function calculateSubUnitSalePrice(float $mainSalePrice, ?int $relatedByValue): ?float
+    {
+        if (blank($relatedByValue)) {
+            return null;
+        }
+
+        return round($mainSalePrice / $relatedByValue, 2);
+    }
+
+    public function inventoryValueFromMainUnitPrice(float $mainUnitPrice, int $stockQuantity): float
+    {
+        if (! $this->hasSubUnitStock()) {
+            return round($stockQuantity * $mainUnitPrice, 2);
+        }
+
+        $factor = (int) $this->related_by_value;
+
+        return round(($stockQuantity * $mainUnitPrice) / $factor, 2);
+    }
+
+    /**
+     * @return array<string, float|int|string>
+     */
+    public function openingInventoryAttributes(int $mainOpening, int $subOpening): array
+    {
+        $converter = app(StockInTextConverter::class);
+
+        $availableStock = $this->hasSubUnitStock()
+            ? $this->convertMainQuantityToSubUnits($mainOpening) + $subOpening
+            : $mainOpening;
+
+        $stockInText = $converter->fromAvailableStock(
+            $availableStock,
+            $this->main_unit_name,
+            $this->sub_unit_name,
+            $this->related_by_value,
+        );
+
+        $mainSalePrice = (float) $this->sale_price;
+        $mainPurchaseCost = (float) $this->purchase_cost;
+
+        $saleValue = $this->inventoryValueFromMainUnitPrice($mainSalePrice, $availableStock);
+        $purchaseValue = $this->inventoryValueFromMainUnitPrice($mainPurchaseCost, $availableStock);
+
+        $zeroText = '0 '.$this->main_unit_name;
+
+        if ($this->hasSubUnitStock()) {
+            $zeroText = $zeroText.' 0 '.$this->sub_unit_name;
+        }
+
+        $hasOpeningStock = $availableStock > 0;
+
+        return [
+            'purchased' => $hasOpeningStock ? $availableStock : 0,
+            'purchased_in_text' => $hasOpeningStock ? $stockInText : $zeroText,
+            'sold' => 0,
+            'sold_in_text' => $zeroText,
+            'damaged' => 0,
+            'damaged_in_text' => $zeroText,
+            'returned' => 0,
+            'returned_in_text' => $zeroText,
+            'available_stock' => $availableStock,
+            'available_stock_in_text' => $stockInText,
+            'sale_value' => $saleValue,
+            'purchase_value' => $purchaseValue,
+        ];
+    }
+
+    public function recordOpeningStockPurchase(int $mainOpening, int $subOpening): ?Purchase
+    {
+        $converter = app(StockInTextConverter::class);
+
+        $availableStock = $this->hasSubUnitStock()
+            ? $this->convertMainQuantityToSubUnits($mainOpening) + $subOpening
+            : $mainOpening;
+
+        if ($availableStock <= 0) {
+            return null;
+        }
+
+        $supplier = Supplier::query()
+            ->default()
+            ->firstOrFail();
+
+        $lineTotal = $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $availableStock);
+
+        $qtyInText = $converter->fromAvailableStock(
+            $availableStock,
+            $this->main_unit_name,
+            $this->sub_unit_name,
+            $this->related_by_value,
+        );
+
+        $purchase = Purchase::query()->create([
+            'date' => now()->toDateString(),
+            'supplier_id' => $supplier->id,
+            'bill_no' => 0,
+            'payable' => $lineTotal,
+            'paid' => $lineTotal,
+            'due' => 0,
+            'is_opening' => true,
+
+        ]);
+
+        PurchaseDetail::query()->create([
+            'purchase_id' => $purchase->id,
+            'product_id' => $this->id,
+            'quantity_in_sub_units' => $availableStock,
+            'qty_in_text' => $qtyInText,
+            'purchase_rate' => $this->purchase_cost,
+            'net_purchase_rate' => $lineTotal,
+        ]);
+
+        return $purchase;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'related_by_value' => 'integer',
+            'sale_price' => 'decimal:2',
+            'sub_unit_sale_price' => 'decimal:2',
+            'purchase_cost' => 'decimal:2',
+        ];
+    }
+}
