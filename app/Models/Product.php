@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
+use RuntimeException;
 
 #[Fillable([
     'product_name',
@@ -28,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Product extends Model
 {
+    public const PRODUCT_CODE_LENGTH = 10;
+
     use BelongsToTenant;
 
     /**
@@ -105,6 +109,29 @@ class Product extends Model
         }
 
         return $this->subUnitPriceFromMain((float) $this->sale_price);
+    }
+
+    public static function generateProductCode(?int $tenantId = null): string
+    {
+        $tenantId ??= Auth::user()?->tenant_id;
+        $length = self::PRODUCT_CODE_LENGTH;
+        $maxValue = (10 ** $length) - 1;
+
+        for ($attempt = 0; $attempt < 25; $attempt++) {
+            $code = str_pad((string) random_int(0, $maxValue), $length, '0', STR_PAD_LEFT);
+
+            $query = static::query()->where('product_code', $code);
+
+            if ($tenantId !== null) {
+                $query->where('tenant_id', $tenantId);
+            }
+
+            if (! $query->exists()) {
+                return $code;
+            }
+        }
+
+        throw new RuntimeException('Unable to generate a unique product code.');
     }
 
     public static function calculateSubUnitSalePrice(float $mainSalePrice, ?int $relatedByValue): ?float

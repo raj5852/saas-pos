@@ -33,4 +33,15 @@ class ProductInventory extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'sale_value' => 'decimal:2',
+            'purchase_value' => 'decimal:2',
+        ];
+    }
 }

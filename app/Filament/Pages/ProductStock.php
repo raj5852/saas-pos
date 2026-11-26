@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Resources\Products\Tables\ProductStockTable;
+use App\Models\Product;
+use BackedEnum;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
+
+class ProductStock extends Page implements HasTable
+{
+    use InteractsWithTable {
+        makeTable as makeBaseTable;
+    }
+
+    protected static ?string $slug = 'stock';
+
+    protected static ?string $navigationLabel = 'Stock';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
+
+    protected static ?int $navigationSort = 3;
+
+    #[Url(as: 'reordering')]
+    #[Locked]
+    public bool $isTableReordering = false;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
+
+    #[Url(as: 'grouping')]
+    public ?string $tableGrouping = null;
+
+    /**
+     * @var ?string
+     */
+    #[Url(as: 'search')]
+    public $tableSearch = '';
+
+    #[Url(as: 'sort')]
+    public ?string $tableSort = null;
+
+    public function getTitle(): string|Htmlable
+    {
+        return 'Stock';
+    }
+
+    #[Unexposed]
+    public function table(Table $table): Table
+    {
+        return ProductStockTable::configure($table);
+    }
+
+    /**
+     * @return Builder<Product>
+     */
+    #[Unexposed]
+    protected function getTableQuery(): Builder
+    {
+        return Product::query()
+            ->with(['category', 'inventory']);
+    }
+
+    #[Unexposed]
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                EmbeddedTable::make(),
+            ]);
+    }
+}

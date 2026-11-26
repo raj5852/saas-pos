@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Product;
 use App\Models\Unit;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -28,21 +29,44 @@ class ProductForm
                         TextInput::make('product_name')
                             ->required()
                             ->maxLength(255)
-                            ->autofocus()
-                            ->scopedUnique(Product::class, ignoreRecord: true),
+                            ->autofocus(),
                         TextInput::make('product_code')
-                            ->maxLength(255)
+                            ->label('Product code')
+                            ->required()
+                            ->length(Product::PRODUCT_CODE_LENGTH)
+                            ->regex('/^\d{'.Product::PRODUCT_CODE_LENGTH.'}$/')
+                            ->default(fn (): string => Product::generateProductCode())
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Set $set, ?string $state): mixed => $set(
+                                'product_code',
+                                filled($state) ? preg_replace('/\s+/', '', $state) : null,
+                            ))
+                            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state)
+                                ? preg_replace('/\s+/', '', $state)
+                                : null)
+                            ->suffixAction(
+                                Action::make('generateProductCode')
+                                    ->label('Generate')
+                                    ->icon(Heroicon::OutlinedArrowPath)
+                                    ->tooltip('Generate new code')
+                                    ->action(fn (Set $set): mixed => $set(
+                                        'product_code',
+                                        Product::generateProductCode(),
+                                    )),
+                            )
                             ->scopedUnique(Product::class, ignoreRecord: true),
                         Select::make('category_id')
                             ->label('Category')
                             ->relationship('category', 'name')
                             ->searchable()
                             ->preload()
+                            ->columnSpanFull()
                             ->required(),
                         Select::make('brand_id')
                             ->label('Brand')
                             ->relationship('brand', 'name')
                             ->searchable()
+                            ->columnSpanFull()
                             ->preload(),
                         Textarea::make('product_details')
                             ->rows(3)
