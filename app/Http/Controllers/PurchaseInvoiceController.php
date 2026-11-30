@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\SupplierLedgerType;
 use App\Models\Purchase;
@@ -42,7 +43,9 @@ class PurchaseInvoiceController extends Controller
             ->where('type', SupplierLedgerType::Purchase)
             ->value('note');
 
-        return view('a4invoice', [
+        $invoiceView = ($setting->invoice_design ?? InvoiceDesign::A4)->invoiceView();
+
+        return view($invoiceView, [
             'companyName' => $setting->company_name ?: 'Company name',
             'email' => $setting->email,
             'phone' => $setting->phone,

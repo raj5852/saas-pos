@@ -6,9 +6,27 @@ use App\Enums\InvoiceLogoType;
 use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\User;
+use Database\Seeders\SettingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
+
+test('setting seeder creates one demo row for the tenant', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+
+    (new SettingSeeder)->run($tenant->id);
+
+    $setting = Setting::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+
+    expect($setting)->not->toBeNull()
+        ->and($setting->company_name)->toBe('Demo Store')
+        ->and($setting->email)->toBe('shop@demo.test')
+        ->and($setting->currency)->toBe('BDT')
+        ->and($setting->low_stock_quantity)->toBe(10)
+        ->and($setting->invoice_logo_type)->toBe(InvoiceLogoType::Logo)
+        ->and($setting->invoice_design)->toBe(InvoiceDesign::A4)
+        ->and($setting->barcode_type)->toBe(BarcodeType::Single);
+});
 
 test('each tenant receives one settings row with the default choices', function () {
     $firstTenant = Tenant::query()->create(['name' => 'One']);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SupplierLedgerType;
+use App\Enums\TransitionType;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -295,6 +296,127 @@ class Purchase extends Model
             $this->recordWalletUse($supplier, $date, $walletPaid, $note);
 
             return $this;
+        });
+    }
+
+    public function canVoid(): bool
+    {
+        return ! $this->details()
+            ->get()
+            ->contains(fn (PurchaseDetail $detail): bool => (int) $detail->available_main_sub_qty
+                !== (int) $detail->quantity_in_sub_units);
+    }
+
+    public function void(?string $note = null): void
+    {
+        DB::transaction(function () use ($note): void {
+            $this->refreshForUpdate();
+            $this->loadMissing(['details.product']);
+
+            if (! $this->canVoid()) {
+                throw new InvalidArgumentException('Cannot delete: purchase stock has been used.');
+            }
+
+            $supplier = $this->supplier()->firstOrFail();
+            $supplier->refreshForUpdate();
+
+            $voidDate = now()->toDateString();
+            $voidNote = $note ?? 'Purchase voided';
+            $billLabel = 'Purchase #'.$this->bill_no;
+            $payable = round((float) $this->payable, 2);
+
+            foreach ($this->details as $detail) {
+                $detail->update(['available_main_sub_qty' => 0]);
+
+                $product = $detail->product ?? Product::query()->findOrFail($detail->product_id);
+                $product->removePurchasedStock((int) $detail->quantity_in_sub_units);
+            }
+
+            $supplier->ledgers()->create([
+                'date' => $voidDate,
+                'type' => SupplierLedgerType::Purchase,
+                'debit' => $payable,
+                'credit' => 0,
+                'note' => $voidNote.' — '.$billLabel,
+                'ledgerable_type' => $this->getMorphClass(),
+                'ledgerable_id' => $this->id,
+            ]);
+
+            $spentTransitions = Transition::query()
+                ->where('transitionable_type', $this->getMorphClass())
+                ->where('transitionable_id', $this->id)
+                ->where('type', TransitionType::Spent)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($spentTransitions as $transition) {
+                $amount = round((float) $transition->amount, 2);
+
+                if ($amount > 0) {
+                    $account = $transition->account()->lockForUpdate()->firstOrFail();
+                    $account->increment('current_balance', $amount);
+
+                    $supplier->ledgers()->create([
+                        'date' => $voidDate,
+                        'type' => SupplierLedgerType::Receipt,
+                        'debit' => 0,
+                        'credit' => $amount,
+                        'note' => $voidNote.' — '.$billLabel,
+                        'ledgerable_type' => $this->getMorphClass(),
+                        'ledgerable_id' => $this->id,
+                    ]);
+                }
+
+                $transition->delete();
+            }
+
+            $paymentsOnPurchase = $supplier->ledgers()
+                ->where('type', SupplierLedgerType::Payment)
+                ->where('ledgerable_type', $this->getMorphClass())
+                ->where('ledgerable_id', $this->id)
+                ->get();
+
+            foreach ($paymentsOnPurchase as $payment) {
+                $amount = round((float) $payment->debit, 2);
+
+                if ($amount <= 0) {
+                    continue;
+                }
+
+                $supplier->ledgers()->create([
+                    'date' => $voidDate,
+                    'type' => SupplierLedgerType::Receipt,
+                    'debit' => 0,
+                    'credit' => $amount,
+                    'note' => $voidNote.' — '.$billLabel,
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            }
+
+            $walletUsed = round((float) $supplier->ledgers()
+                ->where('type', SupplierLedgerType::Wallet)
+                ->where('ledgerable_type', $this->getMorphClass())
+                ->where('ledgerable_id', $this->id)
+                ->sum('debit'), 2);
+
+            if ($walletUsed > 0) {
+                $supplier->update([
+                    'wallet_balance' => round((float) $supplier->wallet_balance + $walletUsed, 2),
+                ]);
+
+                $supplier->ledgers()->create([
+                    'date' => $voidDate,
+                    'type' => SupplierLedgerType::Wallet,
+                    'debit' => 0,
+                    'credit' => 0,
+                    'note' => $voidNote.' — wallet '.money($walletUsed).' restored for '.$billLabel,
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            }
+
+            $this->delete();
         });
     }
 

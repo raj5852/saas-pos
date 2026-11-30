@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'main_sub_qty_in_text',
     'date',
     'note',
+    'purchase_detail_allocations',
 ])]
 class Damage extends Model
 {
@@ -35,6 +36,7 @@ class Damage extends Model
     {
         return [
             'date' => 'date',
+            'purchase_detail_allocations' => 'array',
         ];
     }
 }

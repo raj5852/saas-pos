@@ -16,4 +16,12 @@ enum InvoiceDesign: string implements HasLabel
             self::PosPrinter => 'Pos printer',
         };
     }
+
+    public function invoiceView(): string
+    {
+        return match ($this) {
+            self::A4 => 'a4invoice',
+            self::PosPrinter => 'pos-invoice',
+        };
+    }
 }

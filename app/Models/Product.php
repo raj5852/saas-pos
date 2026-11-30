@@ -174,8 +174,69 @@ class Product extends Model
                 $this->related_by_value !== null ? (int) $this->related_by_value : null,
             ),
             'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
-            'purchase_value' => $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $available),
+            'purchase_value' => $this->remainingPurchaseValue($available),
         ]);
+    }
+
+    public function removePurchasedStock(int $quantityInSubUnits): void
+    {
+        if ($quantityInSubUnits < 1) {
+            return;
+        }
+
+        $inventory = $this->inventory()->lockForUpdate()->firstOrFail();
+
+        if ($quantityInSubUnits > (int) $inventory->available_stock) {
+            throw new RuntimeException('Cannot remove more stock than is available.');
+        }
+
+        $purchased = (int) $inventory->purchased - $quantityInSubUnits;
+        $available = (int) $inventory->available_stock - $quantityInSubUnits;
+        $converter = app(StockInTextConverter::class);
+
+        $inventory->update([
+            'purchased' => $purchased,
+            'purchased_in_text' => $converter->fromAvailableStock(
+                $purchased,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $this->related_by_value !== null ? (int) $this->related_by_value : null,
+            ),
+            'available_stock' => $available,
+            'available_stock_in_text' => $converter->fromAvailableStock(
+                $available,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $this->related_by_value !== null ? (int) $this->related_by_value : null,
+            ),
+            'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
+            'purchase_value' => $this->remainingPurchaseValue($available),
+        ]);
+    }
+
+    public function remainingPurchaseValue(int $availableStock): float
+    {
+        $details = PurchaseDetail::query()
+            ->where('product_id', $this->id)
+            ->get(['purchase_rate', 'available_main_sub_qty']);
+
+        if ($details->isEmpty()) {
+            return $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $availableStock);
+        }
+
+        $total = 0.0;
+
+        foreach ($details as $detail) {
+            $quantity = (int) $detail->available_main_sub_qty;
+
+            if ($quantity < 1) {
+                continue;
+            }
+
+            $total += $this->inventoryValueFromMainUnitPrice((float) $detail->purchase_rate, $quantity);
+        }
+
+        return round($total, 2);
     }
 
     public function inventoryValueFromMainUnitPrice(float $mainUnitPrice, int $stockQuantity): float
@@ -302,6 +363,12 @@ class Product extends Model
                 'ledgerable_id' => $purchase->id,
             ]);
         }
+
+        $this->inventory()->first()?->update([
+            'purchase_value' => $this->remainingPurchaseValue(
+                (int) $this->inventory()->value('available_stock'),
+            ),
+        ]);
 
         return $purchase;
     }

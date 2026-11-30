@@ -14,6 +14,11 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Models/SupplierLedger.php | .ai/rules/wallet.md |
 | app/Models/CustomerLedger.php | .ai/rules/wallet.md |
 | app/Models/Account.php | .ai/rules/wallet.md |
+| app/Services/ProductDamageRecorder.php | .ai/rules/damage.md |
+| app/Models/Damage.php | .ai/rules/damage.md |
+| app/Models/PurchaseDetail.php | .ai/rules/damage.md |
+| app/Filament/Resources/Damages/** | .ai/rules/damage.md |
+| tests/Feature/ProductDamageTest.php | .ai/rules/damage.md |
 | app/Models/Setting.php | .ai/rules/settings.md |
 | app/Filament/Pages/Settings.php | .ai/rules/settings.md |
 | app/Filament/Pages/Schemas/SettingForm.php | .ai/rules/settings.md |

@@ -136,6 +136,11 @@ class ManagePurchases extends Page implements HasTable
             ->toolbarActions([])
             ->recordActions([
                 ActionGroup::make([
+                    Action::make('invoice')
+                        ->label('Invoice')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->url(fn (Purchase $record): string => route('a4-invoice.show', $record))
+                        ->openUrlInNewTab(),
                     Action::make('addPayment')
                         ->label('Add payment')
                         ->icon(Heroicon::OutlinedBanknotes)
@@ -144,7 +149,38 @@ class ManagePurchases extends Page implements HasTable
                         ->action(function (Purchase $record): void {
                             $this->openDuePayment($record);
                         }),
-                    DeleteAction::make(),
+                    DeleteAction::make()
+                        ->successNotification(null)
+                        ->using(function (Purchase $record): bool {
+                            if (! $record->canVoid()) {
+                                Notification::make()
+                                    ->title(__('You cannot delete this purchase'))
+                                    ->body(__('Every line must still have full batch stock (available quantity equals purchased quantity).'))
+                                    ->danger()
+                                    ->send();
+
+                                return false;
+                            }
+
+                            try {
+                                $record->void();
+                            } catch (InvalidArgumentException $exception) {
+                                Notification::make()
+                                    ->title(__('You cannot delete this purchase'))
+                                    ->body($exception->getMessage())
+                                    ->danger()
+                                    ->send();
+
+                                return false;
+                            }
+
+                            Notification::make()
+                                ->title(__('Purchase deleted'))
+                                ->success()
+                                ->send();
+
+                            return true;
+                        }),
                 ])
                     ->label('Actions')
                     ->button()

@@ -20,7 +20,10 @@ return new class extends Migration
             $table->decimal('purchase_rate', 12, 2);
             $table->decimal('net_purchase_rate', 12, 2);
 
+            $table->integer('damage_main_sub_qty')->nullable();
+            $table->integer('sold_main_sub_qty')->nullable();
 
+            $table->integer('available_main_sub_qty');
             $table->foreignId('tenant_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamps();
         });

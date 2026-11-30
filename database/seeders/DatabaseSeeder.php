@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             'password' => 'password',
         ]);
 
+        $this->callWith(SettingSeeder::class, ['tenantId' => $tenant->id]);
         $this->callWith(BrandSeeder::class, ['tenantId' => $tenant->id]);
         $this->callWith(CategorySeeder::class, ['tenantId' => $tenant->id]);
         $this->callWith(UnitSeeder::class, ['tenantId' => $tenant->id]);

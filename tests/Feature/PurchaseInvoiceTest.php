@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Models\Category;
 use App\Models\Product;
@@ -51,6 +52,26 @@ test('a purchase invoice is hidden from another tenant', function () {
     $this->actingAs($otherUser)
         ->get(route('a4-invoice.show', $purchase))
         ->assertNotFound();
+});
+
+test('a purchase invoice uses the pos layout when invoice design is pos printer', function () {
+    $purchase = purchaseInvoice();
+
+    Setting::current()->update([
+        'invoice_design' => InvoiceDesign::PosPrinter,
+    ]);
+
+    $this->get(route('a4-invoice.show', $purchase))
+        ->assertOk()
+        ->assertSee('Purchase Invoice', false)
+        ->assertSee('w-[80mm]', false)
+        ->assertSee('Demo Shop')
+        ->assertSee('Rahim Traders')
+        ->assertSee('Rice')
+        ->assertSee('Grand Total')
+        ->assertSee('Due')
+        ->assertDontSee('Client Name')
+        ->assertDontSee('Net.A');
 });
 
 test('a guest is sent to the panel login before a purchase invoice', function () {

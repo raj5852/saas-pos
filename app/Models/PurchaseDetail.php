@@ -14,10 +14,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'qty_in_text',
     'purchase_rate',
     'net_purchase_rate',
+    'damage_main_sub_qty',
+    'available_main_sub_qty',
 ])]
 class PurchaseDetail extends Model
 {
     use BelongsToTenant;
+
+    protected static function booted(): void
+    {
+        static::creating(function (PurchaseDetail $detail): void {
+            $detail->available_main_sub_qty = (int) $detail->quantity_in_sub_units;
+        });
+    }
 
     /**
      * @return BelongsTo<Purchase, $this>
@@ -44,6 +53,8 @@ class PurchaseDetail extends Model
             'quantity_in_sub_units' => 'integer',
             'purchase_rate' => 'decimal:2',
             'net_purchase_rate' => 'decimal:2',
+            'damage_main_sub_qty' => 'integer',
+            'available_main_sub_qty' => 'integer',
         ];
     }
 }

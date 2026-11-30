@@ -45,6 +45,7 @@ test('a split purchase pays from accounts and the supplier advance', function ()
     $detail = $purchase->details()->first();
 
     expect($detail?->quantity_in_sub_units)->toBe(5)
+        ->and($detail?->available_main_sub_qty)->toBe(5)
         ->and((float) $detail?->purchase_rate)->toBe(100.0)
         ->and((float) $detail?->net_purchase_rate)->toBe(500.0);
 
@@ -52,7 +53,8 @@ test('a split purchase pays from accounts and the supplier advance', function ()
 
     expect($inventory?->available_stock)->toBe(5)
         ->and($inventory?->purchased)->toBe(5)
-        ->and($inventory?->available_stock_in_text)->toBe('5 Pices');
+        ->and($inventory?->available_stock_in_text)->toBe('5 Pices')
+        ->and((float) $inventory?->purchase_value)->toBe(500.0);
 
     $supplier->refresh();
     $bkash->refresh();
@@ -163,6 +165,43 @@ test('an unpaid purchase keeps the due and leaves the supplier wallet unchanged'
         ->and($supplier->ledgers()->where('type', SupplierLedgerType::Payment)->count())->toBe(0)
         ->and(Transition::query()->where('type', TransitionType::Spent)->count())->toBe(0)
         ->and($product->inventory()->first()?->available_stock)->toBe(5);
+});
+
+test('purchase value uses the bill rate when the product cost is zero', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $supplier = Supplier::query()->create(['name' => 'Rahim Store', 'wallet_balance' => 0]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 100]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'p3',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 5,
+        'purchase_cost' => 0,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(0, 0));
+
+    Purchase::record(
+        supplier: $supplier,
+        date: '2026-11-29',
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 6,
+            'qty_in_text' => '6 Pices',
+            'purchase_rate' => 2,
+            'net_purchase_rate' => 12,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 12]],
+        walletPaid: 0,
+        note: null,
+    );
+
+    expect((float) $product->inventory()->value('purchase_value'))->toBe(12.0);
 });
 
 /**

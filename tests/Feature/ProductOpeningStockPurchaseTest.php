@@ -77,6 +77,7 @@ test('records opening stock purchase under default supplier with no due', functi
         ->and($detail->tenant_id)->toBe($tenant->id)
         ->and($detail->product_id)->toBe($product->id)
         ->and($detail->quantity_in_sub_units)->toBe(24)
+        ->and($detail->available_main_sub_qty)->toBe(24)
         ->and($detail->qty_in_text)->toBe('2 Dozon')
         ->and((float) $detail->purchase_rate)->toBe(40.0)
         ->and((float) $detail->net_purchase_rate)->toBe(80.0);

@@ -3,6 +3,9 @@
 use App\Models\Category;
 use App\Models\Damage;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchaseDetail;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -11,10 +14,45 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+function attachPurchaseBatch(Product $product, int $quantityInSubUnits, string $date, int $billNo): PurchaseDetail
+{
+    $supplier = Supplier::query()->firstOrCreate(
+        [
+            'tenant_id' => $product->tenant_id,
+            'is_default' => true,
+        ],
+        [
+            'name' => 'Default Supplier',
+        ],
+    );
+
+    $purchase = Purchase::query()->create([
+        'date' => $date,
+        'supplier_id' => $supplier->id,
+        'bill_no' => $billNo,
+        'payable' => 0,
+        'paid' => 0,
+        'due' => 0,
+        'is_opening' => false,
+        'tenant_id' => $product->tenant_id,
+    ]);
+
+    return PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => $quantityInSubUnits,
+        'qty_in_text' => 'batch',
+        'purchase_rate' => 40,
+        'net_purchase_rate' => 0,
+        'tenant_id' => $product->tenant_id,
+    ]);
+}
+
 /**
+ * @param  list<int>  $purchaseBatches
  * @return array{0: Product, 1: array<string, mixed>}
  */
-function createProductWithDualUnitInventory(int $availableStock): array
+function createProductWithDualUnitInventory(int $availableStock, array $purchaseBatches = []): array
 {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
@@ -53,11 +91,20 @@ function createProductWithDualUnitInventory(int $availableStock): array
 
     $product->inventory()->create($inventory);
 
+    foreach ($purchaseBatches as $index => $batchQty) {
+        attachPurchaseBatch(
+            $product,
+            $batchQty,
+            sprintf('2026-11-%02d', $index + 1),
+            $index + 1,
+        );
+    }
+
     return [$product->fresh(['inventory']), ['tenant' => $tenant, 'user' => $user]];
 }
 
 test('record damage reduces available stock and increases damaged for dual unit product', function () {
-    [$product] = createProductWithDualUnitInventory(38);
+    [$product] = createProductWithDualUnitInventory(38, [38]);
 
     $recorder = app(ProductDamageRecorder::class);
 
@@ -74,10 +121,17 @@ test('record damage reduces available stock and increases damaged for dual unit 
     $product->inventory?->refresh();
 
     expect($damage)->toBeInstanceOf(Damage::class)
+        ->and($damage->purchase_detail_allocations)->toHaveCount(1)
         ->and($product->inventory?->available_stock)->toBe(24)
         ->and($product->inventory?->available_stock_in_text)->toBe('2 Dozon')
         ->and($product->inventory?->damaged)->toBe(14)
-        ->and($product->inventory?->damaged_in_text)->toBe('1 Dozon 2 Pices');
+        ->and($product->inventory?->damaged_in_text)->toBe('1 Dozon 2 Pices')
+        ->and((float) $product->inventory?->purchase_value)->toBe(80.0);
+
+    $detail = PurchaseDetail::query()->first();
+
+    expect($detail?->available_main_sub_qty)->toBe(24)
+        ->and($detail?->damage_main_sub_qty)->toBe(14);
 });
 
 test('damage quantity from units for single unit product uses main qty only', function () {
@@ -102,6 +156,8 @@ test('damage quantity from units for single unit product uses main qty only', fu
         $product->openingInventoryAttributes(mainOpening: 20, subOpening: 0),
     );
 
+    attachPurchaseBatch($product, 20, '2026-11-01', 1);
+
     $recorder = app(ProductDamageRecorder::class);
 
     expect($recorder->quantityFromUnits($product, 5, 99))->toBe(5)
@@ -124,7 +180,7 @@ test('damage quantity from units for single unit product uses main qty only', fu
 });
 
 test('deleting damage restores available stock and reduces damaged totals', function () {
-    [$product] = createProductWithDualUnitInventory(38);
+    [$product] = createProductWithDualUnitInventory(38, [38]);
 
     $recorder = app(ProductDamageRecorder::class);
 
@@ -152,10 +208,15 @@ test('deleting damage restores available stock and reduces damaged totals', func
         ->and($product->inventory?->available_stock_in_text)->toBe('3 Dozon 2 Pices')
         ->and($product->inventory?->damaged)->toBe(0)
         ->and($product->inventory?->damaged_in_text)->toBe('0 Dozon');
+
+    $detail = PurchaseDetail::query()->first();
+
+    expect($detail?->available_main_sub_qty)->toBe(38)
+        ->and($detail?->damage_main_sub_qty)->toBe(0);
 });
 
 test('record damage throws when quantity exceeds available stock', function () {
-    [$product] = createProductWithDualUnitInventory(10);
+    [$product] = createProductWithDualUnitInventory(10, [10]);
 
     app(ProductDamageRecorder::class)->record($product, [
         'product_id' => $product->id,
@@ -167,3 +228,31 @@ test('record damage throws when quantity exceeds available stock', function () {
         'note' => null,
     ]);
 })->throws(RuntimeException::class, 'Damage quantity exceeds available stock.');
+
+test('damage allocates fifo across purchase detail lines', function () {
+    $perBatch = (5 * 12) + 1;
+
+    [$product] = createProductWithDualUnitInventory($perBatch * 3, [$perBatch, $perBatch, $perBatch]);
+
+    $details = PurchaseDetail::query()->orderBy('id')->get();
+
+    $damage = app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 10,
+        'sub_unit_qty' => 0,
+        'main_sub_qty' => 120,
+        'main_sub_qty_in_text' => '10 Dozon',
+        'date' => now()->toDateString(),
+        'note' => 'Bulk spoilage',
+    ]);
+
+    $details->each->refresh();
+
+    expect($damage->purchase_detail_allocations)->toHaveCount(2)
+        ->and($details[0]->available_main_sub_qty)->toBe(0)
+        ->and($details[0]->damage_main_sub_qty)->toBe($perBatch)
+        ->and($details[1]->available_main_sub_qty)->toBe($perBatch - 59)
+        ->and($details[1]->damage_main_sub_qty)->toBe(59)
+        ->and($details[2]->available_main_sub_qty)->toBe($perBatch)
+        ->and((int) ($details[2]->damage_main_sub_qty ?? 0))->toBe(0);
+});

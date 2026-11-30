@@ -17,20 +17,11 @@
         </style>
     </head>
     <body class="bg-[#eceae6] text-[#1c1917] antialiased print:bg-white">
-        <div class="mx-auto flex w-[210mm] items-center justify-between px-1 py-6 print:hidden">
-            @if ($preview ?? false)
-                <p class="text-sm text-stone-600">Sample items for the layout. Company details come from Settings.</p>
-            @else
-                <span></span>
-            @endif
-            <button
-                type="button"
-                onclick="window.print()"
-                class="rounded-md bg-[#1c1917] px-5 py-2 text-sm font-medium text-white"
-            >
-                Print
-            </button>
-        </div>
+        @if ($preview ?? false)
+            <p class="mx-auto w-[210mm] px-1 py-6 text-sm text-stone-600 print:hidden">
+                Sample items for the layout. Company details come from Settings.
+            </p>
+        @endif
 
         <article class="mx-auto mb-10 flex min-h-[297mm] w-[210mm] flex-col bg-white px-10 py-9 text-[13px] shadow-[0_18px_40px_-28px_rgba(28,25,23,0.55)] print:mb-0 print:shadow-none">
             <header class="flex items-start justify-between gap-8">
@@ -172,5 +163,40 @@
                 </p>
             @endif
         </article>
+
+        <div class="mx-auto mb-12 w-[210mm] space-y-3 px-1 print:hidden">
+            <button
+                type="button"
+                onclick="window.print()"
+                class="flex w-full items-center justify-center gap-2 rounded-md border border-stone-300 bg-stone-100 px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:border-stone-400 hover:bg-stone-200"
+            >
+                <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096 17.52 4.171M6.34 18 5.106 9.75c0-.828.672-1.5 1.5-1.5h11.788c.828 0 1.5.672 1.5 1.5L18.66 18M6.34 18h11.32M9 6h6v3H9V6Z" />
+                </svg>
+                Print
+            </button>
+            @unless ($preview ?? false)
+                <div class="grid grid-cols-2 gap-3">
+                    <a
+                        href="{{ url(\App\Filament\Pages\AddPurchase::getUrl()) }}"
+                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
+                    >
+                        <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                        </svg>
+                        New Purchase
+                    </a>
+                    <a
+                        href="{{ url(\App\Filament\Pages\ManagePurchases::getUrl()) }}"
+                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
+                    >
+                        <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                        </svg>
+                        Purchase List
+                    </a>
+                </div>
+            @endunless
+        </div>
     </body>
 </html>
