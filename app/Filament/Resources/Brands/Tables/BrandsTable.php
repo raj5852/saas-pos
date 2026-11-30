@@ -19,12 +19,22 @@ class BrandsTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('products_count')
+                    ->label('Products')
+                    ->counts('products')
+                    ->numeric()
+                    ->sortable(),
+                TextColumn::make('descriptin')
+                    ->label('Description')
+                    ->placeholder('—')
+                    ->limit(40)
+                    ->wrap(),
                 ImageColumn::make('logo')
                     ->label('Brand logo')
                     ->disk('public')
                     ->square()
                     ->imageHeight(40)
-                    ->defaultImageUrl(asset('images/notfound.jpg')),
+                    ->defaultImageUrl(asset('images/404-product.jpg')),
             ])
             ->defaultSort('name')
             ->filters([

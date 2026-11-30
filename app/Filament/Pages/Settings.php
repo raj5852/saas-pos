@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Pages\Schemas\SettingForm;
+use App\Models\Setting;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Form;
+use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
+
+/**
+ * @property-read Schema $form
+ */
+class Settings extends Page
+{
+    /**
+     * @var array<string, mixed>|null
+     */
+    public ?array $data = [];
+
+    protected static ?string $slug = 'settings';
+
+    protected static ?string $navigationLabel = 'Settings';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
+
+    protected static ?int $navigationSort = 90;
+
+    public function mount(): void
+    {
+        $this->form->fill(Setting::current()->attributesToArray());
+    }
+
+    public function getTitle(): string|Htmlable
+    {
+        return 'Settings';
+    }
+
+    #[Unexposed]
+    public function form(Schema $schema): Schema
+    {
+        return SettingForm::configure($schema)
+            ->statePath('data')
+            ->model(Setting::current());
+    }
+
+    public function save(): void
+    {
+        Setting::current()->update($this->form->getState());
+
+        Notification::make()
+            ->success()
+            ->title('Settings saved')
+            ->send();
+    }
+
+    #[Unexposed]
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Form::make([EmbeddedSchema::make('form')])
+                    ->id('form')
+                    ->livewireSubmitHandler('save')
+                    ->footer([
+                        Actions::make([
+                            Action::make('save')
+                                ->label('Save')
+                                ->submit('save'),
+                        ]),
+                    ]),
+            ]);
+    }
+}

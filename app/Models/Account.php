@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\CustomerLedgerType;
+use App\Enums\SupplierLedgerType;
 use App\Enums\TransitionType;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -89,6 +91,88 @@ class Account extends Model
         });
     }
 
+    public function settleCustomerWallet(Customer $customer, string $paymentType, float $amount, ?string $note = null): void
+    {
+        $signedAmount = Customer::walletBalanceFromPayment($paymentType, $amount);
+
+        $this->settlePartyWallet(
+            $customer,
+            $signedAmount,
+            $note,
+            function (Transition $transition) use ($customer, $signedAmount): void {
+                $amount = abs($signedAmount);
+
+                $customer->ledgers()->create([
+                    'date' => $transition->date,
+                    'type' => $signedAmount > 0 ? CustomerLedgerType::Receipt : CustomerLedgerType::Payment,
+                    'debit' => $signedAmount > 0 ? $amount : 0,
+                    'credit' => $signedAmount < 0 ? $amount : 0,
+                    'note' => $transition->note,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            },
+        );
+    }
+
+    public function settleSupplierWallet(Supplier $supplier, string $paymentType, float $amount, ?string $note = null): void
+    {
+        $signedAmount = Supplier::walletBalanceFromPayment($paymentType, $amount);
+
+        $this->settlePartyWallet(
+            $supplier,
+            $signedAmount,
+            $note,
+            function (Transition $transition) use ($supplier, $signedAmount): void {
+                $amount = abs($signedAmount);
+
+                $supplier->ledgers()->create([
+                    'date' => $transition->date,
+                    'type' => $signedAmount > 0 ? SupplierLedgerType::Receipt : SupplierLedgerType::Payment,
+                    'debit' => $signedAmount < 0 ? $amount : 0,
+                    'credit' => $signedAmount > 0 ? $amount : 0,
+                    'note' => $transition->note,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            },
+        );
+    }
+
+    protected function settlePartyWallet(Customer|Supplier $party, float $signedAmount, ?string $note, ?callable $afterTransition = null): void
+    {
+        if ($signedAmount === 0.0) {
+            return;
+        }
+
+        $note = blank($note) ? null : $note;
+
+        DB::transaction(function () use ($party, $signedAmount, $note, $afterTransition): void {
+            $party->update([
+                'wallet_balance' => round((float) $party->wallet_balance - $signedAmount, 2),
+            ]);
+
+            $absoluteAmount = abs($signedAmount);
+
+            $transition = $this->createTransition(
+                type: $signedAmount > 0 ? TransitionType::Received : TransitionType::Spent,
+                amount: $absoluteAmount,
+                note: $note,
+                transitionable: $party,
+            );
+
+            if ($signedAmount > 0) {
+                $this->increment('current_balance', $absoluteAmount);
+            } else {
+                $this->decrement('current_balance', $absoluteAmount);
+            }
+
+            if ($afterTransition !== null) {
+                $afterTransition($transition);
+            }
+        });
+    }
+
     public function transferFundsTo(Account $destination, float $amount, ?string $note): void
     {
         DB::transaction(function () use ($destination, $amount, $note): void {
@@ -131,14 +215,32 @@ class Account extends Model
         });
     }
 
+    public function spendOnPurchase(Purchase $purchase, float $amount, ?string $note, string $date): Transition
+    {
+        $this->refreshForUpdate();
+
+        $transition = $this->createTransition(
+            type: TransitionType::Spent,
+            amount: $amount,
+            note: $note,
+            transitionable: $purchase,
+            date: $date,
+        );
+
+        $this->decrement('current_balance', $amount);
+
+        return $transition;
+    }
+
     protected function createTransition(
         TransitionType $type,
         float $amount,
         ?string $note,
         ?Model $transitionable = null,
+        ?string $date = null,
     ): Transition {
         $transition = $this->transitions()->make([
-            'date' => now()->toDateString(),
+            'date' => $date ?? now()->toDateString(),
             'amount' => $amount,
             'type' => $type,
             'note' => $note,

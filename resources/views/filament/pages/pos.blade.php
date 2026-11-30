@@ -1,0 +1,820 @@
+@php
+    $inputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500';
+    $cellInputClass = 'block w-full min-w-0 rounded-md border border-[#40c4b4]/70 bg-white px-2 py-1.5 text-center text-sm text-gray-900 focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-[#40c4b4]/50 dark:bg-gray-950 dark:text-white';
+    $headerCellClass = 'border-r border-white/25 px-2 py-2.5 text-center text-sm font-semibold text-white last:border-r-0';
+@endphp
+
+<div
+    class="grid gap-6 lg:grid-cols-12"
+    x-data="{
+        lines: $wire.$entangle('lines', false),
+        barcode: $wire.$entangle('barcodeInput', true),
+        lineLabel(line) {
+            return line?.product_name ?? ''
+        },
+        lineSubTotal(line) {
+            const rate = parseFloat(String(line?.rate ?? '')) || 0
+            const main = parseInt(String(line?.qty_main ?? 0), 10) || 0
+            const sub = parseInt(String(line?.qty_sub ?? 0), 10) || 0
+
+            if (line?.has_sub_unit) {
+                const factor = parseInt(String(line?.related_by_value ?? 1), 10) || 1
+                const totalSub = (main * factor) + sub
+
+                return ((rate * totalSub) / factor).toFixed(2)
+            }
+
+            return (rate * Math.max(1, main)).toFixed(2)
+        },
+        grandTotalFormatted() {
+            if (! Array.isArray(this.lines) || this.lines.length === 0) {
+                return '0.00'
+            }
+
+            return this.lines
+                .reduce((sum, line) => sum + parseFloat(this.lineSubTotal(line)), 0)
+                .toFixed(2)
+        },
+        normalizeLine(index) {
+            const line = this.lines[index]
+
+            if (! line) {
+                return
+            }
+
+            line.rate = Math.max(0, parseFloat(String(line.rate)) || 0).toFixed(2)
+
+            if (line.has_sub_unit) {
+                const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
+                let main = parseInt(String(line.qty_main), 10) || 0
+                let sub = parseInt(String(line.qty_sub), 10) || 0
+                let total = (main * factor) + sub
+
+                if (total < 1) {
+                    total = 1
+                }
+
+                line.qty_main = Math.floor(total / factor)
+                line.qty_sub = total % factor
+            } else {
+                line.qty_main = Math.max(1, parseInt(String(line.qty_main), 10) || 1)
+                line.qty_sub = 0
+            }
+
+            line.sub_total = this.lineSubTotal(line)
+            $wire.syncLineTotals()
+        },
+        clampLineQuantity(index) {
+            const line = this.lines[index]
+
+            if (! line) {
+                return
+            }
+
+            const max = parseInt(String(line.available_stock ?? ''), 10)
+
+            if (! Number.isFinite(max) || max < 1) {
+                return
+            }
+
+            if (line.has_sub_unit) {
+                const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
+                const main = parseInt(String(line.qty_main), 10) || 0
+                const sub = parseInt(String(line.qty_sub), 10) || 0
+                const total = (main * factor) + sub
+
+                if (total <= max) {
+                    return
+                }
+
+                line.qty_main = Math.floor(max / factor)
+                line.qty_sub = max % factor
+
+                return
+            }
+
+            const quantity = parseInt(String(line.qty_main), 10) || 0
+
+            if (quantity > max) {
+                line.qty_main = max
+            }
+        },
+        submitBarcode() {
+            const code = (this.barcode ?? '').trim()
+
+            if (! code) {
+                return
+            }
+
+            $wire.appendProductLineByCode(code).then(() => {
+                this.$nextTick(() => this.$refs.barcodeScan?.focus())
+            })
+        },
+        productQuery: '',
+        productResults: [],
+        productSearchOpen: false,
+        searchProducts() {
+            const query = this.productQuery.trim()
+
+            if (query === '') {
+                this.productResults = []
+                this.productSearchOpen = false
+
+                return
+            }
+
+            $wire.searchProducts(query).then((results) => {
+                this.productResults = Array.isArray(results) ? results : []
+                this.productSearchOpen = this.productResults.length > 0
+            })
+        },
+        selectProduct(productId) {
+            $wire.appendProductLine(Number(productId))
+            this.productQuery = ''
+            this.productResults = []
+            this.productSearchOpen = false
+        },
+        customerQuery: @js($this->selectedCustomerName),
+        customerResults: [],
+        customerSearchOpen: false,
+        openCustomers() {
+            $wire.searchCustomers('').then((results) => {
+                this.customerResults = Array.isArray(results) ? results : []
+                this.customerSearchOpen = this.customerResults.length > 0
+            })
+        },
+        searchCustomers() {
+            $wire.searchCustomers(this.customerQuery).then((results) => {
+                this.customerResults = Array.isArray(results) ? results : []
+                this.customerSearchOpen = this.customerResults.length > 0
+            })
+        },
+        selectCustomer(customer) {
+            this.customerQuery = customer.label
+            this.customerSearchOpen = false
+            $wire.set('customer_id', Number(customer.id))
+            $wire.set('selectedCustomerName', customer.label)
+        },
+    }"
+    x-init="$nextTick(() => $refs.barcodeScan?.focus())"
+    x-on:pos-customer-selected.window="customerQuery = $event.detail.name; customerSearchOpen = false"
+>
+    <div class="space-y-3 lg:col-span-7">
+        <section
+            class="space-y-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-gray-950/5 sm:p-4 dark:bg-gray-900 dark:ring-white/10"
+            aria-label="{{ __('Point of sale cart') }}"
+        >
+            <div class="relative">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-[#40c4b4]">
+                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM9.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 9.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM9.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Z" />
+                    </svg>
+                </span>
+                <input
+                    x-ref="barcodeScan"
+                    type="text"
+                    class="{{ $inputClass }} pl-10"
+                    placeholder="{{ __('Scan Barcode') }}"
+                    autocomplete="off"
+                    x-model="barcode"
+                    x-on:keydown.enter.prevent="submitBarcode()"
+                />
+            </div>
+
+            <div class="relative" x-on:click.outside="productSearchOpen = false">
+                <input
+                    type="text"
+                    class="{{ $inputClass }}"
+                    placeholder="{{ __('Start to write product name...') }}"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    :aria-expanded="productSearchOpen"
+                    x-model="productQuery"
+                    x-on:input.debounce.250ms="searchProducts()"
+                    x-on:focus="productSearchOpen = productResults.length > 0"
+                    x-on:keydown.escape="productSearchOpen = false"
+                    x-on:keydown.enter.prevent="productResults[0] && selectProduct(productResults[0].id)"
+                />
+                <ul
+                    x-show="productSearchOpen"
+                    x-cloak
+                    class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-gray-900"
+                    role="listbox"
+                >
+                    <template x-for="item in productResults" :key="item.id">
+                        <li>
+                            <button
+                                type="button"
+                                class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-[#40c4b4]/10 dark:text-white"
+                                role="option"
+                                x-text="item.label"
+                                x-on:click="selectProduct(item.id)"
+                            ></button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+
+            <input
+                type="date"
+                class="{{ $inputClass }}"
+                value="{{ now()->toDateString() }}"
+            />
+
+            <div class="flex gap-2">
+                <div class="relative min-w-0 flex-1" x-on:click.outside="customerSearchOpen = false">
+                    <input
+                        type="text"
+                        class="{{ $inputClass }}"
+                        placeholder="{{ __('Search customer...') }}"
+                        autocomplete="off"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        :aria-expanded="customerSearchOpen"
+                        x-model="customerQuery"
+                        x-on:focus="openCustomers()"
+                        x-on:input.debounce.250ms="searchCustomers()"
+                        x-on:keydown.escape="customerSearchOpen = false"
+                        x-on:keydown.enter.prevent="customerResults[0] && selectCustomer(customerResults[0])"
+                    />
+                    <ul
+                        x-show="customerSearchOpen"
+                        x-cloak
+                        class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-gray-900"
+                        role="listbox"
+                    >
+                        <template x-for="customer in customerResults" :key="customer.id">
+                            <li>
+                                <button
+                                    type="button"
+                                    class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-[#40c4b4]/10 dark:text-white"
+                                    role="option"
+                                    x-text="customer.label"
+                                    x-on:click="selectCustomer(customer)"
+                                ></button>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <button
+                    type="button"
+                    class="shrink-0 rounded-md bg-[#40c4b4] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#38b3a4] focus:outline-none focus:ring-2 focus:ring-[#40c4b4] focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                    wire:click="openCustomerModal"
+                >
+                    {{ __('Add') }}
+                </button>
+            </div>
+
+            <div class="overflow-hidden rounded-md ring-1 ring-gray-200 dark:ring-white/10">
+                <div
+                    class="flex min-h-[8rem] flex-col items-center justify-center gap-2 bg-white px-4 py-8 text-center dark:bg-gray-900"
+                    x-show="! lines?.length"
+                    x-cloak
+                >
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        {{ __('Scan a barcode or add products to begin.') }}
+                    </p>
+                </div>
+
+                {{-- Mobile: stacked cards --}}
+                <div class="divide-y divide-gray-200 bg-white lg:hidden dark:divide-white/10 dark:bg-gray-900" x-show="lines?.length">
+                    <template x-for="(line, index) in lines" :key="'m-' + line.product_id + '-' + index">
+                        <article class="space-y-3 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <h3 class="min-w-0 flex-1 break-words text-sm font-semibold text-gray-900 dark:text-white" x-text="lineLabel(line)"></h3>
+                                <button
+                                    type="button"
+                                    class="inline-flex shrink-0 rounded p-1 text-[#40c4b4] hover:text-red-600"
+                                    x-on:click="$wire.removeLine(index)"
+                                    aria-label="{{ __('Remove line') }}"
+                                >
+                                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <template x-if="line.has_sub_unit">
+                                    <div class="col-span-2 grid grid-cols-2 gap-2">
+                                        <label class="block">
+                                            <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
+                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                        </label>
+                                        <label class="block">
+                                            <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
+                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                        </label>
+                                    </div>
+                                </template>
+                                <template x-if="! line.has_sub_unit">
+                                    <label class="col-span-2 block">
+                                        <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
+                                        <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                    </label>
+                                </template>
+                                <label class="block">
+                                    <span class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">{{ __('Price') }}</span>
+                                    <input type="text" inputmode="decimal" class="{{ $cellInputClass }}" x-model="line.rate" x-on:blur="normalizeLine(index)" />
+                                </label>
+                                <label class="block">
+                                    <span class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">{{ __('Sub T') }}</span>
+                                    <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="lineSubTotal(line)" readonly tabindex="-1" />
+                                </label>
+                            </div>
+                        </article>
+                    </template>
+                </div>
+
+                {{-- Desktop: table --}}
+                <div class="hidden overflow-x-auto lg:block" x-show="lines?.length">
+                    <table class="w-full min-w-[36rem] table-fixed border-collapse text-sm">
+                        <colgroup>
+                            <col />
+                            <col class="w-[9.5rem]" />
+                            <col class="w-[6.5rem]" />
+                            <col class="w-[6.5rem]" />
+                            <col class="w-12" />
+                        </colgroup>
+                        <thead class="bg-[#40c4b4] text-white">
+                            <tr>
+                                <th scope="col" class="{{ $headerCellClass }} text-start">{{ __('Name') }}</th>
+                                <th scope="col" class="{{ $headerCellClass }}">{{ __('Quantity') }}</th>
+                                <th scope="col" class="{{ $headerCellClass }}">{{ __('Price') }}</th>
+                                <th scope="col" class="{{ $headerCellClass }}">{{ __('Sub T') }}</th>
+                                <th scope="col" class="{{ $headerCellClass }}" aria-label="{{ __('Remove') }}">
+                                    <svg class="mx-auto size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white dark:bg-gray-900">
+                            <template x-for="(line, index) in lines" :key="'d-' + line.product_id + '-' + index">
+                                <tr class="border-t border-gray-100 dark:border-white/10">
+                                    <td class="px-3 py-2 align-middle text-sm font-medium text-gray-900 dark:text-white">
+                                        <span class="break-words" x-text="lineLabel(line)"></span>
+                                    </td>
+                                    <td class="px-2 py-2 align-middle">
+                                        <div class="flex flex-nowrap items-end justify-center gap-1.5" x-show="line.has_sub_unit">
+                                            <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
+                                                <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
+                                                <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                            </label>
+                                            <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
+                                                <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
+                                                <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                            </label>
+                                        </div>
+                                        <label class="mx-auto flex w-16 flex-col items-center gap-0.5" x-show="! line.has_sub_unit">
+                                            <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
+                                            <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                        </label>
+                                    </td>
+                                    <td class="px-2 py-2 align-middle">
+                                        <input type="text" inputmode="decimal" class="{{ $cellInputClass }}" x-model="line.rate" x-on:blur="normalizeLine(index)" />
+                                    </td>
+                                    <td class="px-2 py-2 align-middle">
+                                        <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="lineSubTotal(line)" readonly tabindex="-1" />
+                                    </td>
+                                    <td class="px-1 py-2 text-center align-middle">
+                                        <button type="button" class="rounded p-1 text-[#40c4b4] hover:text-red-600" x-on:click="$wire.removeLine(index)" aria-label="{{ __('Remove line') }}">
+                                            <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex items-center justify-end bg-[#e57373] px-4 py-2.5 text-white dark:bg-[#c62828]">
+                    <p class="text-sm font-medium">
+                        {{ __('Total') }}:
+                        <span class="text-base font-bold" x-text="grandTotalFormatted()">0.00</span>
+                        {{ __('Tk') }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex justify-center pt-1">
+                <button
+                    type="button"
+                    class="inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-md bg-[#40c4b4] px-8 py-2.5 text-sm font-semibold uppercase tracking-wide text-white shadow-sm transition hover:bg-[#38b3a4] focus:outline-none focus:ring-2 focus:ring-[#40c4b4] focus:ring-offset-2 sm:w-auto dark:focus:ring-offset-gray-900"
+                    wire:click="attemptPayment"
+                >
+                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.34 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375M3.75 16.5h12.75m-12.75 0a1.125 1.125 0 0 1-1.125-1.125V6.75m0 0A1.125 1.125 0 0 1 3.75 5.25h12.75M15 16.5v3.375c0 .621.504 1.125 1.125 1.125h.375a1.125 1.125 0 0 0 1.125-1.125V16.5m-3.375 0V6.75" />
+                    </svg>
+                    {{ __('Payment') }}
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <aside class="lg:col-span-5">
+        @php
+            $productPage = $this->productCards();
+        @endphp
+        <section
+            class="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 lg:max-h-[calc(100vh-6rem)] dark:bg-gray-900 dark:ring-white/10"
+            aria-label="{{ __('Products') }}"
+        >
+            <div class="space-y-2 border-b border-gray-200 p-3 dark:border-white/10">
+                <label class="sr-only" for="pos-product-grid-search">{{ __('Search products') }}</label>
+                <input
+                    id="pos-product-grid-search"
+                    type="search"
+                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white"
+                    placeholder="{{ __('Search name or code') }}"
+                    wire:model.live.debounce.300ms="productSearch"
+                />
+                <label class="sr-only" for="pos-product-category">{{ __('Category') }}</label>
+                <select
+                    id="pos-product-category"
+                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white"
+                    wire:model.live="productCategoryId"
+                >
+                    <option value="">{{ __('All categories') }}</option>
+                    @foreach ($this->productCategories() as $category)
+                        <option value="{{ $category['id'] }}">{{ $category['name'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="min-h-0 flex-1 overflow-y-auto p-3">
+                @if ($productPage->isEmpty())
+                    <p class="px-2 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+                        {{ __('No products match this search.') }}
+                    </p>
+                @else
+                    <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+                        @foreach ($productPage as $card)
+                            <button
+                                type="button"
+                                class="flex flex-col items-center rounded-lg border border-gray-200 bg-white px-2 py-3 text-center transition hover:border-[#40c4b4] hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:hover:bg-white/5"
+                                wire:key="pos-product-{{ $card['id'] }}"
+                                wire:click="appendProductLine({{ $card['id'] }})"
+                            >
+                                <span class="mb-2 flex h-16 w-full items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-gray-50 dark:border-white/10 dark:bg-gray-800">
+                                    <img
+                                        src="{{ $card['image_url'] }}"
+                                        alt=""
+                                        class="size-full object-contain"
+                                    />
+                                </span>
+                                <span class="line-clamp-2 text-xs font-medium text-gray-700 dark:text-gray-200">
+                                    {{ $card['name'] }}@if (filled($card['code'])) - {{ $card['code'] }}@endif
+                                </span>
+                                <span class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                    {{ $card['price'] }} {{ __('Tk') }}
+                                </span>
+                                <span class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+                                    {{ __('Stock') }} : {{ $card['stock'] }}
+                                </span>
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            @if ($productPage->hasPages())
+                <nav class="flex items-center justify-between gap-2 border-t border-gray-200 px-3 py-2 dark:border-white/10" aria-label="{{ __('Product pages') }}">
+                    <button
+                        type="button"
+                        class="rounded-md px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-200 dark:hover:bg-white/10"
+                        wire:click="previousPage"
+                        @disabled($productPage->onFirstPage())
+                    >
+                        {{ __('Previous') }}
+                    </button>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                        {{ $productPage->currentPage() }} / {{ $productPage->lastPage() }}
+                    </span>
+                    <button
+                        type="button"
+                        class="rounded-md px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-200 dark:hover:bg-white/10"
+                        wire:click="nextPage"
+                        @disabled(! $productPage->hasMorePages())
+                    >
+                        {{ __('Next') }}
+                    </button>
+                </nav>
+            @endif
+        </section>
+    </aside>
+</div>
+
+@php
+    $modalInputClass = 'block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white';
+@endphp
+
+<div
+    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-8"
+    x-cloak
+    x-show="$wire.showCustomerModal"
+    x-on:keydown.escape.window="$wire.closeCustomerModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pos-add-customer-title"
+>
+    <div
+        class="absolute inset-0 bg-gray-950/50"
+        wire:click="closeCustomerModal"
+    ></div>
+
+    <div
+        class="relative z-10 w-full max-w-lg overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-900"
+        wire:click.stop
+    >
+        <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-white/10">
+            <h2 id="pos-add-customer-title" class="text-lg font-semibold text-gray-950 dark:text-white">
+                {{ __('Add customer') }}
+            </h2>
+            <button
+                type="button"
+                class="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+                wire:click="closeCustomerModal"
+                aria-label="{{ __('Close') }}"
+            >
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form class="space-y-4 px-5 py-4" wire:submit="saveCustomer">
+            <div>
+                <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_name">
+                    {{ __('Customer name') }} <span class="text-red-600">*</span>
+                </label>
+                <input id="new_customer_name" type="text" class="{{ $modalInputClass }}" wire:model="new_customer_name" required />
+                @error('new_customer_name')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_email">
+                    {{ __('Email') }}
+                </label>
+                <input id="new_customer_email" type="email" class="{{ $modalInputClass }}" wire:model="new_customer_email" />
+                @error('new_customer_email')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_address">
+                    {{ __('Address') }}
+                </label>
+                <textarea id="new_customer_address" rows="2" class="{{ $modalInputClass }}" wire:model="new_customer_address"></textarea>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_note">
+                    {{ __('Note') }}
+                </label>
+                <textarea id="new_customer_note" rows="2" class="{{ $modalInputClass }}" wire:model="new_customer_note"></textarea>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_opening_receivable">
+                        {{ __('Opening receivable') }}
+                    </label>
+                    <input id="new_customer_opening_receivable" type="number" min="0" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_receivable" />
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">আগের বাকি। এই টাকা কাস্টমার দোকানকে দেবে।</p>
+                    @error('new_customer_opening_receivable')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_opening_payable">
+                        {{ __('Opening payable') }}
+                    </label>
+                    <input id="new_customer_opening_payable" type="number" min="0" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_payable" />
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">অগ্রিম। এই টাকা দোকান কাস্টমারকে ফেরত দেবে।</p>
+                    @error('new_customer_opening_payable')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-gray-200 pt-4 dark:border-white/10">
+                <button
+                    type="button"
+                    class="rounded-md border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200 dark:border-white/10 dark:bg-gray-800 dark:text-gray-200"
+                    wire:click="closeCustomerModal"
+                >
+                    {{ __('Cancel') }}
+                </button>
+                <button
+                    type="submit"
+                    class="rounded-md bg-[#40c4b4] px-4 py-2 text-sm font-semibold text-white hover:bg-[#38b3a4]"
+                >
+                    {{ __('Save') }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div
+    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-8"
+    x-cloak
+    x-show="$wire.showPaymentModal"
+    x-on:keydown.escape.window="$wire.closePaymentModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pos-payment-title"
+>
+    <div
+        class="absolute inset-0 bg-gray-950/50"
+        wire:click="closePaymentModal"
+    ></div>
+
+    <div
+        class="relative z-10 w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-900"
+        wire:click.stop
+        x-data="{
+            discount: $wire.$entangle('payment_discount', false),
+            payAmount: $wire.$entangle('pay_amount', false),
+            total() {
+                return parseFloat($wire.payment_total_receivable) || 0
+            },
+            discountAmount() {
+                const raw = String(this.discount ?? '').trim()
+                const total = this.total()
+
+                if (raw === '') {
+                    return 0
+                }
+
+                const isPercent = raw.endsWith('%')
+                const numeric = (isPercent ? raw.slice(0, -1) : raw).trim()
+                const value = Number(numeric)
+
+                if (! Number.isFinite(value) || value < 0 || (isPercent && value > 100)) {
+                    return 0
+                }
+
+                if (isPercent) {
+                    return Math.round((total * value / 100) * 100) / 100
+                }
+
+                return Math.round(Math.min(total, value) * 100) / 100
+            },
+            afterDiscount() {
+                return Math.round((this.total() - this.discountAmount()) * 100) / 100
+            },
+            balance() {
+                const paid = Math.max(0, parseFloat(this.payAmount) || 0)
+
+                return Math.round((paid - this.afterDiscount()) * 100) / 100
+            },
+            formatMoney(amount) {
+                const sign = amount < 0 ? '-' : ''
+
+                return '(' + sign + Math.abs(amount).toFixed(2) + ' Tk)'
+            },
+            markPaid() {
+                this.payAmount = this.afterDiscount().toFixed(2)
+            },
+            placeOrder() {
+                $wire.submitOrder(this.discount, this.payAmount)
+            },
+        }"
+    >
+        <div class="flex items-center justify-between px-5 py-4">
+            <h2 id="pos-payment-title" class="text-2xl font-medium text-gray-600 dark:text-gray-200">
+                {{ __('Payment') }}
+            </h2>
+            <button
+                type="button"
+                class="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+                wire:click="closePaymentModal"
+                aria-label="{{ __('Close') }}"
+            >
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="mx-5 overflow-hidden rounded-sm border border-gray-200 text-sm dark:border-white/10">
+            <div class="grid grid-cols-1 border-b border-gray-200 sm:grid-cols-2 dark:border-white/10">
+                <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:border-r sm:border-b-0 dark:border-white/10">
+                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Paying Items:') }}</span>
+                    <span class="text-gray-500 dark:text-gray-300">({{ $this->payment_item_count }})</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 px-4 py-3">
+                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Total Receivable:') }}</span>
+                    <span class="text-gray-500 dark:text-gray-300">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2">
+                <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:border-r sm:border-b-0 dark:border-white/10">
+                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('After Discount :') }}</span>
+                    <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(afterDiscount())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 px-4 py-3">
+                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Balance') }}</span>
+                    <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(balance())">(-{{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-4 px-5 py-5">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_payment_discount">
+                        {{ __('Discount') }}
+                    </label>
+                    <input
+                        id="pos_payment_discount"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="{{ __('50 or 50%') }}"
+                        class="block w-full rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                        x-model="discount"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ __('50 takes 50 Tk off. 50% takes half off.') }}
+                    </p>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_payment_note">
+                        {{ __('Note') }}
+                    </label>
+                    <textarea
+                        id="pos_payment_note"
+                        rows="3"
+                        class="block min-h-[5.25rem] w-full resize-y rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                        wire:model="payment_note"
+                    ></textarea>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_payment_account">
+                        {{ __('Transaction Account') }}
+                    </label>
+                    <select
+                        id="pos_payment_account"
+                        class="block w-full rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                        wire:model="payment_account_id"
+                    >
+                        <option value="">{{ __('Select account') }}</option>
+                        @foreach ($this->paymentAccountOptions() as $accountId => $accountName)
+                            <option value="{{ $accountId }}">{{ $accountName }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_pay_amount">
+                        {{ __('Pay Amount') }}
+                    </label>
+                    <div class="flex">
+                        <input
+                            id="pos_pay_amount"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="{{ __('Pay Amount...') }}"
+                            class="block w-full rounded-l border border-r-0 border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                            x-model="payAmount"
+                        />
+                        <button
+                            type="button"
+                            class="shrink-0 rounded-r bg-[#f5a524] px-4 text-sm font-bold tracking-wide text-white hover:bg-[#e09612]"
+                            x-on:click="markPaid()"
+                        >
+                            {{ __('PAID!') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4">
+                <button
+                    type="button"
+                    class="rounded bg-gray-200 px-5 py-2.5 text-sm font-bold tracking-wide text-gray-600 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100"
+                    wire:click="closePaymentModal"
+                >
+                    {{ __('CANCEL') }}
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded bg-[#2bbbad] px-5 py-2.5 text-sm font-bold tracking-wide text-white hover:bg-[#24a99c]"
+                    x-on:click="placeOrder()"
+                >
+                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                    </svg>
+                    {{ __('ORDER') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

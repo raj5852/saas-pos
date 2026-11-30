@@ -2,12 +2,22 @@
 
 namespace App\Filament\Resources\Suppliers\Tables;
 
+use App\Filament\Pages\SupplierLedgers;
+use App\Models\Account;
+use App\Models\Supplier;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class SuppliersTable
 {
@@ -18,6 +28,10 @@ class SuppliersTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('opening_wallet')
+                    ->label('Wallet Balance')
+                    ->state(fn (Supplier $record): string => $record->openingWalletLabel())
+                    ->color(fn (Supplier $record): string => $record->openingWalletColor()),
                 TextColumn::make('email')
                     ->label('Email address')
                     ->searchable()
@@ -26,12 +40,94 @@ class SuppliersTable
             ])
             ->defaultSort('created_at')
             ->filters([
-                //
-            ])
+                SelectFilter::make('supplier')
+                    ->label('Supplier')
+                    ->options(fn (): array => SupplierLedgerTable::supplierOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Supplier::query()->where('uuid', $value)->value('name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $uuid = $data['value'] ?? null;
+
+                        if (blank($uuid)) {
+                            return $query;
+                        }
+
+                        return $query->where('uuid', $uuid);
+                    }),
+            ], layout: FiltersLayout::AboveContent)
             ->recordActions([
                 ActionGroup::make([
-                    EditAction::make(),
-                    DeleteAction::make(),
+                    Action::make('ledger')
+                        ->label('Ledger')
+                        ->icon(Heroicon::OutlinedBookOpen)
+                        ->url(fn (Supplier $record): string => SupplierLedgers::getUrl([
+                            'filters' => [
+                                'supplier' => ['value' => $record->uuid],
+                            ],
+                        ])),
+                    Action::make('manageWallet')
+                        ->label('Manage wallet')
+                        ->icon(Heroicon::OutlinedBanknotes)
+                        ->modalHeading(fn (Supplier $record): string => $record->name)
+                        ->modalDescription(fn (Supplier $record): string => 'এখন: '.$record->openingWalletLabel())
+                        ->fillForm(fn (Supplier $record): array => $record->walletPaymentForm())
+                        ->schema([
+                            Select::make('payment_type')
+                                ->label('Payment type')
+                                ->options([
+                                    'received' => 'Cash receive — সাপ্লায়ার দেবে',
+                                    'pay' => 'Cash pay — দোকান দেবে',
+                                ])
+                                ->required()
+                                ->native(false),
+                            TextInput::make('amount')
+                                ->label('Amount')
+                                ->numeric()
+                                ->inputMode('decimal')
+                                ->minValue(0)
+                                ->maxValue(9999999999.99)
+                                ->step(0.01)
+                                ->required()
+                                ->live(onBlur: true)
+                                ->prefix('৳'),
+                            Select::make('account_id')
+                                ->label('Account')
+                                ->options(fn (): array => Account::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()
+                                ->native(false)
+                                ->required(),
+                            Textarea::make('note')
+                                ->label('Note')
+                                ->rows(3)
+                                ->maxLength(65535),
+                        ])
+                        ->action(function (Supplier $record, array $data): void {
+                            $amount = round((float) $data['amount'], 2);
+
+                            if ($amount <= 0) {
+                                return;
+                            }
+
+                            $account = Account::query()->findOrFail($data['account_id']);
+
+                            $account->settleSupplierWallet(
+                                $record,
+                                (string) $data['payment_type'],
+                                $amount,
+                                $data['note'] ?? null,
+                            );
+                        })
+                        ->successNotificationTitle('Wallet updated'),
+                    EditAction::make()
+                        ->visible(fn (Supplier $record): bool => ! $record->is_default),
+                    DeleteAction::make()
+                        ->visible(fn (Supplier $record): bool => ! $record->is_default),
                 ])
                     ->label('Actions')
                     ->button()

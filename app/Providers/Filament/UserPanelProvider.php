@@ -28,6 +28,7 @@ class UserPanelProvider extends PanelProvider
             ->default()
             ->id('user')
             ->path('user')
+            ->viteTheme('resources/css/filament/user/theme.css')
             ->login()
             ->colors([
                 'primary' => Color::Amber,

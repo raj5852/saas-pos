@@ -6,8 +6,12 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductInventory;
+use App\Models\Purchase;
+use App\Models\PurchaseDetail;
+use App\Models\SupplierLedger;
 use App\Models\Unit;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -98,8 +102,7 @@ class ProductSeeder extends Seeder
                     : null;
 
                 /** @var Product $product */
-                $product = Product::query()->create([
-                    'tenant_id' => $tenantId,
+                $product = new Product([
                     'product_name' => $item['name'],
                     'product_code' => Product::generateProductCode($tenantId),
                     'category_id' => $categories[$item['category']],
@@ -110,17 +113,41 @@ class ProductSeeder extends Seeder
                     'product_details' => fake()->optional(0.4)->sentence(),
                     ...$unitConfig,
                 ]);
+                $product->tenant_id = $tenantId;
+                $product->save();
 
                 $mainOpening = (int) $item['main'];
                 $subOpening = (int) $item['sub'];
 
-                ProductInventory::query()->create([
-                    'tenant_id' => $tenantId,
+                $inventory = new ProductInventory([
                     'product_id' => $product->id,
                     ...$product->openingInventoryAttributes($mainOpening, $subOpening),
                 ]);
+                $inventory->tenant_id = $tenantId;
+                $inventory->save();
 
-                $product->recordOpeningStockPurchase($mainOpening, $subOpening);
+                Model::setEventDispatcher(app('events'));
+
+                try {
+                    $purchase = $product->recordOpeningStockPurchase($mainOpening, $subOpening);
+                } finally {
+                    Model::unsetEventDispatcher();
+                }
+
+                if ($purchase !== null) {
+                    Purchase::query()->whereKey($purchase->id)->update(['tenant_id' => $tenantId]);
+
+                    PurchaseDetail::query()
+                        ->where('purchase_id', $purchase->id)
+                        ->whereNull('tenant_id')
+                        ->update(['tenant_id' => $tenantId]);
+
+                    SupplierLedger::query()
+                        ->where('ledgerable_type', $purchase->getMorphClass())
+                        ->where('ledgerable_id', $purchase->id)
+                        ->whereNull('tenant_id')
+                        ->update(['tenant_id' => $tenantId]);
+                }
             });
         }
     }

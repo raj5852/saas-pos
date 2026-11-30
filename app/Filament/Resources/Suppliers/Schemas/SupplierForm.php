@@ -39,18 +39,10 @@ class SupplierForm
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->columns(2)
                     ->schema([
-                        TextInput::make('opening_receivable')
-                            ->label('Opening receivable')
-                            ->numeric()
-                            ->inputMode('decimal')
-                            ->minValue(0)
-                            ->maxValue(9999999999.99)
-                            ->step(0.01)
-                            ->default(0)
-                            ->required()
-                            ->prefix('৳'),
                         TextInput::make('opening_payable')
                             ->label('Opening payable')
+                            ->helperText('আগের বাকি। এই টাকা দোকান সাপ্লায়ারকে দেবে।')
+                            ->dehydrated(false)
                             ->numeric()
                             ->inputMode('decimal')
                             ->minValue(0)
@@ -59,6 +51,19 @@ class SupplierForm
                             ->default(0)
                             ->required()
                             ->prefix('৳'),
+                        TextInput::make('opening_receivable')
+                            ->label('Opening receivable')
+                            ->helperText('অগ্রিম। এই টাকা সাপ্লায়ার দোকানকে ফেরত দেবে।')
+                            ->dehydrated(false)
+                            ->numeric()
+                            ->inputMode('decimal')
+                            ->minValue(0)
+                            ->maxValue(9999999999.99)
+                            ->step(0.01)
+                            ->default(0)
+                            ->required()
+                            ->prefix('৳'),
+
                     ])
                     ->hiddenOn('edit'),
             ]);

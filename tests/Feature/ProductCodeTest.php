@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('product code auto generates an eight digit code when missing', function () {
+test('product code auto generates when missing', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
     $category = Category::query()->create(['name' => 'Grocery']);
@@ -25,7 +25,11 @@ test('product code auto generates an eight digit code when missing', function ()
         'purchase_cost' => 5,
     ]);
 
-    expect($product->product_code)->toMatch('/^\d{8}$/');
+    $length = Product::PRODUCT_CODE_LENGTH;
+
+    expect($product->product_code)
+        ->toBeString()
+        ->toMatch('/^\d{'.$length.'}$/');
 });
 
 test('generated product codes are unique within a tenant', function () {
@@ -67,7 +71,7 @@ test('two tenants may use the same product code value', function () {
 
     Product::query()->create([
         'product_name' => 'Tenant A product',
-        'product_code' => '00000001',
+        'product_code' => '0000000001',
         'category_id' => $category->id,
         'unit_id' => $unit->id,
         'sale_price' => 10,
@@ -78,12 +82,12 @@ test('two tenants may use the same product code value', function () {
 
     $productB = Product::query()->create([
         'product_name' => 'Tenant B product',
-        'product_code' => '00000001',
+        'product_code' => '0000000001',
         'category_id' => $category->id,
         'unit_id' => $unit->id,
         'sale_price' => 10,
         'purchase_cost' => 5,
     ]);
 
-    expect($productB->product_code)->toBe('00000001');
+    expect($productB->product_code)->toBe('0000000001');
 });

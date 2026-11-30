@@ -1,0 +1,176 @@
+@php
+    $money = fn (float $amount): string => number_format($amount, 2).' '.$currency;
+@endphp
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Invoice {{ $invoiceNumber }}</title>
+        @fonts
+        @vite(['resources/css/app.css'])
+        <style>
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        </style>
+    </head>
+    <body class="bg-[#eceae6] text-[#1c1917] antialiased print:bg-white">
+        <div class="mx-auto flex w-[210mm] items-center justify-between px-1 py-6 print:hidden">
+            @if ($preview ?? false)
+                <p class="text-sm text-stone-600">Sample items for the layout. Company details come from Settings.</p>
+            @else
+                <span></span>
+            @endif
+            <button
+                type="button"
+                onclick="window.print()"
+                class="rounded-md bg-[#1c1917] px-5 py-2 text-sm font-medium text-white"
+            >
+                Print
+            </button>
+        </div>
+
+        <article class="mx-auto mb-10 flex min-h-[297mm] w-[210mm] flex-col bg-white px-10 py-9 text-[13px] shadow-[0_18px_40px_-28px_rgba(28,25,23,0.55)] print:mb-0 print:shadow-none">
+            <header class="flex items-start justify-between gap-8">
+                <div class="min-w-0">
+                    @if ($showLogo)
+                        <img src="{{ $logoUrl }}" alt="{{ $companyName }}" class="h-16 w-auto max-w-[220px] object-contain object-left">
+                    @endif
+                    @if ($showName)
+                        <h1 class="{{ $showLogo ? 'mt-3' : '' }} text-2xl leading-none font-semibold tracking-tight">
+                            {{ $companyName }}
+                        </h1>
+                    @endif
+                </div>
+                <div class="max-w-[85mm] text-right leading-6 text-stone-800">
+                    @if (filled($address))
+                        <p class="whitespace-pre-line"><span class="text-stone-500">Address:</span> {{ $address }}</p>
+                    @endif
+                    @if (filled($phone))
+                        <p><span class="text-stone-500">Phone:</span> {{ $phone }}</p>
+                    @endif
+                    @if (filled($email))
+                        <p><span class="text-stone-500">Email:</span> {{ $email }}</p>
+                    @endif
+                </div>
+            </header>
+
+            <table class="mt-6 w-full border-collapse border border-stone-400">
+                <tbody>
+                    <tr>
+                        <td class="w-1/2 border border-stone-400 px-3 py-2">
+                            <span class="text-stone-500">Invoice No:</span>
+                            <span class="font-medium tabular-nums">{{ $invoiceNumber }}</span>
+                        </td>
+                        <td class="border border-stone-400 px-3 py-2">
+                            <span class="text-stone-500">Date:</span>
+                            <span class="font-medium">{{ $invoiceDate }}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="border border-stone-400 px-3 py-2">
+                            <span class="text-stone-500">Client Name:</span>
+                            <span class="font-medium">{{ $customer['name'] }}</span>
+                        </td>
+                    </tr>
+                    @if (filled($customer['address'] ?? null))
+                        <tr>
+                            <td colspan="2" class="border border-stone-400 px-3 py-2">
+                                <span class="text-stone-500">Address:</span>
+                                {{ $customer['address'] }}
+                            </td>
+                        </tr>
+                    @endif
+                    @if (filled($customer['phone'] ?? null))
+                        <tr>
+                            <td colspan="2" class="border border-stone-400 px-3 py-2">
+                                <span class="text-stone-500">Mobile:</span>
+                                {{ $customer['phone'] }}
+                            </td>
+                        </tr>
+                    @endif
+                </tbody>
+            </table>
+
+            <table class="mt-4 w-full border-collapse">
+                <thead>
+                    <tr class="bg-stone-100 text-stone-600">
+                        <th class="w-12 border border-stone-400 px-2 py-2 text-center font-medium">#</th>
+                        <th class="border border-stone-400 px-3 py-2 text-left font-medium">Details</th>
+                        <th class="w-24 border border-stone-400 px-3 py-2 text-center font-medium">Qty</th>
+                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">Price</th>
+                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">Net.A</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($lines as $line)
+                        <tr>
+                            <td class="border border-stone-400 px-2 py-2 text-center tabular-nums">{{ $loop->iteration }}</td>
+                            <td class="border border-stone-400 px-3 py-2">{{ $line['item'] }}</td>
+                            <td class="border border-stone-400 px-3 py-2 text-center">{{ $line['qty'] }} {{ $line['unit'] }}</td>
+                            <td class="border border-stone-400 px-3 py-2 text-right tabular-nums">{{ $money($line['rate']) }}</td>
+                            <td class="border border-stone-400 px-3 py-2 text-right tabular-nums">{{ $money($line['amount']) }}</td>
+                        </tr>
+                    @endforeach
+                    @php
+                        $summaryRows = $totals ?? [
+                            'Total' => $subtotal,
+                            'Discount' => $discount,
+                            'Grand Total' => $total,
+                            'Total Paid' => $paid,
+                            'Previous Returned' => $previousReturned,
+                            'Total Due' => $due,
+                        ];
+                    @endphp
+                    @foreach ($summaryRows as $label => $amount)
+                        <tr @class(['font-semibold' => in_array($label, ['Due', 'Total Due'], true)])>
+                            <td colspan="3" class="border-0"></td>
+                            <td @class([
+                                'border border-stone-400 px-3 py-2 text-right',
+                                'text-stone-600' => ! in_array($label, ['Due', 'Total Due'], true),
+                                'bg-stone-900 text-white' => in_array($label, ['Due', 'Total Due'], true),
+                            ])>{{ $label }}:</td>
+                            <td @class([
+                                'border border-stone-400 px-3 py-2 text-right tabular-nums',
+                                'bg-stone-900 font-semibold text-white' => in_array($label, ['Due', 'Total Due'], true),
+                            ])>{{ $money($amount) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+
+            @if ($preview ?? false)
+                <p class="mt-5">
+                    <span class="font-medium">In Word:</span>
+                    {{ $amountInWords }}
+                </p>
+                @if (filled($note))
+                    <p class="mt-3">
+                        <span class="font-medium">Note:</span>
+                        {{ $note }}
+                    </p>
+                @endif
+
+                <div class="mt-auto grid grid-cols-2 gap-16 pt-16">
+                    <div>
+                        <div class="w-52 border-t border-stone-500 pt-2">Customer's Signature</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="ml-auto w-52 border-t border-stone-500 pt-2">Authorized Signature</div>
+                    </div>
+                </div>
+
+                <p class="mt-10 border-t border-stone-200 pt-3 text-center text-xs text-stone-500">
+                    {{ $companyName }}@if (filled($phone)) · {{ $phone }}@endif
+                </p>
+            @else
+                <p class="mt-5">
+                    <span class="font-medium">Note:</span>
+                    {{ $note }}
+                </p>
+            @endif
+        </article>
+    </body>
+</html>

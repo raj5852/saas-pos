@@ -41,6 +41,8 @@ class CustomerForm
                     ->schema([
                         TextInput::make('opening_receivable')
                             ->label('Opening receivable')
+                            ->helperText('আগের বাকি। এই টাকা কাস্টমার দোকানকে দেবে।')
+                            ->dehydrated(false)
                             ->numeric()
                             ->inputMode('decimal')
                             ->minValue(0)
@@ -51,6 +53,8 @@ class CustomerForm
                             ->prefix('৳'),
                         TextInput::make('opening_payable')
                             ->label('Opening payable')
+                            ->helperText('অগ্রিম। এই টাকা দোকান কাস্টমারকে ফেরত দেবে।')
+                            ->dehydrated(false)
                             ->numeric()
                             ->inputMode('decimal')
                             ->minValue(0)

@@ -16,10 +16,11 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->nullable();
             $table->text('address')->nullable();
-            $table->decimal('opening_receivable', 12, 2)->default(0);
-            $table->decimal('opening_payable', 12, 2)->default(0);
+            $table->decimal('wallet_balance', 12, 2)->default(0);
             $table->text('note')->nullable();
             $table->boolean('is_default')->default(false);
+            $table->string('uuid');
+
             $table->foreignId('tenant_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamps();
         });

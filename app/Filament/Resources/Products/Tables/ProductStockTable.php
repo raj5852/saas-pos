@@ -17,7 +17,7 @@ class ProductStockTable
                 ImageColumn::make('product_image')
                     ->label('Image')
                     ->disk('public')
-                    ->defaultImageUrl('/images/notfound.jpg'),
+                    ->defaultImageUrl('/images/404-product.jpg'),
                 TextColumn::make('product_name')
                     ->label('Product')
                     ->description(fn ($record): ?string => filled($record->product_code) ? $record->product_code : null)

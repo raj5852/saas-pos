@@ -21,6 +21,7 @@ return new class extends Migration
             $table->decimal('paid', 12, 2);
             $table->decimal('due', 12, 2);
             $table->boolean('is_opening')->default(false);
+            $table->string('uuid');
 
             $table->foreignId('tenant_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamps();

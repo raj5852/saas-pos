@@ -21,10 +21,11 @@ class CategorySeeder extends Seeder
         ];
 
         foreach ($categories as $name) {
-            Category::query()->create([
+            $category = new Category([
                 'name' => $name,
-                'tenant_id' => $tenantId,
             ]);
+            $category->tenant_id = $tenantId;
+            $category->save();
         }
     }
 }

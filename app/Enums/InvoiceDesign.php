@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Enums;
+
+use Filament\Support\Contracts\HasLabel;
+
+enum InvoiceDesign: string implements HasLabel
+{
+    case A4 = 'a4';
+    case PosPrinter = 'pos_printer';
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::A4 => 'A4',
+            self::PosPrinter => 'Pos printer',
+        };
+    }
+}

@@ -2,9 +2,16 @@
 
 namespace App\Filament\Resources\Customers\Tables;
 
+use App\Filament\Pages\CustomerLedgers;
+use App\Models\Account;
+use App\Models\Customer;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -18,6 +25,10 @@ class CustomersTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('opening_wallet')
+                    ->label('Wallet Balance')
+                    ->state(fn (Customer $record): string => $record->openingWalletLabel())
+                    ->color(fn (Customer $record): string => $record->openingWalletColor()),
                 TextColumn::make('email')
                     ->label('Email address')
                     ->searchable()
@@ -32,6 +43,67 @@ class CustomersTable
 
             ->recordActions([
                 ActionGroup::make([
+                    Action::make('ledger')
+                        ->label('Ledger')
+                        ->icon(Heroicon::OutlinedBookOpen)
+                        ->url(fn (Customer $record): string => CustomerLedgers::getUrl([
+                            'filters' => [
+                                'customer' => ['value' => $record->uuid],
+                            ],
+                        ])),
+                    Action::make('manageWallet')
+                        ->label('Manage wallet')
+                        ->icon(Heroicon::OutlinedBanknotes)
+                        ->modalHeading(fn (Customer $record): string => $record->name)
+                        ->modalDescription(fn (Customer $record): string => 'এখন: '.$record->openingWalletLabel())
+                        ->fillForm(fn (Customer $record): array => $record->walletPaymentForm())
+                        ->schema([
+                            Select::make('payment_type')
+                                ->label('Payment type')
+                                ->options([
+                                    'received' => 'Cash receive — কাস্টমার দেবে',
+                                    'pay' => 'Cash pay — দোকান দেবে',
+                                ])
+                                ->required()
+                                ->native(false),
+                            TextInput::make('amount')
+                                ->label('Amount')
+                                ->numeric()
+                                ->inputMode('decimal')
+                                ->minValue(0)
+                                ->maxValue(9999999999.99)
+                                ->step(0.01)
+                                ->required()
+                                ->live(onBlur: true)
+                                ->prefix('৳'),
+                            Select::make('account_id')
+                                ->label('Account')
+                                ->options(fn (): array => Account::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()
+                                ->native(false)
+                                ->required(),
+                            Textarea::make('note')
+                                ->label('Note')
+                                ->rows(3)
+                                ->maxLength(65535),
+                        ])
+                        ->action(function (Customer $record, array $data): void {
+                            $amount = round((float) $data['amount'], 2);
+
+                            if ($amount <= 0) {
+                                return;
+                            }
+
+                            $account = Account::query()->findOrFail($data['account_id']);
+
+                            $account->settleCustomerWallet(
+                                $record,
+                                (string) $data['payment_type'],
+                                $amount,
+                                $data['note'] ?? null,
+                            );
+                        })
+                        ->successNotificationTitle('Wallet updated'),
                     EditAction::make(),
                     DeleteAction::make(),
                 ])
@@ -40,11 +112,5 @@ class CustomersTable
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
-
-        // ->toolbarActions([
-        //     BulkActionGroup::make([
-        //         DeleteBulkAction::make(),
-        //     ]),
-        // ])
     }
 }

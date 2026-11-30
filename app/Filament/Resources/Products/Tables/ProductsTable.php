@@ -2,12 +2,22 @@
 
 namespace App\Filament\Resources\Products\Tables;
 
+use App\Models\Product;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductsTable
 {
@@ -15,57 +25,94 @@ class ProductsTable
     {
         return $table
             ->columns([
-                TextColumn::make('product_name')
-                    ->searchable(),
+                ImageColumn::make('product_image')
+                    ->label('Image')
+                    ->disk('public')
+                    ->defaultImageUrl('/images/404-product.jpg'),
                 TextColumn::make('product_code')
-                    ->searchable(),
-                TextColumn::make('category_id')
-                    ->numeric()
+                    ->label('Code')
+                    ->searchable()
                     ->sortable(),
-                TextColumn::make('brand_id')
-                    ->numeric()
+                TextColumn::make('product_name')
+                    ->label('Name')
+                    ->wrap()
+                    ->searchable()
                     ->sortable(),
-                TextColumn::make('unit_id')
-                    ->numeric()
+                TextColumn::make('category.name')
+                    ->label('Category')
+                    ->searchable()
                     ->sortable(),
-                TextColumn::make('sub_unit')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('first_opening_stock')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('second_opening_stock')
-                    ->numeric()
+                TextColumn::make('brand.name')
+                    ->label('Brand')
+                    ->placeholder('—')
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('sale_price')
+                    ->label('Price')
                     ->money()
                     ->sortable(),
                 TextColumn::make('purchase_cost')
+                    ->label('Cost')
                     ->money()
                     ->sortable(),
-                ImageColumn::make('product_image'),
-                TextColumn::make('tenant_id')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('product_details')
+                    ->label('Details')
+                    ->placeholder('—')
+                    ->limit(40)
+                    ->wrap(),
             ])
             ->filters([
-                //
-            ])
+                self::textContainsFilter('product_code', 'Product code'),
+                self::textContainsFilter('product_name', 'Product name'),
+                SelectFilter::make('category')
+                    ->label('Category')
+                    ->relationship('category', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('brand')
+                    ->label('Brand')
+                    ->relationship('brand', 'name')
+                    ->searchable()
+                    ->preload(),
+                self::textContainsFilter('product_details', 'Product details'),
+            ], layout: FiltersLayout::AboveContent)
             ->recordActions([
+                Action::make('view')
+                    ->label(__('View'))
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('gray')
+                    ->modalHeading(fn (Product $record): string => $record->product_name)
+                    ->modalWidth(Width::ThreeExtraLarge)
+                    ->modalContent(fn (Product $record) => view('filament.resources.products.product-details-modal', [
+                        'product' => $record->loadMissing(['category', 'brand', 'inventory']),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('Close')),
                 EditAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    // DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function textContainsFilter(string $column, string $label): Filter
+    {
+        return Filter::make($column)
+            ->schema([
+                TextInput::make('value')
+                    ->label($label)
+                    ->placeholder($label)
+                    ->live(onBlur: true),
+            ])
+            ->query(fn (Builder $query, array $data): Builder => $query->containing($column, $data['value'] ?? null))
+            ->indicateUsing(function (array $state) use ($label): array {
+                if (blank($state['value'] ?? null)) {
+                    return [];
+                }
+
+                return [Indicator::make($label.': '.trim((string) $state['value']))];
+            });
     }
 }

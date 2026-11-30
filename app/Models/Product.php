@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\SupplierLedgerType;
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\StockInTextConverter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
+use InvalidArgumentException;
 use RuntimeException;
 
 #[Fillable([
@@ -143,6 +147,37 @@ class Product extends Model
         return round($mainSalePrice / $relatedByValue, 2);
     }
 
+    public function addPurchasedStock(int $quantityInSubUnits): void
+    {
+        if ($quantityInSubUnits < 1) {
+            return;
+        }
+
+        $inventory = $this->inventory()->lockForUpdate()->firstOrFail();
+        $purchased = (int) $inventory->purchased + $quantityInSubUnits;
+        $available = (int) $inventory->available_stock + $quantityInSubUnits;
+        $converter = app(StockInTextConverter::class);
+
+        $inventory->update([
+            'purchased' => $purchased,
+            'purchased_in_text' => $converter->fromAvailableStock(
+                $purchased,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $this->related_by_value !== null ? (int) $this->related_by_value : null,
+            ),
+            'available_stock' => $available,
+            'available_stock_in_text' => $converter->fromAvailableStock(
+                $available,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $this->related_by_value !== null ? (int) $this->related_by_value : null,
+            ),
+            'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
+            'purchase_value' => $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $available),
+        ]);
+    }
+
     public function inventoryValueFromMainUnitPrice(float $mainUnitPrice, int $stockQuantity): float
     {
         if (! $this->hasSubUnitStock()) {
@@ -227,15 +262,16 @@ class Product extends Model
             $this->related_by_value,
         );
 
+        $date = now()->toDateString();
+
         $purchase = Purchase::query()->create([
-            'date' => now()->toDateString(),
+            'date' => $date,
             'supplier_id' => $supplier->id,
-            'bill_no' => 0,
+            'bill_no' => Purchase::nextBillNo(),
             'payable' => $lineTotal,
             'paid' => $lineTotal,
             'due' => 0,
             'is_opening' => true,
-
         ]);
 
         PurchaseDetail::query()->create([
@@ -247,7 +283,56 @@ class Product extends Model
             'net_purchase_rate' => $lineTotal,
         ]);
 
+        if ($lineTotal > 0) {
+            $supplier->ledgers()->create([
+                'date' => $date,
+                'type' => SupplierLedgerType::Purchase,
+                'debit' => 0,
+                'credit' => $lineTotal,
+                'ledgerable_type' => $purchase->getMorphClass(),
+                'ledgerable_id' => $purchase->id,
+            ]);
+
+            $supplier->ledgers()->create([
+                'date' => $date,
+                'type' => SupplierLedgerType::Payment,
+                'debit' => $lineTotal,
+                'credit' => 0,
+                'ledgerable_type' => $purchase->getMorphClass(),
+                'ledgerable_id' => $purchase->id,
+            ]);
+        }
+
         return $purchase;
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     */
+    #[Scope]
+    protected function containing(Builder $query, string $column, ?string $term): void
+    {
+        if (! in_array($column, ['product_code', 'product_name', 'product_details'], true)) {
+            throw new InvalidArgumentException("Unsupported product filter column [{$column}].");
+        }
+
+        if (blank($term)) {
+            return;
+        }
+
+        $escaped = addcslashes(trim($term), '\\%_');
+        $wrapped = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+
+        $query->whereRaw($wrapped.' like ? escape ?', ['%'.$escaped.'%', '\\']);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Product $product): void {
+            if (blank($product->product_code)) {
+                $product->product_code = static::generateProductCode($product->tenant_id);
+            }
+        });
     }
 
     /**

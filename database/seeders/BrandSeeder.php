@@ -20,10 +20,9 @@ class BrandSeeder extends Seeder
         ];
 
         foreach ($brands as $brand) {
-            Brand::query()->create([
-                ...$brand,
-                'tenant_id' => $tenantId,
-            ]);
+            $record = new Brand($brand);
+            $record->tenant_id = $tenantId;
+            $record->save();
         }
     }
 }

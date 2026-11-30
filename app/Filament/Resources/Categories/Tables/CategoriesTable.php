@@ -19,11 +19,16 @@ class CategoriesTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('products_count')
+                    ->label('Products')
+                    ->counts('products')
+                    ->numeric()
+                    ->sortable(),
                 ImageColumn::make('image')
                     ->disk('public')
                     ->square()
                     ->imageHeight(40)
-                    ->defaultImageUrl(asset('images/notfound.jpg')),
+                    ->defaultImageUrl(asset('images/404-product.jpg')),
             ])
             ->defaultSort('name')
             ->filters([

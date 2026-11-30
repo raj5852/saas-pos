@@ -17,6 +17,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
+use UnitEnum;
 
 class ProductStock extends Page implements HasTable
 {
@@ -29,6 +30,8 @@ class ProductStock extends Page implements HasTable
     protected static ?string $navigationLabel = 'Stock';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Sale & Purchase';
 
     protected static ?int $navigationSort = 3;
 
