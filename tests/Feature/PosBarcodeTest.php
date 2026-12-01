@@ -4,6 +4,7 @@ use App\Filament\Pages\Pos;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\Unit;
@@ -148,7 +149,7 @@ test('pos selects the default customer and lists every customer', function () {
     $this->actingAs($user);
 
     $default = Customer::query()->create([
-        'name' => 'Default Customer',
+        'name' => 'Walk-in customer',
         'is_default' => true,
         'tenant_id' => $tenant->id,
     ]);
@@ -163,7 +164,7 @@ test('pos selects the default customer and lists every customer', function () {
     $page->mount();
 
     expect($page->customer_id)->toBe($default->id)
-        ->and($page->selectedCustomerName)->toBe('Default Customer')
+        ->and($page->selectedCustomerName)->toBe('Walk-in customer')
         ->and($page->searchCustomers(null))->toHaveCount(2)
         ->and($page->searchCustomers('Rahim')[0]['label'])->toBe('Rahim Store');
 });
@@ -352,7 +353,13 @@ test('pos payment modal uses the cart total and discount', function () {
     expect($page->showPaymentModal)->toBeTrue()
         ->and($page->payment_item_count)->toBe(1)
         ->and($page->payment_total_receivable)->toBe(40.0)
-        ->and($page->payment_account_id)->toBe($account->id);
+        ->and($page->payment_account_id)->toBe($account->id)
+        ->and($page->payment_rows)->toBe([[
+            'account_id' => (string) $account->id,
+            'amount' => '',
+        ]])
+        ->and($page->customer_advance)->toBe(0.0)
+        ->and($page->use_customer_wallet)->toBeFalse();
 
     $page->payment_discount = '10';
 
@@ -374,7 +381,55 @@ test('pos payment modal uses the cart total and discount', function () {
 
     $page->submitOrder('10%', '36');
 
-    expect($page->showPaymentModal)->toBeFalse();
+    expect($page->showPaymentModal)->toBeTrue()
+        ->and(Order::query()->count())->toBe(0);
+});
+
+test('pos payment uses the customer advance and rejects a wallet amount above it', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $category = Category::query()->create(['name' => 'Grocery', 'tenant_id' => $tenant->id]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices', 'tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Account::query()->create([
+        'name' => 'Cash Counter',
+        'opening_balance' => 0,
+    ]);
+
+    $customer = Customer::query()->create([
+        'name' => 'Rahim Store',
+        'wallet_balance' => -80,
+        'is_default' => true,
+        'tenant_id' => $tenant->id,
+    ]);
+
+    $product = Product::query()->create([
+        'product_name' => 'Lux soap',
+        'product_code' => '0000000013',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 40,
+        'purchase_cost' => 30,
+        'tenant_id' => $tenant->id,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(mainOpening: 5, subOpening: 0));
+
+    $page = new Pos;
+    $page->mount();
+    $page->appendProductLine($product->id);
+    $page->attemptPayment();
+
+    expect($page->customer_id)->toBe($customer->id)
+        ->and($page->customer_advance)->toBe(80.0);
+
+    $page->submitOrder('0', null, $page->payment_rows, '100', true);
+
+    expect($page->showPaymentModal)->toBeTrue()
+        ->and($page->use_customer_wallet)->toBeTrue()
+        ->and($page->wallet_pay_amount)->toBe('100');
 });
 
 test('append product line by code ignores blank input', function () {

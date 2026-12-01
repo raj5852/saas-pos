@@ -215,6 +215,23 @@ class Account extends Model
         });
     }
 
+    public function receiveOnSale(Order $order, float $amount, ?string $note, string $date): Transition
+    {
+        $account = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+        $transition = $account->createTransition(
+            type: TransitionType::Received,
+            amount: $amount,
+            note: $note,
+            transitionable: $order,
+            date: $date,
+        );
+
+        $account->increment('current_balance', $amount);
+
+        return $transition;
+    }
+
     public function spendOnPurchase(Purchase $purchase, float $amount, ?string $note, string $date): Transition
     {
         $this->refreshForUpdate();

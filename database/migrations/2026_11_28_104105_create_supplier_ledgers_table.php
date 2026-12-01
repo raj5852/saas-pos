@@ -20,6 +20,8 @@ return new class extends Migration
             $table->decimal('credit', 12, 2)->default(0);
             $table->text('note')->nullable();
             $table->nullableMorphs('ledgerable');
+            $table->decimal('balance', 12, 2)->default(0);
+
             $table->foreignId('tenant_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamps();
 

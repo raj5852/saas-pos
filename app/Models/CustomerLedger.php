@@ -61,9 +61,10 @@ class CustomerLedger extends Model
     {
         $label = match ($this->type) {
             CustomerLedgerType::Opening => 'Opening balance',
-            CustomerLedgerType::Sale => 'Sale',
+            CustomerLedgerType::Sale => $this->saleParticulars(),
             CustomerLedgerType::Payment => 'Paid to customer',
             CustomerLedgerType::Receipt => 'Received from customer',
+            CustomerLedgerType::Wallet => 'Customer wallet',
         };
 
         if (filled($this->note)) {
@@ -109,13 +110,30 @@ class CustomerLedger extends Model
 
     public function assignRunningBalance(): void
     {
-        $previous = static::query()
+        $previous = round((float) (static::query()
             ->where('customer_id', $this->customer_id)
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->value('balance');
+            ->value('balance') ?? 0), 2);
 
-        $this->balance = round((float) ($previous ?? 0) + (float) $this->credit - (float) $this->debit, 2);
+        if ($this->type === CustomerLedgerType::Wallet) {
+            $this->balance = $previous;
+
+            return;
+        }
+
+        $this->balance = round($previous + (float) $this->credit - (float) $this->debit, 2);
+    }
+
+    protected function saleParticulars(): string
+    {
+        $order = $this->ledgerable;
+
+        if ($order instanceof Order) {
+            return 'Sale #'.$order->invoice_no;
+        }
+
+        return 'Sale';
     }
 
     protected static function moneyLabel(float $amount): string

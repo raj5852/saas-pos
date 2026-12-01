@@ -14,7 +14,7 @@ class CustomerSeeder extends Seeder
     {
         $customers = [
             [
-                'name' => 'Default Customer',
+                'name' => 'Walk-in customer',
                 'email' => null,
                 'address' => null,
                 'wallet_balance' => 0,

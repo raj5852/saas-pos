@@ -178,6 +178,109 @@ class Product extends Model
         ]);
     }
 
+    /**
+     * @return array{allocations: list<array{purchase_detail_id: int, quantity: int}>, cost: float}
+     */
+    public function allocateSoldStock(int $quantityInSubUnits): array
+    {
+        if ($quantityInSubUnits < 1) {
+            throw new RuntimeException('Sale quantity exceeds available stock.');
+        }
+
+        $details = PurchaseDetail::query()
+            ->where('purchase_details.product_id', $this->id)
+            ->where('purchase_details.available_main_sub_qty', '>', 0)
+            ->join('purchases', 'purchases.id', '=', 'purchase_details.purchase_id')
+            ->orderBy('purchases.date')
+            ->orderBy('purchases.id')
+            ->orderBy('purchase_details.id')
+            ->select('purchase_details.*')
+            ->lockForUpdate()
+            ->get();
+
+        if ($details->isEmpty()) {
+            return [
+                'allocations' => [],
+                'cost' => $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $quantityInSubUnits),
+            ];
+        }
+
+        $remaining = $quantityInSubUnits;
+        $allocations = [];
+        $cost = 0.0;
+
+        foreach ($details as $detail) {
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $available = (int) $detail->available_main_sub_qty;
+            $take = min($remaining, $available);
+
+            if ($take < 1) {
+                continue;
+            }
+
+            $detail->update([
+                'available_main_sub_qty' => $available - $take,
+                'sold_main_sub_qty' => (int) $detail->sold_main_sub_qty + $take,
+            ]);
+
+            $allocations[] = [
+                'purchase_detail_id' => $detail->id,
+                'quantity' => $take,
+            ];
+            $cost += $this->inventoryValueFromMainUnitPrice((float) $detail->purchase_rate, $take);
+            $remaining -= $take;
+        }
+
+        if ($remaining > 0) {
+            throw new RuntimeException('Sale quantity exceeds purchase batch stock.');
+        }
+
+        return [
+            'allocations' => $allocations,
+            'cost' => round($cost, 2),
+        ];
+    }
+
+    public function recordSoldStock(int $quantityInSubUnits): void
+    {
+        if ($quantityInSubUnits < 1) {
+            return;
+        }
+
+        $inventory = $this->inventory()->lockForUpdate()->firstOrFail();
+
+        if ($quantityInSubUnits > (int) $inventory->available_stock) {
+            throw new RuntimeException('Sale quantity exceeds available stock.');
+        }
+
+        $sold = (int) $inventory->sold + $quantityInSubUnits;
+        $available = (int) $inventory->available_stock - $quantityInSubUnits;
+        $converter = app(StockInTextConverter::class);
+        $factor = $this->related_by_value !== null ? (int) $this->related_by_value : null;
+
+        $inventory->update([
+            'sold' => $sold,
+            'sold_in_text' => $converter->fromAvailableStock(
+                $sold,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'available_stock' => $available,
+            'available_stock_in_text' => $converter->fromAvailableStock(
+                $available,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
+            'purchase_value' => $this->remainingPurchaseValue($available),
+        ]);
+    }
+
     public function removePurchasedStock(int $quantityInSubUnits): void
     {
         if ($quantityInSubUnits < 1) {

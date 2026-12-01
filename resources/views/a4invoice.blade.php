@@ -17,6 +17,9 @@
         </style>
     </head>
     <body class="bg-[#eceae6] text-[#1c1917] antialiased print:bg-white">
+        @unless ($preview ?? false)
+            @include('partials.purchase-saved-flash')
+        @endunless
         @if ($preview ?? false)
             <p class="mx-auto w-[210mm] px-1 py-6 text-sm text-stone-600 print:hidden">
                 Sample items for the layout. Company details come from Settings.

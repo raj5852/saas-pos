@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'purchase_rate',
     'net_purchase_rate',
     'damage_main_sub_qty',
+    'sold_main_sub_qty',
     'available_main_sub_qty',
 ])]
 class PurchaseDetail extends Model
@@ -54,6 +55,7 @@ class PurchaseDetail extends Model
             'purchase_rate' => 'decimal:2',
             'net_purchase_rate' => 'decimal:2',
             'damage_main_sub_qty' => 'integer',
+            'sold_main_sub_qty' => 'integer',
             'available_main_sub_qty' => 'integer',
         ];
     }

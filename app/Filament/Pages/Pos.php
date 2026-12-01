@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Order;
 use App\Models\Product;
 use App\Services\StockInTextConverter;
 use BackedEnum;
@@ -19,7 +20,9 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\WithPagination;
+use RuntimeException;
 use UnitEnum;
 
 class Pos extends Page
@@ -73,6 +76,19 @@ class Pos extends Page
     public string $payment_note = '';
 
     public ?int $payment_account_id = null;
+
+    /**
+     * @var array<int, array{account_id: string, amount: string}>
+     */
+    public array $payment_rows = [];
+
+    public string $wallet_pay_amount = '';
+
+    public bool $use_customer_wallet = false;
+
+    public float $customer_advance = 0.0;
+
+    public bool $payment_customer_is_default = false;
 
     public string $pay_amount = '';
 
@@ -195,7 +211,7 @@ class Pos extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return __('Point of Sale');
+        return __('');
     }
 
     public function appendProductLineByCode(string $code): void
@@ -450,8 +466,18 @@ class Pos extends Page
         $this->payment_discount = '0';
         $this->payment_note = '';
         $this->pay_amount = '';
+        $this->use_customer_wallet = false;
+        $this->wallet_pay_amount = '';
+        $this->customer_advance = $this->customerAdvance();
+        $this->payment_customer_is_default = (bool) Customer::query()
+            ->whereKey($this->customer_id)
+            ->value('is_default');
         $accountId = Account::query()->orderBy('name')->value('id');
         $this->payment_account_id = $accountId !== null ? (int) $accountId : null;
+        $this->payment_rows = [[
+            'account_id' => $accountId !== null ? (string) $accountId : '',
+            'amount' => '',
+        ]];
         $this->showPaymentModal = true;
     }
 
@@ -523,14 +549,35 @@ class Pos extends Page
         $this->pay_amount = number_format($this->receivableAfterDiscount(), 2, '.', '');
     }
 
-    public function submitOrder(mixed $discount = null, mixed $payAmount = null): void
-    {
+    public function submitOrder(
+        mixed $discount = null,
+        mixed $payAmount = null,
+        ?array $paymentRows = null,
+        ?string $walletPayAmount = null,
+        ?bool $useCustomerWallet = null,
+    ): void {
         if ($discount !== null) {
             $this->payment_discount = (string) $discount;
         }
 
         if ($payAmount !== null) {
             $this->pay_amount = (string) $payAmount;
+        }
+
+        if (is_array($paymentRows)) {
+            $this->payment_rows = array_values($paymentRows);
+        }
+
+        if ($useCustomerWallet !== null) {
+            $this->use_customer_wallet = $useCustomerWallet;
+        }
+
+        if ($walletPayAmount !== null) {
+            $this->wallet_pay_amount = $walletPayAmount;
+        }
+
+        if (! $this->use_customer_wallet) {
+            $this->wallet_pay_amount = '';
         }
 
         if ($this->discountAmount() === null) {
@@ -542,30 +589,223 @@ class Pos extends Page
             return;
         }
 
-        if ($this->pay_amount !== '' && (! is_numeric($this->pay_amount) || (float) $this->pay_amount < 0)) {
+        $message = $this->paymentRowsError();
+
+        if ($message !== null) {
             Notification::make()
-                ->title(__('Pay amount cannot be negative.'))
+                ->title($message)
                 ->danger()
                 ->send();
 
             return;
         }
 
-        if (blank($this->payment_account_id) || ! Account::query()->whereKey($this->payment_account_id)->exists()) {
+        $customer = Customer::query()->find($this->customer_id);
+
+        if ($customer === null) {
             Notification::make()
-                ->title(__('Please select a transaction account'))
+                ->title(__('Please select a customer'))
                 ->danger()
                 ->send();
 
             return;
         }
+
+        $this->syncLineTotals();
+
+        if ($this->lines === []) {
+            Notification::make()
+                ->title(__('Please select product first'))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $note = trim($this->payment_note);
+        $discount = $this->parsedDiscount();
+
+        try {
+            Order::record(
+                customer: $customer,
+                date: now()->toDateString(),
+                lines: array_map(fn (array $line): array => [
+                    'product_id' => (int) $line['product_id'],
+                    'main_sub_qty' => (int) $line['quantity_in_sub_units'],
+                    'qty_in_text' => (string) $line['qty_in_text'],
+                    'price' => (float) $line['rate'],
+                    'net_amount' => (float) $line['sub_total'],
+                ], $this->lines),
+                payments: $this->cashPayments(),
+                walletPaid: $this->walletPayAmount(),
+                discount: $discount['value'],
+                isFlatDiscount: $discount['is_flat'],
+                discountAmount: $discount['amount'],
+                note: $note === '' ? null : $note,
+            );
+        } catch (InvalidArgumentException|RuntimeException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->lines = [];
+        $this->payment_discount = '0';
+        $this->payment_note = '';
+        $this->payment_rows = [];
+        $this->wallet_pay_amount = '';
+        $this->use_customer_wallet = false;
+        $this->pay_amount = '';
+        $this->closePaymentModal();
 
         Notification::make()
-            ->title(__('Sale save will be added in the next step'))
+            ->title(__('Sale saved'))
             ->success()
             ->send();
+    }
 
-        $this->closePaymentModal();
+    public function customerAdvance(): float
+    {
+        if ($this->customer_id === null) {
+            return 0.0;
+        }
+
+        $balance = (float) Customer::query()->whereKey($this->customer_id)->value('wallet_balance');
+
+        return round(max(0, -$balance), 2);
+    }
+
+    private function paymentRowsError(): ?string
+    {
+        $seen = [];
+
+        foreach ($this->payment_rows as $row) {
+            $amount = $this->paymentAmount($row['amount'] ?? null);
+
+            if ($amount === null) {
+                return __('Enter a valid amount');
+            }
+
+            $accountId = (int) ($row['account_id'] ?? 0);
+
+            if ($amount === 0.0) {
+                continue;
+            }
+
+            if ($accountId < 1 || ! Account::query()->whereKey($accountId)->exists()) {
+                return __('Please select a transaction account');
+            }
+
+            if (array_key_exists($accountId, $seen)) {
+                return __('Each account can be used once');
+            }
+
+            $seen[$accountId] = $amount;
+        }
+
+        if ($this->use_customer_wallet && $this->paymentAmount($this->wallet_pay_amount) === null) {
+            return __('Enter a valid amount');
+        }
+
+        $walletPaid = $this->walletPayAmount();
+
+        if (round(array_sum($seen) + $walletPaid, 2) > $this->receivableAfterDiscount()) {
+            return __('Pay amount cannot exceed the amount due');
+        }
+
+        if ($walletPaid > $this->customerAdvance()) {
+            return __('Customer wallet payment cannot exceed the advance');
+        }
+
+        $receivable = $this->receivableAfterDiscount();
+        $paid = round(array_sum($seen) + $walletPaid, 2);
+
+        if (round($receivable - $paid, 2) > 0 && $this->payment_customer_is_default) {
+            return __('Walk-in customer does not support due.');
+        }
+
+        return null;
+    }
+
+    private function paymentAmount(mixed $amount): ?float
+    {
+        if ($amount === null || $amount === '') {
+            return 0.0;
+        }
+
+        if (! is_numeric($amount)) {
+            return null;
+        }
+
+        $value = round((float) $amount, 2);
+
+        if ($value < 0 || $value > 9999999999.99) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    private function walletPayAmount(): float
+    {
+        if (! $this->use_customer_wallet) {
+            return 0.0;
+        }
+
+        return round(max(0, (float) $this->wallet_pay_amount), 2);
+    }
+
+    /**
+     * @return array{value: ?float, is_flat: ?bool, amount: float}
+     */
+    private function parsedDiscount(): array
+    {
+        $raw = trim($this->payment_discount);
+        $amount = $this->discountAmount() ?? 0.0;
+
+        if ($raw === '') {
+            return [
+                'value' => null,
+                'is_flat' => null,
+                'amount' => $amount,
+            ];
+        }
+
+        $isPercent = str_ends_with($raw, '%');
+        $numeric = $isPercent ? trim(substr($raw, 0, -1)) : $raw;
+
+        return [
+            'value' => (float) $numeric,
+            'is_flat' => ! $isPercent,
+            'amount' => $amount,
+        ];
+    }
+
+    /**
+     * @return array<int, array{account_id: int, amount: float}>
+     */
+    private function cashPayments(): array
+    {
+        $payments = [];
+
+        foreach ($this->payment_rows as $row) {
+            $amount = $this->paymentAmount($row['amount'] ?? null) ?? 0.0;
+            $accountId = (int) ($row['account_id'] ?? 0);
+
+            if ($amount === 0.0 || $accountId < 1) {
+                continue;
+            }
+
+            $payments[] = [
+                'account_id' => $accountId,
+                'amount' => $amount,
+            ];
+        }
+
+        return $payments;
     }
 
     /**

@@ -9,6 +9,14 @@
     x-data="{
         lines: $wire.$entangle('lines', false),
         barcode: $wire.$entangle('barcodeInput', true),
+        cartTotal: '0.00',
+        init() {
+            this.syncCartTotal()
+            this.$watch('lines', () => this.syncCartTotal())
+        },
+        syncCartTotal() {
+            this.cartTotal = this.grandTotalFormatted()
+        },
         lineLabel(line) {
             return line?.product_name ?? ''
         },
@@ -62,7 +70,21 @@
             }
 
             line.sub_total = this.lineSubTotal(line)
+            this.syncCartTotal()
             $wire.syncLineTotals()
+        },
+        refreshLineMoney(index) {
+            this.clampLineQuantity(index)
+            const line = this.lines[index]
+
+            if (! line) {
+                this.syncCartTotal()
+
+                return
+            }
+
+            line.sub_total = this.lineSubTotal(line)
+            this.syncCartTotal()
         },
         clampLineQuantity(index) {
             const line = this.lines[index]
@@ -299,18 +321,18 @@
                                     <div class="col-span-2 grid grid-cols-2 gap-2">
                                         <label class="block">
                                             <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
-                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                         </label>
                                         <label class="block">
                                             <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
-                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                         </label>
                                     </div>
                                 </template>
                                 <template x-if="! line.has_sub_unit">
                                     <label class="col-span-2 block">
                                         <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
-                                        <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                        <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                     </label>
                                 </template>
                                 <label class="block">
@@ -319,7 +341,7 @@
                                 </label>
                                 <label class="block">
                                     <span class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">{{ __('Sub T') }}</span>
-                                    <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="lineSubTotal(line)" readonly tabindex="-1" />
+                                    <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="line.sub_total" readonly tabindex="-1" />
                                 </label>
                             </div>
                         </article>
@@ -356,26 +378,30 @@
                                         <span class="break-words" x-text="lineLabel(line)"></span>
                                     </td>
                                     <td class="px-2 py-2 align-middle">
-                                        <div class="flex flex-nowrap items-end justify-center gap-1.5" x-show="line.has_sub_unit">
-                                            <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
-                                                <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
-                                                <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
+                                        <template x-if="line.has_sub_unit">
+                                            <div class="flex flex-nowrap items-end justify-center gap-1.5">
+                                                <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
+                                                    <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
+                                                    <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                                </label>
+                                                <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
+                                                    <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
+                                                    <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                                </label>
+                                            </div>
+                                        </template>
+                                        <template x-if="! line.has_sub_unit">
+                                            <label class="mx-auto flex w-16 flex-col items-center gap-0.5">
+                                                <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
+                                                <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                             </label>
-                                            <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
-                                                <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
-                                                <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
-                                            </label>
-                                        </div>
-                                        <label class="mx-auto flex w-16 flex-col items-center gap-0.5" x-show="! line.has_sub_unit">
-                                            <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
-                                            <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="clampLineQuantity(index)" x-on:blur="normalizeLine(index)" />
-                                        </label>
+                                        </template>
                                     </td>
                                     <td class="px-2 py-2 align-middle">
                                         <input type="text" inputmode="decimal" class="{{ $cellInputClass }}" x-model="line.rate" x-on:blur="normalizeLine(index)" />
                                     </td>
                                     <td class="px-2 py-2 align-middle">
-                                        <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="lineSubTotal(line)" readonly tabindex="-1" />
+                                        <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="line.sub_total" readonly tabindex="-1" />
                                     </td>
                                     <td class="px-1 py-2 text-center align-middle">
                                         <button type="button" class="rounded p-1 text-[#40c4b4] hover:text-red-600" x-on:click="$wire.removeLine(index)" aria-label="{{ __('Remove line') }}">
@@ -393,7 +419,7 @@
                 <div class="flex items-center justify-end bg-[#e57373] px-4 py-2.5 text-white dark:bg-[#c62828]">
                     <p class="text-sm font-medium">
                         {{ __('Total') }}:
-                        <span class="text-base font-bold" x-text="grandTotalFormatted()">0.00</span>
+                        <span class="text-base font-bold" x-text="cartTotal">0.00</span>
                         {{ __('Tk') }}
                     </p>
                 </div>
@@ -406,7 +432,7 @@
                     wire:click="attemptPayment"
                 >
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.34 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375M3.75 16.5h12.75m-12.75 0a1.125 1.125 0 0 1-1.125-1.125V6.75m0 0A1.125 1.125 0 0 1 3.75 5.25h12.75M15 16.5v3.375c0 .621.504 1.125 1.125 1.125h.375a1.125 1.125 0 0 0 1.125-1.125V16.5m-3.375 0V6.75" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.34 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />
                     </svg>
                     {{ __('Payment') }}
                 </button>
@@ -640,10 +666,24 @@
         class="relative z-10 w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-900"
         wire:click.stop
         x-data="{
+            rows: $wire.$entangle('payment_rows', false),
+            walletAmount: $wire.$entangle('wallet_pay_amount', false),
+            useWallet: $wire.$entangle('use_customer_wallet', false),
             discount: $wire.$entangle('payment_discount', false),
-            payAmount: $wire.$entangle('pay_amount', false),
+            walkInCustomer: $wire.$entangle('payment_customer_is_default', false),
+            saving: false,
+            init() {
+                this.$watch('useWallet', (use) => {
+                    if (! use) {
+                        this.walletAmount = ''
+                    }
+                })
+            },
             total() {
-                return parseFloat($wire.payment_total_receivable) || 0
+                return Math.round((parseFloat($wire.payment_total_receivable) || 0) * 100) / 100
+            },
+            advance() {
+                return Math.round((parseFloat($wire.customer_advance) || 0) * 100) / 100
             },
             discountAmount() {
                 const raw = String(this.discount ?? '').trim()
@@ -670,21 +710,92 @@
             afterDiscount() {
                 return Math.round((this.total() - this.discountAmount()) * 100) / 100
             },
-            balance() {
-                const paid = Math.max(0, parseFloat(this.payAmount) || 0)
+            cashPaid() {
+                return this.rows.reduce((sum, row) => sum + Math.max(0, parseFloat(row.amount) || 0), 0)
+            },
+            walletPaid() {
+                if (! this.useWallet) {
+                    return 0
+                }
 
-                return Math.round((paid - this.afterDiscount()) * 100) / 100
+                return Math.max(0, parseFloat(this.walletAmount) || 0)
+            },
+            due() {
+                const total = this.afterDiscount()
+                const paid = Math.round((this.cashPaid() + this.walletPaid()) * 100) / 100
+
+                return Math.round((total - Math.min(total, paid)) * 100) / 100
             },
             formatMoney(amount) {
-                const sign = amount < 0 ? '-' : ''
-
-                return '(' + sign + Math.abs(amount).toFixed(2) + ' Tk)'
+                return '(' + Math.abs(amount).toFixed(2) + ' Tk)'
             },
-            markPaid() {
-                this.payAmount = this.afterDiscount().toFixed(2)
+            payFull() {
+                const accountId = this.rows[0]?.account_id ?? ''
+                this.useWallet = false
+                this.walletAmount = ''
+                this.rows = [{ account_id: accountId, amount: this.afterDiscount().toFixed(2) }]
+            },
+            fillDue(index) {
+                let other = 0
+
+                this.rows.forEach((row, rowIndex) => {
+                    if (rowIndex === index) {
+                        return
+                    }
+
+                    other += Math.max(0, parseFloat(row.amount) || 0)
+                })
+
+                const remaining = Math.max(0, Math.round((this.afterDiscount() - other - this.walletPaid()) * 100) / 100)
+                this.rows[index].amount = remaining.toFixed(2)
+            },
+            applyAdvance() {
+                const room = Math.max(0, Math.round((this.afterDiscount() - this.cashPaid()) * 100) / 100)
+                const amount = Math.min(this.advance(), room)
+                this.walletAmount = amount > 0 ? amount.toFixed(2) : ''
+            },
+            addRow() {
+                this.rows.push({ account_id: '', amount: '' })
+            },
+            removeRow(index) {
+                if (this.rows.length < 2) {
+                    return
+                }
+
+                this.rows.splice(index, 1)
+            },
+            clampAmount(value) {
+                if (value === '' || value === null) {
+                    return ''
+                }
+
+                const amount = parseFloat(String(value))
+
+                if (! Number.isFinite(amount) || amount < 0 || amount > 9999999999.99) {
+                    return ''
+                }
+
+                return amount.toFixed(2)
             },
             placeOrder() {
-                $wire.submitOrder(this.discount, this.payAmount)
+                if (this.saving) {
+                    return
+                }
+
+                this.saving = true
+
+                $wire.submitOrder(
+                    this.discount,
+                    null,
+                    this.rows.map((row) => ({
+                        account_id: row.account_id ?? '',
+                        amount: String(row.amount ?? ''),
+                    })),
+                    this.useWallet ? String(this.walletAmount ?? '') : '',
+                    Boolean(this.useWallet),
+                ).finally(() => {
+                    this.saving = false
+                })
             },
         }"
     >
@@ -721,11 +832,22 @@
                     <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(afterDiscount())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3">
-                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Balance') }}</span>
-                    <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(balance())">(-{{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                    <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Still to pay') }}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(due())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                        <button
+                            type="button"
+                            class="rounded bg-[#f5a524] px-2.5 py-1 text-xs font-bold tracking-wide text-white hover:bg-[#e09612]"
+                            x-on:click="payFull()"
+                        >
+                            {{ __('PAID!') }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
+
+       
 
         <div class="space-y-4 px-5 py-5">
             <div class="grid gap-4 sm:grid-cols-2">
@@ -756,41 +878,96 @@
                         wire:model="payment_note"
                     ></textarea>
                 </div>
-                <div>
-                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_payment_account">
-                        {{ __('Transaction Account') }}
-                    </label>
-                    <select
-                        id="pos_payment_account"
-                        class="block w-full rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
-                        wire:model="payment_account_id"
-                    >
-                        <option value="">{{ __('Select account') }}</option>
-                        @foreach ($this->paymentAccountOptions() as $accountId => $accountName)
-                            <option value="{{ $accountId }}">{{ $accountName }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-2 block text-sm text-gray-600 dark:text-gray-200" for="pos_pay_amount">
-                        {{ __('Pay Amount') }}
-                    </label>
-                    <div class="flex">
+            </div>
+
+            @php
+                $accounts = $this->paymentAccountOptions();
+                $accountFieldClass = 'block min-w-0 flex-1 rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white';
+                $amountFieldClass = 'block w-32 shrink-0 appearance-none rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+            @endphp
+
+            <div class="space-y-3">
+                <p class="text-sm font-semibold text-gray-600 dark:text-gray-200">{{ __('Pay from accounts') }}</p>
+
+                <template x-for="(row, index) in rows" :key="index">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select class="{{ $accountFieldClass }}" x-model="row.account_id">
+                            <option value="">{{ __('Select account') }}</option>
+                            @foreach ($accounts as $accountId => $accountName)
+                                <option value="{{ $accountId }}">{{ $accountName }}</option>
+                            @endforeach
+                        </select>
                         <input
-                            id="pos_pay_amount"
                             type="number"
                             min="0"
                             step="0.01"
-                            placeholder="{{ __('Pay Amount...') }}"
-                            class="block w-full rounded-l border border-r-0 border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
-                            x-model="payAmount"
+                            class="{{ $amountFieldClass }}"
+                            placeholder="0.00"
+                            x-model="row.amount"
+                            x-on:blur="row.amount = clampAmount(row.amount)"
                         />
                         <button
                             type="button"
-                            class="shrink-0 rounded-r bg-[#f5a524] px-4 text-sm font-bold tracking-wide text-white hover:bg-[#e09612]"
-                            x-on:click="markPaid()"
+                            class="shrink-0 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:bg-gray-900 dark:text-gray-200"
+                            x-on:click="fillDue(index)"
                         >
-                            {{ __('PAID!') }}
+                            {{ __('Fill due') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="shrink-0 rounded border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-red-400/30 dark:bg-gray-900"
+                            x-cloak
+                            x-show="rows.length > 1"
+                            x-on:click="removeRow(index)"
+                        >
+                            {{ __('Delete') }}
+                        </button>
+                    </div>
+                </template>
+
+                @if (count($accounts) > 1)
+                    <button
+                        type="button"
+                        class="text-sm font-semibold text-[#2f9f93] hover:text-[#257f76]"
+                        x-on:click="addRow()"
+                    >
+                        {{ __('Add another account') }}
+                    </button>
+                @endif
+            </div>
+
+            <div class="space-y-2" x-cloak x-show="advance() > 0">
+                <label class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-200">
+                    <input
+                        type="checkbox"
+                        class="size-4 rounded border-gray-300 text-[#2bbbad] focus:ring-[#2bbbad]"
+                        x-model="useWallet"
+                    />
+                    {{ __('Customer wallet') }}
+                </label>
+
+                <div x-cloak x-show="useWallet" class="space-y-2 pl-6">
+                    <p class="text-sm text-gray-500 dark:text-gray-300">
+                        {{ __('Available advance') }}: <span x-text="advance().toFixed(2)"></span> {{ __('Tk') }}
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <input
+                            id="pos_wallet_pay_amount"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            class="{{ $amountFieldClass }}"
+                            placeholder="0.00"
+                            x-model="walletAmount"
+                            x-on:blur="walletAmount = clampAmount(walletAmount)"
+                        />
+                        <button
+                            type="button"
+                            class="shrink-0 rounded bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                            x-on:click="applyAdvance()"
+                            x-bind:disabled="advance() <= 0"
+                        >
+                            {{ __('Use advance') }}
                         </button>
                     </div>
                 </div>
@@ -806,8 +983,9 @@
                 </button>
                 <button
                     type="button"
-                    class="inline-flex items-center gap-2 rounded bg-[#2bbbad] px-5 py-2.5 text-sm font-bold tracking-wide text-white hover:bg-[#24a99c]"
+                    class="inline-flex items-center gap-2 rounded bg-[#2bbbad] px-5 py-2.5 text-sm font-bold tracking-wide text-white hover:bg-[#24a99c] disabled:cursor-not-allowed disabled:opacity-60"
                     x-on:click="placeOrder()"
+                    x-bind:disabled="saving"
                 >
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />

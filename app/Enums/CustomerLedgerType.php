@@ -8,4 +8,5 @@ enum CustomerLedgerType: string
     case Sale = 'sale';
     case Payment = 'payment';
     case Receipt = 'receipt';
+    case Wallet = 'wallet';
 }

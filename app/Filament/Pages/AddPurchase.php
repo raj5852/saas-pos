@@ -404,10 +404,10 @@ class AddPurchase extends Page
         $this->payment_rows = [];
         $this->closePaymentModal();
 
-        Notification::make()
-            ->title(__('Purchase #:bill saved', ['bill' => $purchase->bill_no]))
-            ->success()
-            ->send();
+        session()->flash(
+            'purchase_saved',
+            __('Purchase #:bill saved', ['bill' => $purchase->bill_no]),
+        );
 
         $this->redirectRoute('a4-invoice.show', $purchase);
     }

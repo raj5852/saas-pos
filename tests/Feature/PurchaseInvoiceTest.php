@@ -15,6 +15,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+test('a purchase invoice shows the save confirmation flash once', function () {
+    $purchase = purchaseInvoice();
+    $message = __('Purchase #:bill saved', ['bill' => $purchase->bill_no]);
+
+    $this->withSession(['purchase_saved' => $message])
+        ->get(route('a4-invoice.show', $purchase))
+        ->assertOk()
+        ->assertSee($message, false);
+});
+
 test('a purchase invoice uses the a4 layout and the purchase uuid', function () {
     $purchase = purchaseInvoice();
 

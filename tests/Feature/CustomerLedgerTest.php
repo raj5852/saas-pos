@@ -18,7 +18,7 @@ test('the customer seeder writes an opening ledger for each non-zero balance', f
 
     $receivable = Customer::query()->where('name', 'Rahim Store')->first();
     $payable = Customer::query()->where('name', 'Karim Traders')->first();
-    $default = Customer::query()->where('name', 'Default Customer')->first();
+    $default = Customer::query()->where('name', 'Walk-in customer')->first();
 
     expect($receivable->tenant_id)->toBe($tenant->id)
         ->and($receivable->uuid)->not->toBeEmpty()
@@ -108,7 +108,7 @@ test('a zero opening customer balance writes no ledger row', function () {
     $this->actingAs($user);
 
     $customer = Customer::query()->create([
-        'name' => 'Default Customer',
+        'name' => 'Walk-in customer',
         'wallet_balance' => 0,
     ]);
 
