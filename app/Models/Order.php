@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\CustomerLedgerType;
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\StockInTextConverter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 #[Fillable([
     'date',
@@ -254,6 +256,291 @@ class Order extends Model
 
             return $order;
         });
+    }
+
+    /**
+     * @param  array<int, array{account_id: int, amount: float}>  $payments
+     */
+    public function payDue(array $payments, float $walletPaid, string $date, ?string $note): self
+    {
+        return DB::transaction(function () use ($payments, $walletPaid, $date, $note): self {
+            $this->refreshForUpdate();
+
+            $customer = $this->customer()->firstOrFail();
+            $customer->refreshForUpdate();
+
+            $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $date) {
+                throw new InvalidArgumentException('Enter a valid payment date');
+            }
+
+            if ($note !== null && mb_strlen($note) > 1000) {
+                throw new InvalidArgumentException('Note is too long');
+            }
+
+            if (! is_finite($walletPaid) || $walletPaid < 0 || $walletPaid > 9999999999.99) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            $seenAccounts = [];
+
+            foreach ($payments as $payment) {
+                $amount = (float) ($payment['amount'] ?? -1);
+                $accountId = (int) ($payment['account_id'] ?? 0);
+
+                if (! is_finite($amount) || $amount < 0 || $amount > 9999999999.99) {
+                    throw new InvalidArgumentException('Enter a valid amount');
+                }
+
+                if ($amount <= 0) {
+                    continue;
+                }
+
+                if (array_key_exists($accountId, $seenAccounts)) {
+                    throw new InvalidArgumentException('Each account can be used once');
+                }
+
+                $seenAccounts[$accountId] = $amount;
+            }
+
+            $due = round((float) $this->due, 2);
+            $cashPaid = round(array_sum($seenAccounts), 2);
+            $walletPaid = round(max(0, $walletPaid), 2);
+            $advance = round(max(0, -1 * (float) $customer->wallet_balance), 2);
+            $paying = round($cashPaid + $walletPaid, 2);
+
+            if ($due <= 0) {
+                throw new InvalidArgumentException('This invoice has no due');
+            }
+
+            if ($paying <= 0) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            if ($walletPaid > $advance) {
+                throw new InvalidArgumentException('Customer wallet payment cannot exceed the advance');
+            }
+
+            if ($paying > $due) {
+                throw new InvalidArgumentException('Pay amount cannot exceed the amount due');
+            }
+
+            $remaining = round($due - $paying, 2);
+
+            $this->update([
+                'paid' => round((float) $this->paid + $paying, 2),
+                'due' => $remaining,
+                'is_paid' => $remaining === 0.0,
+            ]);
+
+            if ($walletPaid > 0) {
+                $customer->update([
+                    'wallet_balance' => round((float) $customer->wallet_balance + $walletPaid, 2),
+                ]);
+            }
+
+            foreach ($seenAccounts as $accountId => $amount) {
+                $account = Account::query()->findOrFail($accountId);
+                $transition = $account->receiveOnSale($this, $amount, $note, $date);
+
+                $customer->ledgers()->create([
+                    'date' => $date,
+                    'type' => CustomerLedgerType::Receipt,
+                    'debit' => $amount,
+                    'credit' => 0,
+                    'note' => $note,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            }
+
+            $this->recordWalletUse($customer, $date, $walletPaid, $note);
+
+            return $this;
+        });
+    }
+
+    /**
+     * @param  array<int, array{order_detail_id: int, main_sub_qty: int}>  $lines
+     */
+    public function recordReturn(array $lines, bool $refundCash, float $cashAmount, ?int $accountId): ReturnList
+    {
+        return DB::transaction(function () use ($lines, $refundCash, $cashAmount, $accountId): ReturnList {
+            $this->refreshForUpdate();
+
+            $customer = $this->customer()->firstOrFail();
+            $customer->refreshForUpdate();
+
+            if ($lines === []) {
+                throw new InvalidArgumentException('Enter a valid quantity');
+            }
+
+            if (! is_finite($cashAmount) || $cashAmount < 0 || $cashAmount > 9999999999.99) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            $prepared = [];
+            $claimed = [];
+            $total = 0.0;
+
+            foreach ($lines as $line) {
+                $detailId = (int) ($line['order_detail_id'] ?? 0);
+                $quantity = (int) ($line['main_sub_qty'] ?? 0);
+
+                if ($quantity < 1 || $quantity > 999_999) {
+                    throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                $detail = $this->details()->whereKey($detailId)->lockForUpdate()->first();
+
+                if ($detail === null) {
+                    throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                $claimed[$detail->id] = ($claimed[$detail->id] ?? 0) + $quantity;
+                $alreadyReturned = (int) ReturnListProduct::query()
+                    ->where('order_detail_id', $detail->id)
+                    ->sum('main_sub_unit');
+
+                if ($claimed[$detail->id] > (int) $detail->main_sub_qty - $alreadyReturned) {
+                    throw new InvalidArgumentException('Return quantity exceeds the sold quantity.');
+                }
+
+                $amount = $this->chargedReturnAmount($detail, $quantity);
+                $total += $amount;
+
+                $prepared[$detail->id] = [
+                    'detail' => $detail,
+                    'quantity' => ($prepared[$detail->id]['quantity'] ?? 0) + $quantity,
+                    'amount' => round(($prepared[$detail->id]['amount'] ?? 0) + $amount, 2),
+                ];
+            }
+
+            $total = round($total, 2);
+            $cash = $refundCash ? round($cashAmount, 2) : 0.0;
+            $due = round((float) $this->due, 2);
+            $refundable = round(max(0, $total - $due), 2);
+
+            if ($cash > $refundable) {
+                throw new InvalidArgumentException('Cash refund cannot exceed the paid amount.');
+            }
+
+            if ($customer->is_default && $refundable > 0 && $cash !== $refundable) {
+                throw new InvalidArgumentException('Walk-in return must be paid back in cash.');
+            }
+
+            if ($cash > 0 && ($accountId === null || $accountId < 1 || ! Account::query()->whereKey($accountId)->exists())) {
+                throw new InvalidArgumentException('Please select a transaction account');
+            }
+
+            $advance = round($refundable - $cash, 2);
+            $date = now()->toDateString();
+
+            $returnList = ReturnList::query()->create([
+                'order_id' => $this->id,
+                'customer_id' => $customer->id,
+                'sale_date' => $this->date->toDateString(),
+                'discount' => 0,
+                'total' => $total,
+                'cash_refunded' => $cash,
+                'wallet_amount' => $advance,
+            ]);
+
+            $restoredCost = 0.0;
+            $converter = app(StockInTextConverter::class);
+
+            foreach ($prepared as $line) {
+                /** @var OrderDetail $detail */
+                $detail = $line['detail'];
+                $product = $detail->product()->lockForUpdate()->firstOrFail();
+
+                try {
+                    $restoredCost += $product->restoreSoldBatches($detail, $line['quantity']);
+                    $product->recordReturnedStock($line['quantity']);
+                } catch (RuntimeException $exception) {
+                    throw new InvalidArgumentException($exception->getMessage());
+                }
+
+                $returnList->products()->create([
+                    'product_id' => $product->id,
+                    'order_detail_id' => $detail->id,
+                    'main_sub_unit' => $line['quantity'],
+                    'total_in_text' => $converter->fromAvailableStock(
+                        $line['quantity'],
+                        (string) $product->main_unit_name,
+                        $product->sub_unit_name,
+                        $product->related_by_value !== null ? (int) $product->related_by_value : null,
+                    ),
+                    'amount' => $line['amount'],
+                ]);
+            }
+
+            $productReturned = round((float) $this->product_returned + $total, 2);
+            $dueLeft = round(max(0, $due - $total), 2);
+            $purchaseCost = round(max(0, (float) $this->purchase_cost - $restoredCost), 2);
+
+            $this->update([
+                'product_returned' => $productReturned,
+                'due' => $dueLeft,
+                'is_paid' => $dueLeft === 0.0,
+                'purchase_cost' => $purchaseCost,
+                'profit' => round(((float) $this->receivable - $productReturned) - $purchaseCost, 2),
+            ]);
+
+            if ($advance > 0) {
+                $customer->update([
+                    'wallet_balance' => round((float) $customer->wallet_balance - $advance, 2),
+                ]);
+            }
+
+            $customer->ledgers()->create([
+                'date' => $date,
+                'type' => CustomerLedgerType::Return,
+                'debit' => $total,
+                'credit' => 0,
+                'ledgerable_type' => $returnList->getMorphClass(),
+                'ledgerable_id' => $returnList->id,
+            ]);
+
+            if ($cash > 0) {
+                $account = Account::query()->findOrFail($accountId);
+                $transition = $account->refundOnReturn($returnList, $cash, $date);
+
+                $customer->ledgers()->create([
+                    'date' => $date,
+                    'type' => CustomerLedgerType::Payment,
+                    'debit' => 0,
+                    'credit' => $cash,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            }
+
+            return $returnList;
+        });
+    }
+
+    public function chargedShare(): float
+    {
+        $gross = round((float) $this->receivable + (float) $this->discount_amount, 2);
+
+        if ($gross <= 0.0) {
+            return 0.0;
+        }
+
+        return (float) $this->receivable / $gross;
+    }
+
+    public function chargedReturnAmount(OrderDetail $detail, int $quantity): float
+    {
+        $product = $detail->product;
+        $hasSubUnit = filled($product?->sub_unit_name) && (int) $product?->related_by_value > 0;
+        $shelf = $hasSubUnit
+            ? (float) $detail->price * $quantity / max(1, (int) $product->related_by_value)
+            : (float) $detail->price * $quantity;
+
+        return round($shelf * $this->chargedShare(), 2);
     }
 
     private function recordWalletUse(Customer $customer, string $date, float $walletPaid, ?string $note): void

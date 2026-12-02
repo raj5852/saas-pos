@@ -206,13 +206,19 @@ class Purchase extends Model
     /**
      * @param  array<int, array{account_id: int, amount: float}>  $payments
      */
-    public function payDue(array $payments, float $walletPaid, ?string $note): self
+    public function payDue(array $payments, float $walletPaid, string $date, ?string $note): self
     {
-        return DB::transaction(function () use ($payments, $walletPaid, $note): self {
+        return DB::transaction(function () use ($payments, $walletPaid, $date, $note): self {
             $this->refreshForUpdate();
 
             $supplier = $this->supplier()->firstOrFail();
             $supplier->refreshForUpdate();
+
+            $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $date) {
+                throw new InvalidArgumentException('Enter a valid payment date');
+            }
 
             if ($note !== null && mb_strlen($note) > 1000) {
                 throw new InvalidArgumentException('Note is too long');
@@ -264,8 +270,6 @@ class Purchase extends Model
             if ($paying > $due) {
                 throw new InvalidArgumentException('Pay amount cannot exceed total payable');
             }
-
-            $date = now()->toDateString();
 
             $this->update([
                 'paid' => round((float) $this->paid + $paying, 2),

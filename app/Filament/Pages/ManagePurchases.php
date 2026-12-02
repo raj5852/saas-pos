@@ -73,6 +73,8 @@ class ManagePurchases extends Page implements HasTable
 
     public float $supplier_advance = 0.0;
 
+    public string $payment_date = '';
+
     public string $payment_note = '';
 
     public bool $use_supplier_wallet = false;
@@ -202,6 +204,7 @@ class ManagePurchases extends Page implements HasTable
         $this->due_payment_purchase_id = $purchase->id;
         $this->due_payment_total = $due;
         $this->supplier_advance = round(max(0, (float) $purchase->supplier?->wallet_balance), 2);
+        $this->payment_date = now()->toDateString();
         $this->payment_note = '';
         $this->use_supplier_wallet = false;
         $this->wallet_pay_amount = '';
@@ -266,6 +269,7 @@ class ManagePurchases extends Page implements HasTable
             $purchase->payDue(
                 payments: $this->cashPayments(),
                 walletPaid: $this->walletPayAmount(),
+                date: $this->payment_date,
                 note: blank($this->payment_note) ? null : $this->payment_note,
             );
         } catch (InvalidArgumentException $exception) {
@@ -302,6 +306,10 @@ class ManagePurchases extends Page implements HasTable
 
     public function duePaymentError(Purchase $purchase): ?string
     {
+        if ($this->paymentDateError() !== null) {
+            return __('Enter a valid payment date');
+        }
+
         if (mb_strlen($this->payment_note) > 1000) {
             return __('Note is too long');
         }
@@ -391,6 +399,17 @@ class ManagePurchases extends Page implements HasTable
         }
 
         return round(max(0, (float) $this->wallet_pay_amount), 2);
+    }
+
+    private function paymentDateError(): ?string
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $this->payment_date);
+
+        if ($date === false || $date->format('Y-m-d') !== $this->payment_date) {
+            return __('Enter a valid payment date');
+        }
+
+        return null;
     }
 
     private function paymentAmount(mixed $value): ?float

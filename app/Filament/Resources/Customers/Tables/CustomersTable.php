@@ -14,7 +14,10 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class CustomersTable
 {
@@ -38,8 +41,27 @@ class CustomersTable
             ])
             ->defaultSort('created_at')
             ->filters([
-                //
-            ])
+                SelectFilter::make('customer')
+                    ->label('Customer')
+                    ->options(fn (): array => CustomerLedgerTable::customerOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Customer::query()->where('uuid', $value)->value('name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $uuid = $data['value'] ?? null;
+
+                        if (blank($uuid)) {
+                            return $query;
+                        }
+
+                        return $query->where('uuid', $uuid);
+                    }),
+            ], layout: FiltersLayout::AboveContent)
 
             ->recordActions([
                 ActionGroup::make([

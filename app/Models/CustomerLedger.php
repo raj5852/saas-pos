@@ -64,6 +64,7 @@ class CustomerLedger extends Model
             CustomerLedgerType::Sale => $this->saleParticulars(),
             CustomerLedgerType::Payment => 'Paid to customer',
             CustomerLedgerType::Receipt => 'Received from customer',
+            CustomerLedgerType::Return => $this->returnParticulars(),
             CustomerLedgerType::Wallet => 'Customer wallet',
         };
 
@@ -134,6 +135,21 @@ class CustomerLedger extends Model
         }
 
         return 'Sale';
+    }
+
+    protected function returnParticulars(): string
+    {
+        $returnList = $this->ledgerable;
+
+        if ($returnList instanceof ReturnList) {
+            $invoice = $returnList->order?->invoice_no;
+
+            if ($invoice !== null) {
+                return 'Return #'.$invoice;
+            }
+        }
+
+        return 'Return';
     }
 
     protected static function moneyLabel(float $amount): string

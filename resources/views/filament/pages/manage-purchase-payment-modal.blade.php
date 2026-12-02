@@ -169,18 +169,32 @@
                 </div>
             </div>
 
-            <div>
-                <label class="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="due_payment_note">
-                    {{ __('Note') }}
-                </label>
-                <textarea
-                    id="due_payment_note"
-                    rows="3"
-                    class="{{ $inputClass }} min-h-[5.5rem] resize-y"
-                    maxlength="1000"
-                    placeholder="{{ __('Enter Note (Optional)') }}"
-                    wire:model="payment_note"
-                ></textarea>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div class="sm:w-44 sm:shrink-0">
+                    <label class="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="purchase_due_payment_date">
+                        {{ __('Date') }}
+                    </label>
+                    <input
+                        id="purchase_due_payment_date"
+                        type="date"
+                        class="{{ $inputClass }}"
+                        wire:model="payment_date"
+                    />
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <label class="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="due_payment_note">
+                        {{ __('Note') }}
+                    </label>
+                    <textarea
+                        id="due_payment_note"
+                        rows="1"
+                        class="{{ $inputClass }} resize-y"
+                        maxlength="1000"
+                        placeholder="{{ __('Enter Note (Optional)') }}"
+                        wire:model="payment_note"
+                    ></textarea>
+                </div>
             </div>
 
             <div class="space-y-3">

@@ -21,6 +21,7 @@ test('a later payment reduces the due and records the cash on the supplier and a
 
     $page = new ManagePurchases;
     $page->openDuePayment($purchase);
+    $page->payment_date = '2026-11-20';
     $page->submitDuePayment([['account_id' => $bkash->id, 'amount' => '200']], '', false);
 
     $purchase->refresh();
@@ -34,6 +35,8 @@ test('a later payment reduces the due and records the cash on the supplier and a
         ->and((float) $supplier->ledgers()->where('type', SupplierLedgerType::Payment)->value('debit'))->toBe(200.0)
         ->and((float) $bkash->current_balance)->toBe(800.0)
         ->and(Transition::query()->where('type', TransitionType::Spent)->count())->toBe(1)
+        ->and($supplier->ledgers()->where('type', SupplierLedgerType::Payment)->first()->date->toDateString())->toBe('2026-11-20')
+        ->and(Transition::query()->where('type', TransitionType::Spent)->first()->date->toDateString())->toBe('2026-11-20')
         ->and($page->showDuePaymentModal)->toBeFalse();
 });
 
@@ -45,6 +48,7 @@ test('supplier advance pays part of the due and records the wallet use', functio
 
     $page = new ManagePurchases;
     $page->due_payment_purchase_id = $purchase->id;
+    $page->payment_date = now()->toDateString();
     $page->submitDuePayment([['account_id' => $bkash->id, 'amount' => '0']], '50', true);
 
     $purchase->refresh();
@@ -64,6 +68,7 @@ test('a due payment above the due is not saved', function () {
 
     $page = new ManagePurchases;
     $page->due_payment_purchase_id = $purchase->id;
+    $page->payment_date = now()->toDateString();
     $page->submitDuePayment([['account_id' => $bkash->id, 'amount' => '600']], '', false);
 
     $purchase->refresh();
@@ -103,7 +108,7 @@ function duePurchase(object $test, float $wallet, float $cash): array
 
     $purchase = Purchase::record(
         supplier: $supplier,
-        date: '2026-11-29',
+        date: now()->toDateString(),
         lines: [[
             'product_id' => $product->id,
             'quantity_in_sub_units' => 5,

@@ -232,6 +232,23 @@ class Account extends Model
         return $transition;
     }
 
+    public function refundOnReturn(ReturnList $returnList, float $amount, string $date): Transition
+    {
+        $this->refreshForUpdate();
+
+        $transition = $this->createTransition(
+            type: TransitionType::Spent,
+            amount: $amount,
+            note: null,
+            transitionable: $returnList,
+            date: $date,
+        );
+
+        $this->decrement('current_balance', $amount);
+
+        return $transition;
+    }
+
     public function spendOnPurchase(Purchase $purchase, float $amount, ?string $note, string $date): Transition
     {
         $this->refreshForUpdate();
