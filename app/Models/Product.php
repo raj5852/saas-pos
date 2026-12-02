@@ -281,6 +281,43 @@ class Product extends Model
         ]);
     }
 
+    public function restoreSoldStock(int $quantityInSubUnits): void
+    {
+        if ($quantityInSubUnits < 1) {
+            return;
+        }
+
+        $inventory = $this->inventory()->lockForUpdate()->firstOrFail();
+
+        if ($quantityInSubUnits > (int) $inventory->sold) {
+            throw new RuntimeException('Void quantity exceeds the sold quantity.');
+        }
+
+        $sold = (int) $inventory->sold - $quantityInSubUnits;
+        $available = (int) $inventory->available_stock + $quantityInSubUnits;
+        $converter = app(StockInTextConverter::class);
+        $factor = $this->related_by_value !== null ? (int) $this->related_by_value : null;
+
+        $inventory->update([
+            'sold' => $sold,
+            'sold_in_text' => $converter->fromAvailableStock(
+                $sold,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'available_stock' => $available,
+            'available_stock_in_text' => $converter->fromAvailableStock(
+                $available,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
+            'purchase_value' => $this->remainingPurchaseValue($available),
+        ]);
+    }
+
     public function recordReturnedStock(int $quantityInSubUnits): void
     {
         if ($quantityInSubUnits < 1) {
@@ -326,16 +363,23 @@ class Product extends Model
         ]);
     }
 
-    public function restoreSoldBatches(OrderDetail $detail, int $quantityInSubUnits): float
+    /**
+     * @return array{cost: float, allocations: list<array{purchase_detail_id: int, quantity: int}>}
+     */
+    public function restoreSoldBatches(OrderDetail $detail, int $quantityInSubUnits): array
     {
         $allocations = $detail->purchase_detail_allocations ?? [];
 
         if ($allocations === []) {
-            return $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $quantityInSubUnits);
+            return [
+                'cost' => $this->inventoryValueFromMainUnitPrice((float) $this->purchase_cost, $quantityInSubUnits),
+                'allocations' => [],
+            ];
         }
 
         $remaining = $quantityInSubUnits;
         $cost = 0.0;
+        $taken = [];
 
         foreach ($allocations as $index => $slice) {
             if ($remaining < 1) {
@@ -360,6 +404,10 @@ class Product extends Model
             ]);
 
             $cost += $this->inventoryValueFromMainUnitPrice((float) $purchaseDetail->purchase_rate, $take);
+            $taken[] = [
+                'purchase_detail_id' => $purchaseDetail->id,
+                'quantity' => $take,
+            ];
             $allocations[$index]['quantity'] = $sliceQuantity - $take;
             $remaining -= $take;
         }
@@ -377,7 +425,147 @@ class Product extends Model
             'purchase_detail_allocations' => $remainingAllocations === [] ? null : $remainingAllocations,
         ]);
 
+        return [
+            'cost' => round($cost, 2),
+            'allocations' => $taken,
+        ];
+    }
+
+    /**
+     * @param  list<array{purchase_detail_id: int, quantity: int}>  $allocations
+     */
+    public function undoReturnedBatches(OrderDetail $detail, array $allocations): float
+    {
+        $cost = 0.0;
+
+        foreach ($allocations as $slice) {
+            $take = (int) ($slice['quantity'] ?? 0);
+
+            if ($take < 1) {
+                continue;
+            }
+
+            $purchaseDetail = PurchaseDetail::query()
+                ->whereKey($slice['purchase_detail_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($take > (int) $purchaseDetail->available_main_sub_qty) {
+                throw new RuntimeException('Cannot delete: returned stock has been sold.');
+            }
+
+            $purchaseDetail->update([
+                'available_main_sub_qty' => (int) $purchaseDetail->available_main_sub_qty - $take,
+                'sold_main_sub_qty' => (int) $purchaseDetail->sold_main_sub_qty + $take,
+            ]);
+
+            $cost += $this->inventoryValueFromMainUnitPrice((float) $purchaseDetail->purchase_rate, $take);
+        }
+
+        $merged = [];
+
+        foreach ($detail->purchase_detail_allocations ?? [] as $slice) {
+            $id = (int) ($slice['purchase_detail_id'] ?? 0);
+
+            if ($id < 1) {
+                continue;
+            }
+
+            $merged[$id] = ($merged[$id] ?? 0) + (int) ($slice['quantity'] ?? 0);
+        }
+
+        foreach ($allocations as $slice) {
+            $id = (int) ($slice['purchase_detail_id'] ?? 0);
+
+            if ($id < 1) {
+                continue;
+            }
+
+            $merged[$id] = ($merged[$id] ?? 0) + (int) ($slice['quantity'] ?? 0);
+        }
+
+        $ids = array_keys($merged);
+        $orderedIds = PurchaseDetail::query()
+            ->whereIn('purchase_details.id', $ids)
+            ->join('purchases', 'purchases.id', '=', 'purchase_details.purchase_id')
+            ->orderBy('purchases.date')
+            ->orderBy('purchases.id')
+            ->orderBy('purchase_details.id')
+            ->pluck('purchase_details.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        foreach ($ids as $id) {
+            if (! in_array($id, $orderedIds, true)) {
+                $orderedIds[] = $id;
+            }
+        }
+
+        $restored = [];
+
+        foreach ($orderedIds as $id) {
+            $quantity = $merged[$id] ?? 0;
+
+            if ($quantity < 1) {
+                continue;
+            }
+
+            $restored[] = [
+                'purchase_detail_id' => $id,
+                'quantity' => $quantity,
+            ];
+        }
+
+        $detail->update([
+            'purchase_detail_allocations' => $restored === [] ? null : $restored,
+        ]);
+
         return round($cost, 2);
+    }
+
+    public function undoReturnedStock(int $quantityInSubUnits): void
+    {
+        if ($quantityInSubUnits < 1) {
+            return;
+        }
+
+        $inventory = $this->inventory()->lockForUpdate()->firstOrFail();
+
+        if ($quantityInSubUnits > (int) $inventory->available_stock || $quantityInSubUnits > (int) $inventory->returned) {
+            throw new RuntimeException('Cannot delete: returned stock has been sold.');
+        }
+
+        $sold = (int) $inventory->sold + $quantityInSubUnits;
+        $available = (int) $inventory->available_stock - $quantityInSubUnits;
+        $returned = (int) $inventory->returned - $quantityInSubUnits;
+        $converter = app(StockInTextConverter::class);
+        $factor = $this->related_by_value !== null ? (int) $this->related_by_value : null;
+
+        $inventory->update([
+            'sold' => $sold,
+            'sold_in_text' => $converter->fromAvailableStock(
+                $sold,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'returned' => $returned,
+            'returned_in_text' => $converter->fromAvailableStock(
+                $returned,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'available_stock' => $available,
+            'available_stock_in_text' => $converter->fromAvailableStock(
+                $available,
+                $this->main_unit_name,
+                $this->sub_unit_name,
+                $factor,
+            ),
+            'sale_value' => $this->inventoryValueFromMainUnitPrice((float) $this->sale_price, $available),
+            'purchase_value' => $this->remainingPurchaseValue($available),
+        ]);
     }
 
     public function removePurchasedStock(int $quantityInSubUnits): void

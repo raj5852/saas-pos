@@ -130,7 +130,7 @@ test('sales lists the shop orders and hides other shops', function () {
         ->assertSee('Karim Mia')
         ->assertSee('filters%5Bcustomer%5D%5Bvalue%5D='.$customer->uuid, false)
         ->assertSee('Nov 29, 2026')
-        ->assertSeeInOrder(['Rice', 'Oil'], false)
+        ->assertSeeInOrder(['Rice * 1 Pices', 'Oil * 1 Pices'], false)
         ->assertSee('12')
         ->assertSee('20.00')
         ->assertSee('180.00')

@@ -28,6 +28,10 @@ class CustomerForm
                             ->label('Email address')
                             ->email()
                             ->maxLength(255),
+                        TextInput::make('phone')
+                            ->label('Phone')
+                            ->tel()
+                            ->maxLength(255),
                         Textarea::make('address')
                             ->rows(3)
                             ->columnSpanFull(),

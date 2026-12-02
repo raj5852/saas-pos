@@ -36,4 +36,10 @@ class Owner extends Model
     {
         return $this->morphMany(Transition::class, 'transitionable');
     }
+
+    public function canDelete(): bool
+    {
+        return round((float) $this->invested, 2) === 0.0
+            && round((float) $this->withdrawn, 2) === 0.0;
+    }
 }

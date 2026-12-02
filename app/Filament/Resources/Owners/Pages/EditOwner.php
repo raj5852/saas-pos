@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Owners\Pages;
 
 use App\Filament\Resources\Owners\OwnerResource;
+use App\Filament\Resources\Owners\Tables\OwnersTable;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -13,7 +14,7 @@ class EditOwner extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            OwnersTable::makeDeleteAction(DeleteAction::make()),
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\ReturnListProduct;
+use App\Services\StockInTextConverter;
 use Filament\Pages\Page;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\Support\Htmlable;
@@ -90,10 +91,7 @@ class SaleReturn extends Page
     #[Unexposed]
     public function accountOptions(): array
     {
-        return Account::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        return Account::selectableOptions();
     }
 
     private function returnAmount(mixed $value): ?float
@@ -137,8 +135,10 @@ class SaleReturn extends Page
     #[Unexposed]
     public function returnLines(): array
     {
+        $converter = app(StockInTextConverter::class);
+
         return $this->order->details
-            ->map(function (OrderDetail $detail): ?array {
+            ->map(function (OrderDetail $detail) use ($converter): ?array {
                 $returned = (int) ReturnListProduct::query()
                     ->where('order_detail_id', $detail->id)
                     ->sum('main_sub_unit');
@@ -151,12 +151,20 @@ class SaleReturn extends Page
                 $product = $detail->product;
                 $hasSubUnit = filled($product?->sub_unit_name) && (int) $product?->related_by_value > 0;
                 $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
+                $qtyText = $returned === 0
+                    ? $detail->qty_in_text
+                    : $converter->fromAvailableStock(
+                        $ordered,
+                        $product?->main_unit_name ?: 'pc',
+                        $hasSubUnit ? $product?->sub_unit_name : null,
+                        $hasSubUnit ? $factor : null,
+                    );
 
                 return [
                     'id' => $detail->id,
                     'name' => $product?->product_name ?? 'Item',
                     'ordered' => $ordered,
-                    'qtyText' => $detail->qty_in_text,
+                    'qtyText' => $qtyText,
                     'unitPrice' => round((float) $detail->price, 2),
                     'hasSubUnit' => $hasSubUnit,
                     'mainUnitName' => $product?->main_unit_name ?: 'pc',

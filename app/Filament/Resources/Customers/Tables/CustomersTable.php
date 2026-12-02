@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -26,19 +27,47 @@ class CustomersTable
         return $table
             ->columns([
                 TextColumn::make('name')
+                    ->label('Name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('email')
+                    ->label('Email')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('phone')
+                    ->label('Phone')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('address')
+                    ->label('Address')
+                    ->limit(40)
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('sale_receivable')
+                    ->label('Receivable')
+                    ->state(fn (Customer $record): float => $record->saleReceivable())
+                    ->money(),
+                TextColumn::make('sale_paid')
+                    ->label('Paid')
+                    ->state(fn (Customer $record): float => $record->salePaid())
+                    ->money(),
+                TextColumn::make('sale_due')
+                    ->label('Sale Due')
+                    ->state(fn (Customer $record): float => $record->saleDue())
+                    ->money(),
                 TextColumn::make('opening_wallet')
                     ->label('Wallet Balance')
                     ->state(fn (Customer $record): string => $record->openingWalletLabel())
                     ->color(fn (Customer $record): string => $record->openingWalletColor()),
-                TextColumn::make('email')
-                    ->label('Email address')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->toggleable(),
-
+                TextColumn::make('total_due')
+                    ->label('Total Due')
+                    ->state(fn (Customer $record): string => $record->totalDueLabel())
+                    ->color(fn (Customer $record): string => $record->totalDueColor()),
             ])
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->withSum('orders as sale_receivable', 'receivable')
+                ->withSum('orders as sale_paid', 'paid')
+                ->withSum('orders as sale_due', 'due'))
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('customer')
@@ -100,7 +129,7 @@ class CustomersTable
                                 ->prefix('৳'),
                             Select::make('account_id')
                                 ->label('Account')
-                                ->options(fn (): array => Account::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->options(fn (): array => Account::selectableOptions())
                                 ->searchable()
                                 ->native(false)
                                 ->required(),
@@ -116,7 +145,16 @@ class CustomersTable
                                 return;
                             }
 
-                            $account = Account::query()->findOrFail($data['account_id']);
+                            $account = Account::query()->enabled()->find($data['account_id']);
+
+                            if ($account === null) {
+                                Notification::make()
+                                    ->title('Please select a transaction account')
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
 
                             $account->settleCustomerWallet(
                                 $record,

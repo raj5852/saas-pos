@@ -13,7 +13,9 @@ use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use InvalidArgumentException;
 
 class AccountsTable
 {
@@ -27,6 +29,37 @@ class AccountsTable
                     ->money(),
                 TextColumn::make('current_balance')
                     ->money(),
+                ToggleColumn::make('is_enabled')
+                    ->label('Enabled')
+                    ->disabled(fn (Account $record): bool => self::isOnlyEnabledAccount($record))
+                    ->tooltip(fn (Account $record): ?string => self::isOnlyEnabledAccount($record)
+                        ? 'At least one account must stay enabled.'
+                        : null)
+                    ->updateStateUsing(function (Account $record, mixed $state): mixed {
+                        $enabled = filter_var($state, FILTER_VALIDATE_BOOLEAN);
+
+                        try {
+                            if ($enabled) {
+                                $record->enable();
+                            } else {
+                                $record->disable();
+                            }
+                        } catch (InvalidArgumentException $exception) {
+                            Notification::make()
+                                ->title($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return ['error' => $exception->getMessage()];
+                        }
+
+                        Notification::make()
+                            ->title($enabled ? 'Account enabled' : 'Account disabled')
+                            ->success()
+                            ->send();
+
+                        return $enabled;
+                    }),
             ])
             ->filters([
                 //
@@ -125,7 +158,16 @@ class AccountsTable
                             return;
                         }
 
-                        $destination = Account::query()->findOrFail($data['to_account_id']);
+                        $destination = Account::query()->enabled()->find($data['to_account_id']);
+
+                        if ($destination === null) {
+                            Notification::make()
+                                ->title('Please select a transaction account')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
 
                         $record->transferFundsTo(
                             $destination,
@@ -150,5 +192,11 @@ class AccountsTable
                     // DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function isOnlyEnabledAccount(Account $record): bool
+    {
+        return $record->is_enabled
+            && ! Account::query()->enabled()->whereKeyNot($record->getKey())->exists();
     }
 }

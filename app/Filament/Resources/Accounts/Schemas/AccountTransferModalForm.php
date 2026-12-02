@@ -28,10 +28,8 @@ class AccountTransferModalForm
                         ->required()
                         ->searchable()
                         ->preload()
-                        ->options(fn (): array => Account::query()
-                            ->whereKeyNot($fromAccount->getKey())
-                            ->orderBy('name')
-                            ->pluck('name', 'id')
+                        ->options(fn (): array => collect(Account::selectableOptions())
+                            ->except($fromAccount->getKey())
                             ->all()),
                     TextInput::make('amount')
                         ->label('Amount')

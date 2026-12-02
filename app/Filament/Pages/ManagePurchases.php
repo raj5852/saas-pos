@@ -151,6 +151,11 @@ class ManagePurchases extends Page implements HasTable
                         ->action(function (Purchase $record): void {
                             $this->openDuePayment($record);
                         }),
+                    Action::make('edit')
+                        ->label('Edit')
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->visible(fn (Purchase $record): bool => ! $record->supplier?->is_default)
+                        ->url(fn (Purchase $record): string => PurchaseEdit::getUrl(['purchase' => $record])),
                     DeleteAction::make()
                         ->successNotification(null)
                         ->using(function (Purchase $record): bool {
@@ -298,10 +303,7 @@ class ManagePurchases extends Page implements HasTable
      */
     public function paymentAccountOptions(): array
     {
-        return Account::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        return Account::selectableOptions();
     }
 
     public function duePaymentError(Purchase $purchase): ?string
@@ -330,7 +332,7 @@ class ManagePurchases extends Page implements HasTable
                 continue;
             }
 
-            if ($accountId < 1 || ! Account::query()->whereKey($accountId)->exists()) {
+            if ($accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists()) {
                 return __('Please select a transaction account');
             }
 

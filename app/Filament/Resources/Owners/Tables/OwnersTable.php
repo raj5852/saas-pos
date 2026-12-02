@@ -7,6 +7,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -37,12 +38,38 @@ class OwnersTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                self::makeDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     // DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Owner $record): bool {
+                if (! $record->canDelete()) {
+                    Notification::make()
+                        ->title('Cannot delete owner')
+                        ->body('This owner has invested or withdrawn funds.')
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Owner deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }

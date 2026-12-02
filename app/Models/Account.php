@@ -7,14 +7,18 @@ use App\Enums\SupplierLedgerType;
 use App\Enums\TransitionType;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 #[Fillable([
     'name',
     'opening_balance',
+    'is_enabled',
 ])]
 class Account extends Model
 {
@@ -33,7 +37,56 @@ class Account extends Model
         return [
             'opening_balance' => 'decimal:2',
             'current_balance' => 'decimal:2',
+            'is_enabled' => 'boolean',
         ];
+    }
+
+    #[Scope]
+    protected function enabled(Builder $query): void
+    {
+        $query->where('is_enabled', true);
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    public static function selectableOptions(): array
+    {
+        return static::query()
+            ->enabled()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    public static function requireEnabled(int $id, string $message): self
+    {
+        $account = static::query()->enabled()->whereKey($id)->first();
+
+        if ($account === null) {
+            throw new InvalidArgumentException($message);
+        }
+
+        return $account;
+    }
+
+    public function disable(): void
+    {
+        $anotherEnabled = static::query()
+            ->enabled()
+            ->whereKeyNot($this->getKey())
+            ->exists();
+
+        if (! $anotherEnabled) {
+            throw new InvalidArgumentException('At least one account must stay enabled.');
+        }
+
+        $this->update(['is_enabled' => false]);
+    }
+
+    public function enable(): void
+    {
+        $this->update(['is_enabled' => true]);
     }
 
     /**
@@ -201,6 +254,10 @@ class Account extends Model
     protected static function booted(): void
     {
         static::creating(function (Account $account): void {
+            if ($account->is_enabled === null) {
+                $account->is_enabled = true;
+            }
+
             if ($account->current_balance === null) {
                 $account->current_balance = $account->opening_balance ?: 0;
             }
@@ -245,6 +302,40 @@ class Account extends Model
         );
 
         $this->decrement('current_balance', $amount);
+
+        return $transition;
+    }
+
+    public function spendOnSale(Order $order, float $amount, ?string $note, string $date): Transition
+    {
+        $this->refreshForUpdate();
+
+        $transition = $this->createTransition(
+            type: TransitionType::Spent,
+            amount: $amount,
+            note: $note,
+            transitionable: $order,
+            date: $date,
+        );
+
+        $this->decrement('current_balance', $amount);
+
+        return $transition;
+    }
+
+    public function receiveOnPurchase(Purchase $purchase, float $amount, ?string $note, string $date): Transition
+    {
+        $account = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+        $transition = $account->createTransition(
+            type: TransitionType::Received,
+            amount: $amount,
+            note: $note,
+            transitionable: $purchase,
+            date: $date,
+        );
+
+        $account->increment('current_balance', $amount);
 
         return $transition;
     }

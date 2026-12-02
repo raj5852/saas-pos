@@ -11,10 +11,22 @@
         barcode: $wire.$entangle('barcodeInput', true),
         cartTotal: '0.00',
         init() {
+            this.customerQuery = $wire.selectedCustomerName || ''
             this.syncCartTotal()
             this.$watch('lines', () => this.syncCartTotal())
         },
         syncCartTotal() {
+            if (Array.isArray(this.lines)) {
+                this.lines.forEach((line, index) => {
+                    this.clampLineQuantity(index)
+                    const next = this.lineSubTotal(line)
+
+                    if (line.sub_total !== next) {
+                        line.sub_total = next
+                    }
+                })
+            }
+
             this.cartTotal = this.grandTotalFormatted()
         },
         lineLabel(line) {
@@ -156,7 +168,7 @@
             this.productResults = []
             this.productSearchOpen = false
         },
-        customerQuery: @js($this->selectedCustomerName),
+        customerQuery: '',
         customerResults: [],
         customerSearchOpen: false,
         openCustomers() {
@@ -288,7 +300,7 @@
                 </button>
             </div>
 
-            <div class="overflow-hidden rounded-md ring-1 ring-gray-200 dark:ring-white/10">
+            <div class="overflow-hidden rounded-md ring-1 ring-gray-200 dark:ring-white/10" wire:ignore>
                 <div
                     class="flex min-h-[8rem] flex-col items-center justify-center gap-2 bg-white px-4 py-8 text-center dark:bg-gray-900"
                     x-show="! lines?.length"

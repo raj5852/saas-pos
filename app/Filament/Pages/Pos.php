@@ -18,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -179,17 +180,23 @@ class Pos extends Page
             throw $exception;
         }
 
-        $customer = Customer::query()->create([
-            'name' => $validated['new_customer_name'],
-            'email' => filled($validated['new_customer_email'] ?? null) ? $validated['new_customer_email'] : null,
-            'address' => filled($validated['new_customer_address'] ?? null) ? $validated['new_customer_address'] : null,
-            'note' => filled($validated['new_customer_note'] ?? null) ? $validated['new_customer_note'] : null,
-            'wallet_balance' => Customer::walletBalance(
-                (float) ($validated['new_customer_opening_receivable'] ?? 0),
-                (float) ($validated['new_customer_opening_payable'] ?? 0),
-            ),
-            'is_default' => false,
-        ]);
+        $customer = DB::transaction(function () use ($validated): Customer {
+            $customer = Customer::query()->create([
+                'name' => $validated['new_customer_name'],
+                'email' => filled($validated['new_customer_email'] ?? null) ? $validated['new_customer_email'] : null,
+                'address' => filled($validated['new_customer_address'] ?? null) ? $validated['new_customer_address'] : null,
+                'note' => filled($validated['new_customer_note'] ?? null) ? $validated['new_customer_note'] : null,
+                'wallet_balance' => Customer::walletBalance(
+                    (float) ($validated['new_customer_opening_receivable'] ?? 0),
+                    (float) ($validated['new_customer_opening_payable'] ?? 0),
+                ),
+                'is_default' => false,
+            ]);
+
+            $customer->recordOpeningLedger();
+
+            return $customer;
+        });
 
         $this->customer_id = $customer->id;
         $this->selectedCustomerName = $customer->name;
@@ -472,7 +479,7 @@ class Pos extends Page
         $this->payment_customer_is_default = (bool) Customer::query()
             ->whereKey($this->customer_id)
             ->value('is_default');
-        $accountId = Account::query()->orderBy('name')->value('id');
+        $accountId = Account::query()->enabled()->orderBy('name')->value('id');
         $this->payment_account_id = $accountId !== null ? (int) $accountId : null;
         $this->payment_rows = [[
             'account_id' => $accountId !== null ? (string) $accountId : '',
@@ -491,10 +498,7 @@ class Pos extends Page
      */
     public function paymentAccountOptions(): array
     {
-        return Account::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        return Account::selectableOptions();
     }
 
     public function receivableAfterDiscount(): float
@@ -695,7 +699,7 @@ class Pos extends Page
                 continue;
             }
 
-            if ($accountId < 1 || ! Account::query()->whereKey($accountId)->exists()) {
+            if ($accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists()) {
                 return __('Please select a transaction account');
             }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CustomerLedgerType;
+use App\Enums\TransitionType;
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\StockInTextConverter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -60,6 +61,14 @@ class Order extends Model
     public function details(): HasMany
     {
         return $this->hasMany(OrderDetail::class);
+    }
+
+    /**
+     * @return HasMany<ReturnList, $this>
+     */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(ReturnList::class);
     }
 
     public static function nextInvoiceNo(): int
@@ -238,7 +247,7 @@ class Order extends Model
             ]);
 
             foreach ($seenAccounts as $accountId => $amount) {
-                $account = Account::query()->findOrFail($accountId);
+                $account = Account::requireEnabled((int) $accountId, 'Please select a transaction account');
                 $transition = $account->receiveOnSale($order, $amount, $note, $date);
 
                 $customer->ledgers()->create([
@@ -341,7 +350,7 @@ class Order extends Model
             }
 
             foreach ($seenAccounts as $accountId => $amount) {
-                $account = Account::query()->findOrFail($accountId);
+                $account = Account::requireEnabled((int) $accountId, 'Please select a transaction account');
                 $transition = $account->receiveOnSale($this, $amount, $note, $date);
 
                 $customer->ledgers()->create([
@@ -430,7 +439,7 @@ class Order extends Model
                 throw new InvalidArgumentException('Walk-in return must be paid back in cash.');
             }
 
-            if ($cash > 0 && ($accountId === null || $accountId < 1 || ! Account::query()->whereKey($accountId)->exists())) {
+            if ($cash > 0 && ($accountId === null || $accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists())) {
                 throw new InvalidArgumentException('Please select a transaction account');
             }
 
@@ -456,7 +465,8 @@ class Order extends Model
                 $product = $detail->product()->lockForUpdate()->firstOrFail();
 
                 try {
-                    $restoredCost += $product->restoreSoldBatches($detail, $line['quantity']);
+                    $restored = $product->restoreSoldBatches($detail, $line['quantity']);
+                    $restoredCost += $restored['cost'];
                     $product->recordReturnedStock($line['quantity']);
                 } catch (RuntimeException $exception) {
                     throw new InvalidArgumentException($exception->getMessage());
@@ -473,6 +483,7 @@ class Order extends Model
                         $product->related_by_value !== null ? (int) $product->related_by_value : null,
                     ),
                     'amount' => $line['amount'],
+                    'purchase_detail_allocations' => $restored['allocations'],
                 ]);
             }
 
@@ -504,7 +515,7 @@ class Order extends Model
             ]);
 
             if ($cash > 0) {
-                $account = Account::query()->findOrFail($accountId);
+                $account = Account::requireEnabled((int) $accountId, 'Please select a transaction account');
                 $transition = $account->refundOnReturn($returnList, $cash, $date);
 
                 $customer->ledgers()->create([
@@ -518,6 +529,595 @@ class Order extends Model
             }
 
             return $returnList;
+        });
+    }
+
+    /**
+     * @param  list<array{
+     *     order_detail_id?: int|string|null,
+     *     product_id?: int|string|null,
+     *     qty_main?: int|string|null,
+     *     qty_sub?: int|string|null,
+     *     price?: float|string|null,
+     * }>  $lines
+     * @return array{mode: string, amount: float, walkIn: bool}
+     */
+    public function revisionPreview(array $lines): array
+    {
+        if ($this->returns()->exists()) {
+            throw new InvalidArgumentException('Cannot update: this sale has a return.');
+        }
+
+        $breakdown = $this->revisionBreakdown($lines);
+
+        return [
+            'mode' => $breakdown['mode'],
+            'amount' => $breakdown['amount'],
+            'walkIn' => $breakdown['walk_in'],
+        ];
+    }
+
+    /**
+     * @param  list<array{
+     *     order_detail_id?: int|string|null,
+     *     product_id?: int|string|null,
+     *     qty_main?: int|string|null,
+     *     qty_sub?: int|string|null,
+     *     price?: float|string|null,
+     * }>  $lines
+     * @param  list<array{account_id?: int|string|null, amount?: float|string|null}>  $payments
+     */
+    public function revise(array $lines, array $payments = [], ?int $refundAccountId = null): self
+    {
+        return DB::transaction(function () use ($lines, $payments, $refundAccountId): self {
+            $this->refreshForUpdate();
+
+            if ($this->returns()->exists()) {
+                throw new InvalidArgumentException('Cannot update: this sale has a return.');
+            }
+
+            $customer = $this->customer()->lockForUpdate()->firstOrFail();
+            $breakdown = $this->revisionBreakdown($lines);
+            $cashIn = round(array_sum($this->revisionPayments($payments)), 2);
+
+            if ($cashIn > $breakdown['collectible']) {
+                throw new InvalidArgumentException('Pay amount cannot exceed the amount due');
+            }
+
+            if ($breakdown['walk_in'] && round($breakdown['collectible'] - $cashIn, 2) > 0) {
+                throw new InvalidArgumentException('Walk-in customer does not support due.');
+            }
+
+            if ($breakdown['refund_cash'] > 0 && $refundAccountId === null) {
+                throw new InvalidArgumentException('Select an account');
+            }
+
+            $purchaseCost = $this->applyRevisionLines($breakdown['lines']);
+            $paid = round((float) $this->paid + $cashIn - $breakdown['refund_cash'] - $breakdown['wallet_restore'], 2);
+            $receivable = $breakdown['receivable'];
+            $due = round($receivable - $paid, 2);
+            $today = now()->toDateString();
+            $note = 'Sale updated — Sale #'.$this->invoice_no;
+            $oldReceivable = round((float) $this->receivable, 2);
+
+            $this->update([
+                'receivable' => $receivable,
+                'paid' => $paid,
+                'due' => $due,
+                'is_paid' => $due === 0.0,
+                'purchase_cost' => $purchaseCost,
+                'profit' => round($receivable - $purchaseCost, 2),
+            ]);
+
+            $difference = round($receivable - $oldReceivable, 2);
+
+            if ($difference > 0) {
+                $customer->ledgers()->create([
+                    'date' => $today,
+                    'type' => CustomerLedgerType::Sale,
+                    'debit' => 0,
+                    'credit' => $difference,
+                    'note' => $note,
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            } elseif ($difference < 0) {
+                $customer->ledgers()->create([
+                    'date' => $today,
+                    'type' => CustomerLedgerType::Sale,
+                    'debit' => round(abs($difference), 2),
+                    'credit' => 0,
+                    'note' => $note,
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            }
+
+            foreach ($this->revisionPayments($payments) as $accountId => $amount) {
+                $account = Account::requireEnabled((int) $accountId, 'Select an account');
+
+                $transition = $account->receiveOnSale($this, $amount, $note, $today);
+
+                $customer->ledgers()->create([
+                    'date' => $today,
+                    'type' => CustomerLedgerType::Receipt,
+                    'debit' => $amount,
+                    'credit' => 0,
+                    'note' => $note,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            }
+
+            if ($breakdown['refund_cash'] > 0) {
+                $account = Account::requireEnabled((int) $refundAccountId, 'Select an account');
+
+                $transition = $account->spendOnSale($this, $breakdown['refund_cash'], $note, $today);
+
+                $customer->ledgers()->create([
+                    'date' => $today,
+                    'type' => CustomerLedgerType::Payment,
+                    'debit' => 0,
+                    'credit' => $breakdown['refund_cash'],
+                    'note' => $note,
+                    'ledgerable_type' => $transition->getMorphClass(),
+                    'ledgerable_id' => $transition->id,
+                ]);
+            }
+
+            if ($breakdown['wallet_restore'] > 0) {
+                $customer->update([
+                    'wallet_balance' => round((float) $customer->wallet_balance - $breakdown['wallet_restore'], 2),
+                ]);
+
+                $customer->ledgers()->create([
+                    'date' => $today,
+                    'type' => CustomerLedgerType::Wallet,
+                    'debit' => 0,
+                    'credit' => 0,
+                    'note' => $note.' — wallet '.money($breakdown['wallet_restore']).' restored',
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            }
+
+            return $this;
+        });
+    }
+
+    /**
+     * @param  list<array{
+     *     order_detail_id?: int|string|null,
+     *     product_id?: int|string|null,
+     *     qty_main?: int|string|null,
+     *     qty_sub?: int|string|null,
+     *     price?: float|string|null,
+     * }>  $lines
+     * @return array{
+     *     lines: list<array{order_detail_id: ?int, product_id: int, quantity: int, price: float, net: float, qty_in_text: string}>,
+     *     receivable: float,
+     *     collectible: float,
+     *     refund_cash: float,
+     *     wallet_restore: float,
+     *     mode: string,
+     *     amount: float,
+     *     walk_in: bool,
+     * }
+     */
+    private function revisionBreakdown(array $lines): array
+    {
+        $prepared = $this->preparedRevisionLines($lines);
+        $gross = round(array_sum(array_map(
+            fn (array $line): float => $line['net'],
+            $prepared,
+        )), 2);
+        $discount = round((float) $this->discount_amount, 2);
+
+        if ($discount > $gross) {
+            throw new InvalidArgumentException('Enter a valid amount');
+        }
+
+        $receivable = round($gross - $discount, 2);
+        $oldReceivable = round((float) $this->receivable, 2);
+        $paid = round((float) $this->paid, 2);
+        $increase = round(max(0, $receivable - $oldReceivable), 2);
+        $collectible = round(min($increase, max(0, $receivable - $paid)), 2);
+        $overpayment = round(max(0, $paid - $receivable), 2);
+        $netCash = $this->collectedCash();
+        $walletApplied = round(max(0, $paid - $netCash), 2);
+        $walletRestore = round(min($overpayment, $walletApplied), 2);
+        $refundCash = round(min($overpayment - $walletRestore, max(0, $netCash)), 2);
+        $mode = 'save';
+        $amount = 0.0;
+
+        if ($collectible > 0) {
+            $mode = 'receive';
+            $amount = $collectible;
+        } elseif ($refundCash > 0) {
+            $mode = 'refund';
+            $amount = $refundCash;
+        }
+
+        return [
+            'lines' => $prepared,
+            'receivable' => $receivable,
+            'collectible' => $collectible,
+            'refund_cash' => $refundCash,
+            'wallet_restore' => $walletRestore,
+            'mode' => $mode,
+            'amount' => $amount,
+            'walk_in' => (bool) $this->customer?->is_default,
+        ];
+    }
+
+    /**
+     * @param  list<array{
+     *     order_detail_id?: int|string|null,
+     *     product_id?: int|string|null,
+     *     qty_main?: int|string|null,
+     *     qty_sub?: int|string|null,
+     *     price?: float|string|null,
+     * }>  $lines
+     * @return list<array{order_detail_id: ?int, product_id: int, quantity: int, price: float, net: float, qty_in_text: string}>
+     */
+    private function preparedRevisionLines(array $lines): array
+    {
+        if ($lines === []) {
+            throw new InvalidArgumentException('Please select product first');
+        }
+
+        $prepared = [];
+        $seenDetails = [];
+        $converter = app(StockInTextConverter::class);
+
+        foreach ($lines as $line) {
+            $detailId = $line['order_detail_id'] ?? null;
+            $detailId = is_numeric($detailId) && (int) $detailId > 0 ? (int) $detailId : null;
+            $productId = (int) ($line['product_id'] ?? 0);
+            $detail = null;
+
+            if ($detailId !== null) {
+                if (array_key_exists($detailId, $seenDetails)) {
+                    throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                $detail = $this->details->firstWhere('id', $detailId) ?? $this->details()->whereKey($detailId)->first();
+
+                if ($detail === null) {
+                    throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                $seenDetails[$detailId] = true;
+                $productId = (int) $detail->product_id;
+            }
+
+            $product = Product::query()->find($productId);
+
+            if ($product === null) {
+                throw new InvalidArgumentException('Please select product first');
+            }
+
+            $hasSubUnit = $product->hasSubUnitStock();
+            $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
+            $qtyMain = max(0, (int) ($line['qty_main'] ?? 0));
+            $qtySub = $hasSubUnit ? max(0, (int) ($line['qty_sub'] ?? 0)) : 0;
+            $quantity = $hasSubUnit ? ($qtyMain * $factor) + $qtySub : $qtyMain;
+            $price = $line['price'] ?? null;
+
+            if (is_string($price)) {
+                $price = trim($price);
+            }
+
+            if ($quantity < 1 || $quantity > 999_999 || ! is_numeric($price)) {
+                throw new InvalidArgumentException($quantity < 1 || $quantity > 999_999 ? 'Enter a valid quantity' : 'Enter a valid amount');
+            }
+
+            $price = round((float) $price, 2);
+
+            if (! is_finite($price) || $price < 0 || $price > 9999999999.99) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            $net = $hasSubUnit
+                ? round(($price * $quantity) / $factor, 2)
+                : round($price * $quantity, 2);
+
+            if ($net < 0 || $net > 9999999999.99) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            $mainUnit = $product->main_unit_name ?: 'pc';
+            $qtyInText = $hasSubUnit
+                ? $converter->fromSubUnitTotal($quantity, $factor, $mainUnit, (string) $product->sub_unit_name)
+                : $converter->fromMainUnitOnly($quantity, $mainUnit);
+
+            $prepared[] = [
+                'order_detail_id' => $detailId,
+                'product_id' => $product->id,
+                'quantity' => $quantity,
+                'price' => $price,
+                'net' => $net,
+                'qty_in_text' => $qtyInText,
+            ];
+        }
+
+        return $prepared;
+    }
+
+    /**
+     * @param  list<array{order_detail_id: ?int, product_id: int, quantity: int, price: float, net: float, qty_in_text: string}>  $lines
+     */
+    private function applyRevisionLines(array $lines): float
+    {
+        $details = $this->details()->lockForUpdate()->get()->keyBy('id');
+        $kept = [];
+        $costDelta = 0.0;
+
+        $applyStock = function (Product $product, callable $callback) use (&$costDelta): void {
+            try {
+                $callback($product);
+            } catch (RuntimeException $exception) {
+                throw new InvalidArgumentException($exception->getMessage());
+            }
+        };
+
+        foreach ($lines as $line) {
+            if ($line['order_detail_id'] === null) {
+                continue;
+            }
+
+            $detail = $details->get($line['order_detail_id']);
+
+            if ($detail === null) {
+                throw new InvalidArgumentException('Enter a valid quantity');
+            }
+
+            $kept[$detail->id] = true;
+            $product = Product::query()->lockForUpdate()->findOrFail($detail->product_id);
+            $oldQuantity = (int) $detail->main_sub_qty;
+            $newQuantity = $line['quantity'];
+
+            if ($newQuantity < $oldQuantity) {
+                $applyStock($product, function (Product $product) use ($detail, $oldQuantity, $newQuantity, &$costDelta): void {
+                    $restored = $product->restoreSoldBatches($detail, $oldQuantity - $newQuantity);
+                    $product->restoreSoldStock($oldQuantity - $newQuantity);
+                    $costDelta -= $restored['cost'];
+                });
+            }
+        }
+
+        foreach ($details as $detail) {
+            if (array_key_exists($detail->id, $kept)) {
+                continue;
+            }
+
+            $product = Product::query()->lockForUpdate()->findOrFail($detail->product_id);
+            $quantity = (int) $detail->main_sub_qty;
+
+            $applyStock($product, function (Product $product) use ($detail, $quantity, &$costDelta): void {
+                $restored = $product->restoreSoldBatches($detail, $quantity);
+                $product->restoreSoldStock($quantity);
+                $costDelta -= $restored['cost'];
+            });
+
+            $detail->delete();
+        }
+
+        foreach ($lines as $line) {
+            if ($line['order_detail_id'] !== null) {
+                $detail = $details->get($line['order_detail_id']);
+
+                if ($detail === null) {
+                    throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                $product = Product::query()->lockForUpdate()->findOrFail($detail->product_id);
+                $oldQuantity = (int) $detail->main_sub_qty;
+                $newQuantity = $line['quantity'];
+                $detail->refresh();
+                $allocations = $detail->purchase_detail_allocations;
+
+                if ($newQuantity > $oldQuantity) {
+                    $applyStock($product, function (Product $product) use ($detail, $oldQuantity, $newQuantity, &$costDelta, &$allocations): void {
+                        $allocated = $product->allocateSoldStock($newQuantity - $oldQuantity);
+                        $product->recordSoldStock($newQuantity - $oldQuantity);
+                        $costDelta += $allocated['cost'];
+                        $allocations = array_values(array_merge(
+                            $detail->fresh()->purchase_detail_allocations ?? [],
+                            $allocated['allocations'],
+                        ));
+                    });
+                }
+
+                $detail->update([
+                    'main_sub_qty' => $newQuantity,
+                    'qty_in_text' => $line['qty_in_text'],
+                    'price' => $line['price'],
+                    'net_amount' => $line['net'],
+                    'purchase_detail_allocations' => $allocations === [] || $allocations === null ? null : $allocations,
+                ]);
+
+                continue;
+            }
+
+            $product = Product::query()->lockForUpdate()->findOrFail($line['product_id']);
+            $allocations = null;
+
+            $applyStock($product, function (Product $product) use ($line, &$costDelta, &$allocations): void {
+                $allocated = $product->allocateSoldStock($line['quantity']);
+                $product->recordSoldStock($line['quantity']);
+                $costDelta += $allocated['cost'];
+                $allocations = $allocated['allocations'];
+            });
+
+            $this->details()->create([
+                'product_id' => $product->id,
+                'main_sub_qty' => $line['quantity'],
+                'qty_in_text' => $line['qty_in_text'],
+                'price' => $line['price'],
+                'net_amount' => $line['net'],
+                'purchase_detail_allocations' => $allocations === [] ? null : $allocations,
+            ]);
+        }
+
+        return round(max(0, (float) $this->purchase_cost + $costDelta), 2);
+    }
+
+    private function collectedCash(): float
+    {
+        $received = (float) Transition::query()
+            ->where('transitionable_type', $this->getMorphClass())
+            ->where('transitionable_id', $this->id)
+            ->where('type', TransitionType::Received)
+            ->sum('amount');
+        $spent = (float) Transition::query()
+            ->where('transitionable_type', $this->getMorphClass())
+            ->where('transitionable_id', $this->id)
+            ->where('type', TransitionType::Spent)
+            ->sum('amount');
+
+        return round($received - $spent, 2);
+    }
+
+    /**
+     * @param  list<array{account_id?: int|string|null, amount?: float|string|null}>  $payments
+     * @return array<int, float>
+     */
+    private function revisionPayments(array $payments): array
+    {
+        $seenAccounts = [];
+
+        foreach ($payments as $payment) {
+            $rawAmount = $payment['amount'] ?? 0;
+
+            if (is_string($rawAmount)) {
+                $rawAmount = trim($rawAmount);
+            }
+
+            if ($rawAmount === '' || $rawAmount === null) {
+                $rawAmount = 0;
+            }
+
+            if (! is_numeric($rawAmount)) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            $amount = round((float) $rawAmount, 2);
+            $accountId = (int) ($payment['account_id'] ?? 0);
+
+            if (! is_finite($amount) || $amount < 0 || $amount > 9999999999.99) {
+                throw new InvalidArgumentException('Enter a valid amount');
+            }
+
+            if ($amount <= 0) {
+                continue;
+            }
+
+            if ($accountId < 1 || array_key_exists($accountId, $seenAccounts)) {
+                throw new InvalidArgumentException($accountId < 1 ? 'Select an account' : 'Each account can be used once');
+            }
+
+            $seenAccounts[$accountId] = $amount;
+        }
+
+        return $seenAccounts;
+    }
+
+    public function canVoid(): bool
+    {
+        return ! $this->returns()->exists();
+    }
+
+    public function void(?string $note = null): void
+    {
+        DB::transaction(function () use ($note): void {
+            $this->refreshForUpdate();
+            $this->loadMissing(['details.product']);
+
+            if (! $this->canVoid()) {
+                throw new InvalidArgumentException('Cannot delete: this sale has a return.');
+            }
+
+            $customer = $this->customer()->firstOrFail();
+            $customer->refreshForUpdate();
+
+            $voidDate = now()->toDateString();
+            $voidNote = $note ?? 'Sale voided';
+            $billLabel = 'Sale #'.$this->invoice_no;
+            $receivable = round((float) $this->receivable, 2);
+
+            foreach ($this->details as $detail) {
+                $product = $detail->product ?? Product::query()->findOrFail($detail->product_id);
+
+                try {
+                    $product->restoreSoldBatches($detail, (int) $detail->main_sub_qty);
+                    $product->restoreSoldStock((int) $detail->main_sub_qty);
+                } catch (RuntimeException $exception) {
+                    throw new InvalidArgumentException($exception->getMessage());
+                }
+            }
+
+            $customer->ledgers()->create([
+                'date' => $voidDate,
+                'type' => CustomerLedgerType::Sale,
+                'debit' => $receivable,
+                'credit' => 0,
+                'note' => $voidNote.' — '.$billLabel,
+                'ledgerable_type' => $this->getMorphClass(),
+                'ledgerable_id' => $this->id,
+            ]);
+
+            $receivedTransitions = Transition::query()
+                ->where('transitionable_type', $this->getMorphClass())
+                ->where('transitionable_id', $this->id)
+                ->where('type', TransitionType::Received)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($receivedTransitions as $transition) {
+                $amount = round((float) $transition->amount, 2);
+
+                if ($amount > 0) {
+                    $account = $transition->account()->lockForUpdate()->firstOrFail();
+                    $account->decrement('current_balance', $amount);
+
+                    $customer->ledgers()->create([
+                        'date' => $voidDate,
+                        'type' => CustomerLedgerType::Payment,
+                        'debit' => 0,
+                        'credit' => $amount,
+                        'note' => $voidNote.' — '.$billLabel,
+                        'ledgerable_type' => $this->getMorphClass(),
+                        'ledgerable_id' => $this->id,
+                    ]);
+                }
+
+                $transition->delete();
+            }
+
+            $walletUsed = round((float) $customer->ledgers()
+                ->where('type', CustomerLedgerType::Wallet)
+                ->where('ledgerable_type', $this->getMorphClass())
+                ->where('ledgerable_id', $this->id)
+                ->sum('debit'), 2);
+
+            if ($walletUsed > 0) {
+                $customer->update([
+                    'wallet_balance' => round((float) $customer->wallet_balance - $walletUsed, 2),
+                ]);
+
+                $customer->ledgers()->create([
+                    'date' => $voidDate,
+                    'type' => CustomerLedgerType::Wallet,
+                    'debit' => 0,
+                    'credit' => 0,
+                    'note' => $voidNote.' — wallet '.money($walletUsed).' restored for '.$billLabel,
+                    'ledgerable_type' => $this->getMorphClass(),
+                    'ledgerable_id' => $this->id,
+                ]);
+            }
+
+            $this->delete();
         });
     }
 

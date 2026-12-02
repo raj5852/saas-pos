@@ -12,6 +12,7 @@ use InvalidArgumentException;
 #[Fillable([
     'name',
     'email',
+    'phone',
     'address',
     'note',
     'wallet_balance',
@@ -74,7 +75,7 @@ class Customer extends Model
         $balance = round((float) $this->wallet_balance, 2);
 
         if ($balance === 0.0) {
-            return '—';
+            return '0';
         }
 
         $kind = $balance > 0 ? 'বাকি' : 'অগ্রিম';
@@ -94,11 +95,70 @@ class Customer extends Model
     }
 
     /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function saleReceivable(): float
+    {
+        return $this->summedOrders('sale_receivable', 'receivable');
+    }
+
+    public function salePaid(): float
+    {
+        return $this->summedOrders('sale_paid', 'paid');
+    }
+
+    public function saleDue(): float
+    {
+        return $this->summedOrders('sale_due', 'due');
+    }
+
+    public function totalDue(): float
+    {
+        return round($this->saleDue() + (float) $this->wallet_balance, 2);
+    }
+
+    public function totalDueLabel(): string
+    {
+        $total = $this->totalDue();
+
+        if ($total === 0.0) {
+            return '0';
+        }
+
+        $kind = $total > 0 ? 'বাকি' : 'অগ্রিম';
+
+        return $kind.' '.money($total);
+    }
+
+    public function totalDueColor(): string
+    {
+        return match (true) {
+            $this->totalDue() > 0 => 'danger',
+            $this->totalDue() < 0 => 'success',
+            default => 'gray',
+        };
+    }
+
+    /**
      * @return HasMany<CustomerLedger, $this>
      */
     public function ledgers(): HasMany
     {
         return $this->hasMany(CustomerLedger::class);
+    }
+
+    private function summedOrders(string $attribute, string $column): float
+    {
+        if (array_key_exists($attribute, $this->attributes)) {
+            return round((float) $this->attributes[$attribute], 2);
+        }
+
+        return round((float) $this->orders()->sum($column), 2);
     }
 
     public function recordOpeningLedger(): void

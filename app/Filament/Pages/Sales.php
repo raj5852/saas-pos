@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Models\Account;
 use App\Models\Order;
+use App\Models\OrderDetail;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -112,9 +113,14 @@ class Sales extends Page implements HasTable
                             ],
                         ])
                         : null),
-                TextColumn::make('details.product.product_name')
+                TextColumn::make('items')
                     ->label('Items')
                     ->wrapHeader()
+                    ->state(function (Order $record): array {
+                        return $record->details
+                            ->map(fn (OrderDetail $line): string => ($line->product?->product_name ?? 'Item').' * '.$line->qty_in_text)
+                            ->all();
+                    })
                     ->listWithLineBreaks()
                     ->bulleted()
                     ->wrap()
@@ -183,7 +189,43 @@ class Sales extends Page implements HasTable
                         ->label('Return')
                         ->icon(Heroicon::OutlinedArrowUturnLeft)
                         ->url(fn (Order $record): string => SaleReturn::getUrl(['order' => $record])),
-                    DeleteAction::make(),
+                    Action::make('edit')
+                        ->label('Edit')
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->url(fn (Order $record): string => SaleEdit::getUrl(['order' => $record])),
+                    DeleteAction::make()
+                        ->successNotification(null)
+                        ->using(function (Order $record): bool {
+                            if (! $record->canVoid()) {
+                                Notification::make()
+                                    ->title(__('You cannot delete this sale'))
+                                    ->body(__('Cannot delete: this sale has a return.'))
+                                    ->danger()
+                                    ->send();
+
+                                return false;
+                            }
+
+                            try {
+                                $record->void();
+                            } catch (InvalidArgumentException $exception) {
+                                Notification::make()
+                                    ->title(__('You cannot delete this sale'))
+                                    ->body($exception->getMessage())
+                                    ->danger()
+                                    ->send();
+
+                                return false;
+                            }
+
+                            Notification::make()
+                                ->title(__('Sale deleted'))
+                                ->success()
+                                ->send();
+
+                            return true;
+                        }),
+
                 ])
                     ->label('Actions')
                     ->button()
@@ -310,10 +352,7 @@ class Sales extends Page implements HasTable
      */
     public function paymentAccountOptions(): array
     {
-        return Account::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        return Account::selectableOptions();
     }
 
     public function duePaymentError(Order $order): ?string
@@ -342,7 +381,7 @@ class Sales extends Page implements HasTable
                 continue;
             }
 
-            if ($accountId < 1 || ! Account::query()->whereKey($accountId)->exists()) {
+            if ($accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists()) {
                 return __('Please select a transaction account');
             }
 

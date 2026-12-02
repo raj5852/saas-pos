@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CustomerLedgerType;
 use App\Filament\Pages\Pos;
 use App\Models\Account;
 use App\Models\Category;
@@ -186,13 +187,19 @@ test('saving a customer from pos selects the new customer', function () {
 
     $customer = Customer::query()->where('name', 'Karim Store')->first();
 
+    $ledger = $customer?->ledgers()->first();
+
     expect($customer)->not->toBeNull()
         ->and($customer->email)->toBe('karim@example.com')
         ->and($customer->wallet_balance)->toBe('130.00')
         ->and($customer->is_default)->toBeFalse()
         ->and($page->customer_id)->toBe($customer->id)
         ->and($page->selectedCustomerName)->toBe('Karim Store')
-        ->and($page->showCustomerModal)->toBeFalse();
+        ->and($page->showCustomerModal)->toBeFalse()
+        ->and($customer->ledgers()->count())->toBe(1)
+        ->and($ledger->type)->toBe(CustomerLedgerType::Opening)
+        ->and($ledger->credit)->toBe('130.00')
+        ->and($ledger->debit)->toBe('0.00');
 });
 
 test('customer search returns at most twenty results', function () {

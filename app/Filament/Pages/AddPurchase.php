@@ -195,7 +195,7 @@ class AddPurchase extends Page
         $this->use_supplier_wallet = false;
         $this->payment_total_payable = round($this->grandTotal(), 2);
         $this->supplier_advance = $this->supplierAdvance();
-        $accountId = Account::query()->orderBy('name')->value('id');
+        $accountId = Account::query()->enabled()->orderBy('name')->value('id');
         $this->payment_rows = [[
             'account_id' => $accountId === null ? '' : (string) $accountId,
             'amount' => '',
@@ -239,7 +239,7 @@ class AddPurchase extends Page
         $this->wallet_pay_amount = '';
         $currentRow = $this->payment_rows[0] ?? null;
         $accountId = is_array($currentRow) ? ($currentRow['account_id'] ?? null) : null;
-        $accountId = filled($accountId) ? $accountId : Account::query()->orderBy('name')->value('id');
+        $accountId = filled($accountId) ? $accountId : Account::query()->enabled()->orderBy('name')->value('id');
         $this->payment_rows = [[
             'account_id' => $accountId,
             'amount' => number_format($this->grandTotal(), 2, '.', ''),
@@ -319,10 +319,7 @@ class AddPurchase extends Page
      */
     public function paymentAccountOptions(): array
     {
-        return Account::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        return Account::selectableOptions();
     }
 
     public function submitPurchase(?array $paymentRows = null, ?string $walletPayAmount = null, ?bool $useSupplierWallet = null): void
@@ -430,7 +427,7 @@ class AddPurchase extends Page
                 continue;
             }
 
-            if ($accountId < 1 || ! Account::query()->whereKey($accountId)->exists()) {
+            if ($accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists()) {
                 return __('Please select a transaction account');
             }
 

@@ -294,6 +294,82 @@ test('a return above the remaining sold quantity is rejected', function () {
         ->and($customer->fresh()->wallet_balance)->toBe('0.00');
 });
 
+test('a later return can return another piece of the same sale', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia', 'wallet_balance' => 0]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(10, 0));
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 5,
+            'qty_in_text' => '5 Pices',
+            'price' => 100,
+            'net_amount' => 500,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 500]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+    $detail = $order->details()->firstOrFail();
+
+    $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 1],
+    ], false, 0, null);
+
+    config(['app.env' => 'local']);
+
+    $page = new SaleReturn;
+    $page->mount($order->fresh());
+    $line = $page->returnLines()[0];
+
+    expect($line['qtyText'])->toBe('4 Pices')
+        ->and($line['ordered'])->toBe(4)
+        ->and($line['qtyMain'])->toBe(4);
+
+    $this->get(SaleReturn::getUrl(['order' => $order]))
+        ->assertOk()
+        ->assertSee('4 Pices');
+
+    $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 1],
+    ], false, 0, null);
+
+    $available = (int) $product->inventory()->value('available_stock');
+    $sold = (int) $product->inventory()->value('sold');
+
+    expect(ReturnListProduct::query()->orderBy('id')->pluck('main_sub_unit')->all())->toBe([1, 1])
+        ->and($available)->toBe(7)
+        ->and($sold)->toBe(3);
+
+    expect(fn () => $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 4],
+    ], false, 0, null))->toThrow(InvalidArgumentException::class, 'Return quantity exceeds the sold quantity.');
+
+    expect((int) $product->inventory()->value('available_stock'))->toBe($available)
+        ->and((int) $product->inventory()->value('sold'))->toBe($sold)
+        ->and(ReturnListProduct::query()->count())->toBe(2);
+});
+
 /**
  * @return array{0: Order, 1: Customer}
  */

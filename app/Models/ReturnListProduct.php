@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'main_sub_unit',
     'total_in_text',
     'amount',
+    'purchase_detail_allocations',
 ])]
 class ReturnListProduct extends Model
 {
@@ -51,6 +52,7 @@ class ReturnListProduct extends Model
         return [
             'main_sub_unit' => 'integer',
             'amount' => 'decimal:2',
+            'purchase_detail_allocations' => 'array',
         ];
     }
 }

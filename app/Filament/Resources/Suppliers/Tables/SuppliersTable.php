@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -98,7 +99,7 @@ class SuppliersTable
                                 ->prefix('৳'),
                             Select::make('account_id')
                                 ->label('Account')
-                                ->options(fn (): array => Account::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->options(fn (): array => Account::selectableOptions())
                                 ->searchable()
                                 ->native(false)
                                 ->required(),
@@ -114,7 +115,16 @@ class SuppliersTable
                                 return;
                             }
 
-                            $account = Account::query()->findOrFail($data['account_id']);
+                            $account = Account::query()->enabled()->find($data['account_id']);
+
+                            if ($account === null) {
+                                Notification::make()
+                                    ->title('Please select a transaction account')
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
 
                             $account->settleSupplierWallet(
                                 $record,
