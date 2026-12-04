@@ -70,9 +70,10 @@ class SupplierLedgerTable
     /**
      * @return array<string, string>
      */
-    public static function supplierOptions(?string $search = null): array
+    public static function supplierOptions(?string $search = null, bool $excludingDefault = false): array
     {
         return Supplier::query()
+            ->when($excludingDefault, fn (Builder $query): Builder => $query->excludingDefault())
             ->when(
                 filled($search),
                 fn (Builder $query): Builder => $query->where('name', 'like', '%'.$search.'%'),

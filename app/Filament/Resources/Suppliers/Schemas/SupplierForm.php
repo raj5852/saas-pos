@@ -28,6 +28,10 @@ class SupplierForm
                             ->label('Email address')
                             ->email()
                             ->maxLength(255),
+                        TextInput::make('phone')
+                            ->label('Phone')
+                            ->tel()
+                            ->maxLength(255),
                         Textarea::make('address')
                             ->rows(3)
                             ->columnSpanFull(),
@@ -41,7 +45,7 @@ class SupplierForm
                     ->schema([
                         TextInput::make('opening_payable')
                             ->label('Opening payable')
-                            ->helperText('আগের বাকি। এই টাকা দোকান সাপ্লায়ারকে দেবে।')
+                            ->helperText('আগের বাকি। এই টাকা দোকানদার সাপ্লায়ারকে দেবে।')
                             ->dehydrated(false)
                             ->numeric()
                             ->inputMode('decimal')
@@ -53,7 +57,7 @@ class SupplierForm
                             ->prefix('৳'),
                         TextInput::make('opening_receivable')
                             ->label('Opening receivable')
-                            ->helperText('অগ্রিম। এই টাকা সাপ্লায়ার দোকানকে ফেরত দেবে।')
+                            ->helperText('অগ্রিম। দোকানদার সাপ্লায়ার এর কাছে  জমা দিয়েছে')
                             ->dehydrated(false)
                             ->numeric()
                             ->inputMode('decimal')

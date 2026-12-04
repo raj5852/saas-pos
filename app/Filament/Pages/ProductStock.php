@@ -33,7 +33,7 @@ class ProductStock extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Sale & Purchase';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 6;
 
     #[Url(as: 'reordering')]
     #[Locked]
@@ -75,7 +75,7 @@ class ProductStock extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         return Product::query()
-            ->with(['category', 'inventory']);
+            ->with(['category', 'brand', 'inventory']);
     }
 
     #[Unexposed]

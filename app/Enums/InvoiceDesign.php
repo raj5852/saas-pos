@@ -24,4 +24,12 @@ enum InvoiceDesign: string implements HasLabel
             self::PosPrinter => 'pos-invoice',
         };
     }
+
+    public function chalanView(): string
+    {
+        return match ($this) {
+            self::A4 => 'sale-chalan',
+            self::PosPrinter => 'sale-chalan-pos',
+        };
+    }
 }

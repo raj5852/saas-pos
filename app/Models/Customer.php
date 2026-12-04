@@ -5,8 +5,11 @@ namespace App\Models;
 use App\Enums\CustomerLedgerType;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use InvalidArgumentException;
 
 #[Fillable([
@@ -119,7 +122,9 @@ class Customer extends Model
 
     public function totalDue(): float
     {
-        return round($this->saleDue() + (float) $this->wallet_balance, 2);
+        $baki = max(0, (float) $this->wallet_balance);
+
+        return round($this->saleDue() + $baki, 2);
     }
 
     public function totalDueLabel(): string
@@ -152,6 +157,14 @@ class Customer extends Model
         return $this->hasMany(CustomerLedger::class);
     }
 
+    /**
+     * @return MorphMany<Transition, $this>
+     */
+    public function transitions(): MorphMany
+    {
+        return $this->morphMany(Transition::class, 'transitionable');
+    }
+
     private function summedOrders(string $attribute, string $column): float
     {
         if (array_key_exists($attribute, $this->attributes)) {
@@ -159,6 +172,19 @@ class Customer extends Model
         }
 
         return round((float) $this->orders()->sum($column), 2);
+    }
+
+    public function deleteRefusal(): ?string
+    {
+        if ($this->is_default) {
+            return 'Cannot delete: the walk-in customer cannot be deleted.';
+        }
+
+        if ($this->orders()->exists() || $this->ledgers()->exists() || $this->transitions()->exists()) {
+            return 'Cannot delete: this customer has a sale or a money record.';
+        }
+
+        return null;
     }
 
     public function recordOpeningLedger(): void
@@ -177,6 +203,15 @@ class Customer extends Model
         ]);
         $ledger->assignRunningBalance();
         $ledger->save();
+    }
+
+    /**
+     * @param  Builder<Customer>  $query
+     */
+    #[Scope]
+    protected function excludingDefault(Builder $query): void
+    {
+        $query->where('is_default', false);
     }
 
     /**

@@ -9,11 +9,13 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use InvalidArgumentException;
 
 #[Fillable([
     'name',
     'email',
+    'phone',
     'address',
     'note',
     'wallet_balance',
@@ -96,11 +98,93 @@ class Supplier extends Model
     }
 
     /**
+     * @return HasMany<Purchase, $this>
+     */
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(Purchase::class);
+    }
+
+    public function purchasePayable(): float
+    {
+        return $this->summedPurchases('purchase_payable', 'payable');
+    }
+
+    public function purchasePaid(): float
+    {
+        return $this->summedPurchases('purchase_paid', 'paid');
+    }
+
+    public function purchaseDue(): float
+    {
+        return $this->summedPurchases('purchase_due', 'due');
+    }
+
+    public function totalDue(): float
+    {
+        $baki = max(0, -1 * (float) $this->wallet_balance);
+
+        return round($this->purchaseDue() + $baki, 2);
+    }
+
+    public function totalDueLabel(): string
+    {
+        $total = $this->totalDue();
+
+        if ($total === 0.0) {
+            return '—';
+        }
+
+        $kind = $total > 0 ? 'বাকি' : 'অগ্রিম';
+
+        return $kind.' '.money($total);
+    }
+
+    public function totalDueColor(): string
+    {
+        return match (true) {
+            $this->totalDue() > 0 => 'danger',
+            $this->totalDue() < 0 => 'success',
+            default => 'gray',
+        };
+    }
+
+    /**
      * @return HasMany<SupplierLedger, $this>
      */
     public function ledgers(): HasMany
     {
         return $this->hasMany(SupplierLedger::class);
+    }
+
+    /**
+     * @return MorphMany<Transition, $this>
+     */
+    public function transitions(): MorphMany
+    {
+        return $this->morphMany(Transition::class, 'transitionable');
+    }
+
+    public function deleteRefusal(): ?string
+    {
+        if ($this->is_default) {
+            return 'Cannot delete: the default supplier cannot be deleted.';
+        }
+
+        if ($this->ledgers()->exists()) {
+            return 'Cannot delete: this supplier has a money record.';
+        }
+
+        return null;
+    }
+
+    private function summedPurchases(string $attribute, string $column): float
+    {
+        if (array_key_exists($attribute, $this->attributes)) {
+            return round((float) $this->attributes[$attribute], 2);
+        }
+
+        return round((float) $this->purchases()->sum($column), 2);
     }
 
     public function recordOpeningLedger(): void

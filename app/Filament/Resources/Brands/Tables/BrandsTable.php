@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Brands\Tables;
 
+use App\Models\Brand;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -43,12 +45,40 @@ class BrandsTable
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make(),
-                    DeleteAction::make(),
+                    self::makeDeleteAction(DeleteAction::make()),
                 ])
                     ->label('Actions')
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Brand $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete brand')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Brand deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }

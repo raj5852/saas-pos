@@ -73,7 +73,7 @@ class Order extends Model
 
     public static function nextInvoiceNo(): int
     {
-        return ((int) static::query()->max('invoice_no')) + 1;
+        return Setting::allocateInvoiceNo();
     }
 
     /**
@@ -1141,6 +1141,120 @@ class Order extends Model
             : (float) $detail->price * $quantity;
 
         return round($shelf * $this->chargedShare(), 2);
+    }
+
+    public function voidPayment(string $kind, int $id): void
+    {
+        DB::transaction(function () use ($kind, $id): void {
+            $this->refreshForUpdate();
+
+            if ($this->returns()->exists()) {
+                throw new InvalidArgumentException('Cannot delete: this sale has a return.');
+            }
+
+            $customer = $this->customer()->firstOrFail();
+            $customer->refreshForUpdate();
+
+            if ($customer->is_default) {
+                throw new InvalidArgumentException('Walk-in customer does not support due.');
+            }
+
+            if ($kind === 'cash') {
+                $this->voidCashPayment($customer, $id);
+
+                return;
+            }
+
+            if ($kind === 'wallet') {
+                $this->voidWalletPayment($customer, $id);
+
+                return;
+            }
+
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        });
+    }
+
+    private function voidCashPayment(Customer $customer, int $id): void
+    {
+        $transition = Transition::query()
+            ->whereKey($id)
+            ->where('transitionable_type', $this->getMorphClass())
+            ->where('transitionable_id', $this->id)
+            ->where('type', TransitionType::Received)
+            ->lockForUpdate()
+            ->first();
+
+        if ($transition === null) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $amount = round((float) $transition->amount, 2);
+        $this->reverseCollectedPayment($amount);
+
+        $account = $transition->account()->lockForUpdate()->firstOrFail();
+        $account->decrement('current_balance', $amount);
+        $transition->delete();
+
+        $customer->ledgers()->create([
+            'date' => now()->toDateString(),
+            'type' => CustomerLedgerType::Payment,
+            'debit' => 0,
+            'credit' => $amount,
+            'note' => 'Payment deleted — Sale #'.$this->invoice_no,
+            'ledgerable_type' => $this->getMorphClass(),
+            'ledgerable_id' => $this->id,
+        ]);
+    }
+
+    private function voidWalletPayment(Customer $customer, int $id): void
+    {
+        $ledger = $customer->ledgers()
+            ->whereKey($id)
+            ->where('type', CustomerLedgerType::Wallet)
+            ->where('ledgerable_type', $this->getMorphClass())
+            ->where('ledgerable_id', $this->id)
+            ->where('debit', '>', 0)
+            ->lockForUpdate()
+            ->first();
+
+        if ($ledger === null) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $amount = round((float) $ledger->debit, 2);
+        $this->reverseCollectedPayment($amount);
+
+        $customer->update([
+            'wallet_balance' => round((float) $customer->wallet_balance - $amount, 2),
+        ]);
+
+        $customer->ledgers()->create([
+            'date' => now()->toDateString(),
+            'type' => CustomerLedgerType::Wallet,
+            'debit' => 0,
+            'credit' => 0,
+            'note' => 'Payment deleted — wallet '.money($amount).' restored for Sale #'.$this->invoice_no,
+            'ledgerable_type' => $this->getMorphClass(),
+            'ledgerable_id' => $this->id,
+        ]);
+    }
+
+    private function reverseCollectedPayment(float $amount): void
+    {
+        $paid = round((float) $this->paid, 2);
+
+        if ($amount <= 0 || $amount > $paid) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $due = round((float) $this->due + $amount, 2);
+
+        $this->update([
+            'paid' => round($paid - $amount, 2),
+            'due' => $due,
+            'is_paid' => $due === 0.0,
+        ]);
     }
 
     private function recordWalletUse(Customer $customer, string $date, float $walletPaid, ?string $note): void

@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Categories\Tables;
 
+use App\Models\Category;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -37,12 +39,40 @@ class CategoriesTable
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make(),
-                    DeleteAction::make(),
+                    self::makeDeleteAction(DeleteAction::make()),
                 ])
                     ->label('Actions')
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Category $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete category')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Category deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }

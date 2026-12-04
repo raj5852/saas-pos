@@ -2,13 +2,18 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Pages\Concerns\PaysPurchaseDue;
 use App\Filament\Resources\Suppliers\SupplierResource;
-use App\Models\Account;
+use App\Filament\Resources\Suppliers\Tables\SupplierLedgerTable;
+use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Supplier;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -19,6 +24,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +40,7 @@ class ManagePurchases extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use PaysPurchaseDue;
 
     protected static ?string $slug = 'manage-purchases';
 
@@ -41,7 +50,7 @@ class ManagePurchases extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Sale & Purchase';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 5;
 
     #[Url(as: 'reordering')]
     #[Locked]
@@ -65,27 +74,6 @@ class ManagePurchases extends Page implements HasTable
     #[Url(as: 'sort')]
     public ?string $tableSort = null;
 
-    public bool $showDuePaymentModal = false;
-
-    public ?int $due_payment_purchase_id = null;
-
-    public float $due_payment_total = 0.0;
-
-    public float $supplier_advance = 0.0;
-
-    public string $payment_date = '';
-
-    public string $payment_note = '';
-
-    public bool $use_supplier_wallet = false;
-
-    public string $wallet_pay_amount = '';
-
-    /**
-     * @var array<int, array{account_id: int|string|null, amount: string}>
-     */
-    public array $payment_rows = [];
-
     public function getTitle(): string|Htmlable
     {
         return 'Manage Purchases';
@@ -104,8 +92,8 @@ class ManagePurchases extends Page implements HasTable
                     ->label('Supplier')
                     ->sortable()
                     ->searchable()
-                    ->color(fn (Purchase $record): ?string => filled($record->supplier?->uuid) ? 'info' : null)
-                    ->url(fn (Purchase $record): ?string => filled($record->supplier?->uuid)
+                    ->color(fn (Purchase $record): ?string => filled($record->supplier?->uuid) && ! $record->supplier?->is_default ? 'info' : null)
+                    ->url(fn (Purchase $record): ?string => filled($record->supplier?->uuid) && ! $record->supplier?->is_default
                         ? SupplierResource::getUrl('index', [
                             'filters' => [
                                 'supplier' => ['value' => $record->supplier->uuid],
@@ -134,13 +122,87 @@ class ManagePurchases extends Page implements HasTable
                     ->money()
                     ->sortable(),
             ])
+            ->filters([
+                Filter::make('bill_no')
+                    ->schema([
+                        TextInput::make('bill_no')
+                            ->label('Bill No')
+                            ->placeholder('Bill no')
+                            ->numeric(),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $billNo = trim((string) ($data['bill_no'] ?? ''));
+
+                        if ($billNo === '') {
+                            return $query;
+                        }
+
+                        if (! ctype_digit($billNo)) {
+                            return $query->whereKey(0);
+                        }
+
+                        return $query->where('bill_no', (int) $billNo);
+                    }),
+                $this->purchaseDateFilter('start_date', 'Start date', '>='),
+                $this->purchaseDateFilter('end_date', 'End date', '<='),
+                SelectFilter::make('supplier')
+                    ->label('Supplier')
+                    ->placeholder('Select supplier')
+                    ->options(fn (): array => SupplierLedgerTable::supplierOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Supplier::query()->where('uuid', $value)->value('name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $uuid = $data['value'] ?? null;
+
+                        if (blank($uuid)) {
+                            return $query;
+                        }
+
+                        return $query->whereHas(
+                            'supplier',
+                            fn (Builder $supplierQuery): Builder => $supplierQuery->where('uuid', $uuid),
+                        );
+                    }),
+                SelectFilter::make('product')
+                    ->label('Product')
+                    ->placeholder('Select product')
+                    ->options(fn (): array => $this->productOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => $this->productOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Product::query()->whereKey($value)->value('product_name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $productId = $data['value'] ?? null;
+
+                        if (blank($productId) || ! ctype_digit((string) $productId)) {
+                            return blank($productId) ? $query : $query->whereKey(0);
+                        }
+
+                        return $query->whereHas(
+                            'details',
+                            fn (Builder $detailQuery): Builder => $detailQuery->where('product_id', (int) $productId),
+                        );
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(5)
+            ->deferFilters(false)
             ->defaultSort('date', 'desc')
             ->toolbarActions([])
             ->recordActions([
                 ActionGroup::make([
                     Action::make('invoice')
                         ->label('Invoice')
-                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->icon(Heroicon::Printer)
                         ->url(fn (Purchase $record): string => route('a4-invoice.show', $record))
                         ->openUrlInNewTab(),
                     Action::make('addPayment')
@@ -151,6 +213,10 @@ class ManagePurchases extends Page implements HasTable
                         ->action(function (Purchase $record): void {
                             $this->openDuePayment($record);
                         }),
+                    Action::make('report')
+                        ->label('Show report')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->url(fn (Purchase $record): string => PurchaseReport::getUrl(['purchase' => $record])),
                     Action::make('edit')
                         ->label('Edit')
                         ->icon(Heroicon::OutlinedPencilSquare)
@@ -196,245 +262,57 @@ class ManagePurchases extends Page implements HasTable
             ]);
     }
 
-    public function openDuePayment(Purchase $purchase): void
+    private function purchaseDateFilter(string $name, string $label, string $operator): Filter
     {
-        $due = round((float) $purchase->due, 2);
+        return Filter::make($name)
+            ->schema([
+                DatePicker::make('date')
+                    ->label($label)
+                    ->placeholder($label)
+                    ->native(false),
+            ])
+            ->query(function (Builder $query, array $data) use ($operator): Builder {
+                $date = $this->filterDate($data['date'] ?? null);
 
-        if ($due <= 0) {
-            return;
-        }
+                if ($date === null) {
+                    return $query;
+                }
 
-        $accountId = array_key_first($this->paymentAccountOptions());
-
-        $this->due_payment_purchase_id = $purchase->id;
-        $this->due_payment_total = $due;
-        $this->supplier_advance = round(max(0, (float) $purchase->supplier?->wallet_balance), 2);
-        $this->payment_date = now()->toDateString();
-        $this->payment_note = '';
-        $this->use_supplier_wallet = false;
-        $this->wallet_pay_amount = '';
-        $this->payment_rows = [[
-            'account_id' => $accountId !== null ? (string) $accountId : '',
-            'amount' => '',
-        ]];
-        $this->showDuePaymentModal = true;
+                return $query->whereDate('date', $operator, $date);
+            });
     }
 
-    public function closeDuePaymentModal(): void
+    private function filterDate(mixed $value): ?string
     {
-        $this->showDuePaymentModal = false;
-    }
-
-    /**
-     * @param  array<int, array{account_id?: int|string|null, amount?: string|null}>|null  $paymentRows
-     */
-    public function submitDuePayment(?array $paymentRows = null, ?string $walletPayAmount = null, ?bool $useSupplierWallet = null): void
-    {
-        if (is_array($paymentRows)) {
-            $this->payment_rows = array_values($paymentRows);
+        if (! is_string($value) || blank($value)) {
+            return null;
         }
 
-        if ($useSupplierWallet !== null) {
-            $this->use_supplier_wallet = $useSupplierWallet;
-        }
+        foreach (['Y-m-d', 'Y-m-d H:i:s'] as $format) {
+            $parsed = date_create_from_format('!'.$format, $value);
 
-        if ($walletPayAmount !== null) {
-            $this->wallet_pay_amount = $walletPayAmount;
-        }
-
-        if (! $this->use_supplier_wallet) {
-            $this->wallet_pay_amount = '';
-        }
-
-        $this->payment_note = trim($this->payment_note);
-
-        $purchase = Purchase::query()->find($this->due_payment_purchase_id);
-
-        if ($purchase === null) {
-            Notification::make()
-                ->title(__('Please select a bill first'))
-                ->danger()
-                ->send();
-
-            return;
-        }
-
-        $message = $this->duePaymentError($purchase);
-
-        if (filled($message)) {
-            Notification::make()
-                ->title($message)
-                ->danger()
-                ->send();
-
-            return;
-        }
-
-        try {
-            $purchase->payDue(
-                payments: $this->cashPayments(),
-                walletPaid: $this->walletPayAmount(),
-                date: $this->payment_date,
-                note: blank($this->payment_note) ? null : $this->payment_note,
-            );
-        } catch (InvalidArgumentException $exception) {
-            Notification::make()
-                ->title($exception->getMessage())
-                ->danger()
-                ->send();
-
-            return;
-        }
-
-        $this->showDuePaymentModal = false;
-        $this->payment_note = '';
-        $this->wallet_pay_amount = '';
-        $this->use_supplier_wallet = false;
-        $this->payment_rows = [];
-
-        Notification::make()
-            ->title(__('Payment saved'))
-            ->success()
-            ->send();
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public function paymentAccountOptions(): array
-    {
-        return Account::selectableOptions();
-    }
-
-    public function duePaymentError(Purchase $purchase): ?string
-    {
-        if ($this->paymentDateError() !== null) {
-            return __('Enter a valid payment date');
-        }
-
-        if (mb_strlen($this->payment_note) > 1000) {
-            return __('Note is too long');
-        }
-
-        $due = round((float) $purchase->due, 2);
-        $seen = [];
-
-        foreach ($this->payment_rows as $row) {
-            $amount = $this->paymentAmount($row['amount'] ?? null);
-
-            if ($amount === null) {
-                return __('Enter a valid amount');
+            if ($parsed !== false && $parsed->format($format) === $value) {
+                return $parsed->format('Y-m-d');
             }
-
-            $accountId = (int) ($row['account_id'] ?? 0);
-
-            if ($amount === 0.0) {
-                continue;
-            }
-
-            if ($accountId < 1 || ! Account::query()->enabled()->whereKey($accountId)->exists()) {
-                return __('Please select a transaction account');
-            }
-
-            if (array_key_exists($accountId, $seen)) {
-                return __('Each account can be used once');
-            }
-
-            $seen[$accountId] = $amount;
-        }
-
-        if ($this->use_supplier_wallet && $this->paymentAmount($this->wallet_pay_amount) === null) {
-            return __('Enter a valid amount');
-        }
-
-        $walletPaid = $this->walletPayAmount();
-        $paying = round(array_sum($seen) + $walletPaid, 2);
-        $advance = round(max(0, (float) $purchase->supplier?->wallet_balance), 2);
-
-        if ($due <= 0) {
-            return __('This bill has no due');
-        }
-
-        if ($paying <= 0) {
-            return __('Enter a valid amount');
-        }
-
-        if ($paying > $due) {
-            return __('Pay amount cannot exceed total payable');
-        }
-
-        if ($walletPaid > $advance) {
-            return __('Supplier wallet payment cannot exceed the advance');
         }
 
         return null;
     }
 
     /**
-     * @return array<int, array{account_id: int, amount: float}>
+     * @return array<int|string, string>
      */
-    private function cashPayments(): array
+    private function productOptions(?string $search = null): array
     {
-        $payments = [];
-
-        foreach ($this->payment_rows as $row) {
-            $amount = $this->paymentAmount($row['amount'] ?? null) ?? 0.0;
-            $accountId = (int) ($row['account_id'] ?? 0);
-
-            if ($amount === 0.0 || $accountId < 1) {
-                continue;
-            }
-
-            $payments[] = [
-                'account_id' => $accountId,
-                'amount' => $amount,
-            ];
-        }
-
-        return $payments;
-    }
-
-    private function walletPayAmount(): float
-    {
-        if (! $this->use_supplier_wallet) {
-            return 0.0;
-        }
-
-        return round(max(0, (float) $this->wallet_pay_amount), 2);
-    }
-
-    private function paymentDateError(): ?string
-    {
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $this->payment_date);
-
-        if ($date === false || $date->format('Y-m-d') !== $this->payment_date) {
-            return __('Enter a valid payment date');
-        }
-
-        return null;
-    }
-
-    private function paymentAmount(mixed $value): ?float
-    {
-        if ($value === null || $value === '') {
-            return 0.0;
-        }
-
-        if (is_string($value)) {
-            $value = trim($value);
-        }
-
-        if (! is_int($value) && ! is_float($value) && ! is_numeric($value)) {
-            return null;
-        }
-
-        $amount = round((float) $value, 2);
-
-        if (! is_finite($amount) || $amount < 0 || $amount > 9999999999.99) {
-            return null;
-        }
-
-        return $amount;
+        return Product::query()
+            ->when(
+                filled($search),
+                fn (Builder $query): Builder => $query->where('product_name', 'like', '%'.$search.'%'),
+            )
+            ->orderBy('product_name')
+            ->limit(30)
+            ->pluck('product_name', 'id')
+            ->all();
     }
 
     /**

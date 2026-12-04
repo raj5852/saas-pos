@@ -7,9 +7,9 @@ paths:
 
 # Settings
 
-One `settings` row per tenant. `Setting::current()` loads that row and creates it when missing (default enums and `BDT`). `SettingSeeder` seeds demo company fields for `DatabaseSeeder` only. `tenant_id` is unique and is not fillable.
+One `settings` row per tenant. `Setting::current()` loads that row and creates it when missing (default enums and `BDT`). `SettingSeeder` seeds demo company fields for `DatabaseSeeder` only. `tenant_id` is unique and is not fillable. `last_purchase_bill_no` and `last_invoice_no` are internal counters, not fillable and not on the Settings form. `Setting::allocatePurchaseBillNo()` and `Setting::allocateInvoiceNo()` lock the row and store the next number. The next number is one higher than the larger of the counter and the tenant’s highest existing bill or invoice, so a deleted document number is not issued again.
 
-The Settings page edits that row. Logo is a public image, optimized and stored as webp. Invoice logo type is `logo`, `name`, or `both`. Invoice design is `a4` or `pos_printer`. Barcode type is `single` or `a4`. Low stock quantity is a non-negative integer. Currency defaults to `BDT`.
+The Settings page edits that row. Logo is a public image, optimized and stored as webp under `settings/` on the `public` disk. Replacing or clearing the logo, or deleting the settings row, removes the previous file via `PurgesPublicUpload` on `Setting`. Invoice logo type is `logo`, `name`, or `both`. Invoice design is `a4` or `pos_printer`. Barcode type is `single` or `a4`. Low stock quantity is a non-negative integer. Currency defaults to `BDT`.
 
 The invoice preview at `/a4-invoice` uses the layout from `invoice_design` (`a4invoice` or `pos-invoice` for 80mm). `/a4-invoice-barcode` stays A4. Both read company name, logo, email, phone, address, invoice logo type, and currency from this row. Line items on those pages are sample data for the layout.
 

@@ -93,6 +93,8 @@ class Pos extends Page
 
     public string $pay_amount = '';
 
+    public string $sale_date = '';
+
     /**
      * @var array<int, array{
      *     product_id: int,
@@ -121,6 +123,7 @@ class Pos extends Page
 
         $this->customer_id = $defaultCustomer?->id;
         $this->selectedCustomerName = $defaultCustomer?->name ?? '';
+        $this->sale_date = now()->toDateString();
     }
 
     /**
@@ -630,9 +633,9 @@ class Pos extends Page
         $discount = $this->parsedDiscount();
 
         try {
-            Order::record(
+            $order = Order::record(
                 customer: $customer,
-                date: now()->toDateString(),
+                date: $this->sale_date,
                 lines: array_map(fn (array $line): array => [
                     'product_id' => (int) $line['product_id'],
                     'main_sub_qty' => (int) $line['quantity_in_sub_units'],
@@ -665,10 +668,12 @@ class Pos extends Page
         $this->pay_amount = '';
         $this->closePaymentModal();
 
-        Notification::make()
-            ->title(__('Sale saved'))
-            ->success()
-            ->send();
+        session()->flash(
+            'sale_saved',
+            __('Sale #:invoice saved', ['invoice' => $order->invoice_no]),
+        );
+
+        $this->redirectRoute('sale-invoice.show', $order);
     }
 
     public function customerAdvance(): float

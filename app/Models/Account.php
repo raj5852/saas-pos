@@ -357,6 +357,23 @@ class Account extends Model
         return $transition;
     }
 
+    public function spendOnExpense(Expense $expense, float $amount, ?string $note, string $date): Transition
+    {
+        $account = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+        $transition = $account->createTransition(
+            type: TransitionType::Spent,
+            amount: $amount,
+            note: $note,
+            transitionable: $expense,
+            date: $date,
+        );
+
+        $account->decrement('current_balance', $amount);
+
+        return $transition;
+    }
+
     protected function createTransition(
         TransitionType $type,
         float $amount,

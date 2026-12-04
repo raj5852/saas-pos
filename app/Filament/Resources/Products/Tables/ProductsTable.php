@@ -5,9 +5,11 @@ namespace App\Filament\Resources\Products\Tables;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -89,12 +91,41 @@ class ProductsTable
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('Close')),
                 EditAction::make(),
+                self::makeDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     // DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Product $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete product')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Product deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 
     private static function textContainsFilter(string $column, string $label): Filter

@@ -266,6 +266,25 @@ test('advance used on the sale goes back before cash leaves the account', functi
         ->and(CustomerLedger::query()->where('type', CustomerLedgerType::Wallet)->where('debit', 0)->where('credit', 0)->count())->toBe(1);
 });
 
+test('a saved sale edit opens the invoice', function () {
+    ['order' => $order, 'product' => $product] = saleEditFixture($this, 1000);
+    $page = new SaleEdit;
+    $page->order = $order;
+
+    expect($page->applyUpdate([saleEditLine($order, $product, 10, 100)]))->toBeNull()
+        ->and(\Livewire\store($page)->get('redirect'))->toBe(route('sale-invoice.show', $order));
+});
+
+test('a refused sale edit stays on the edit page', function () {
+    ['order' => $order, 'product' => $product] = saleEditFixture($this, 1000, false, 12);
+    $page = new SaleEdit;
+    $page->order = $order;
+
+    expect($page->applyUpdate([saleEditLine($order, $product, 14, 100)]))
+        ->toBe('Sale quantity exceeds purchase batch stock.')
+        ->and(\Livewire\store($page)->get('redirect'))->toBeNull();
+});
+
 test('a quantity above the stock on hand is refused and the draft stays', function () {
     ['order' => $order, 'product' => $product, 'account' => $account] = saleEditFixture($this, 1000, false, 12);
 

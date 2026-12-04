@@ -59,7 +59,7 @@ class Purchase extends Model
 
     public static function nextBillNo(): int
     {
-        return ((int) static::query()->max('bill_no')) + 1;
+        return Setting::allocatePurchaseBillNo();
     }
 
     /**
@@ -889,6 +889,188 @@ class Purchase extends Model
 
             $this->delete();
         });
+    }
+
+    public function voidPayment(string $kind, int $id): void
+    {
+        DB::transaction(function () use ($kind, $id): void {
+            $this->refreshForUpdate();
+
+            $supplier = $this->supplier()->firstOrFail();
+            $supplier->refreshForUpdate();
+
+            if ($kind === 'cash') {
+                $this->voidCashPayment($supplier, $id);
+
+                return;
+            }
+
+            if ($kind === 'wallet') {
+                $this->voidWalletPayment($supplier, $id);
+
+                return;
+            }
+
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        });
+    }
+
+    private function voidCashPayment(Supplier $supplier, int $id): void
+    {
+        $transition = Transition::query()
+            ->whereKey($id)
+            ->where('transitionable_type', $this->getMorphClass())
+            ->where('transitionable_id', $this->id)
+            ->where('type', TransitionType::Spent)
+            ->lockForUpdate()
+            ->first();
+
+        if ($transition === null) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $amount = round((float) $transition->amount, 2);
+        $this->reversePaidAmount($amount);
+
+        $account = $transition->account()->lockForUpdate()->firstOrFail();
+        $account->increment('current_balance', $amount);
+        $transition->delete();
+
+        $supplier->ledgers()->create([
+            'date' => now()->toDateString(),
+            'type' => SupplierLedgerType::Receipt,
+            'debit' => 0,
+            'credit' => $amount,
+            'note' => 'Payment deleted — Purchase #'.$this->bill_no,
+            'ledgerable_type' => $this->getMorphClass(),
+            'ledgerable_id' => $this->id,
+        ]);
+    }
+
+    private function voidWalletPayment(Supplier $supplier, int $id): void
+    {
+        $ledger = $supplier->ledgers()
+            ->whereKey($id)
+            ->where('type', SupplierLedgerType::Wallet)
+            ->where('ledgerable_type', $this->getMorphClass())
+            ->where('ledgerable_id', $this->id)
+            ->where('debit', '>', 0)
+            ->lockForUpdate()
+            ->first();
+
+        if ($ledger === null) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        if (in_array($ledger->id, $this->voidedWalletLedgerIds(), true)) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $amount = round((float) $ledger->debit, 2);
+        $this->reversePaidAmount($amount);
+
+        $supplier->update([
+            'wallet_balance' => round((float) $supplier->wallet_balance + $amount, 2),
+        ]);
+
+        $supplier->ledgers()->create([
+            'date' => now()->toDateString(),
+            'type' => SupplierLedgerType::Wallet,
+            'debit' => 0,
+            'credit' => 0,
+            'note' => 'Payment deleted — wallet '.money($amount).' restored for Purchase #'.$this->bill_no.' (ledger '.$ledger->id.')',
+            'ledgerable_type' => $this->getMorphClass(),
+            'ledgerable_id' => $this->id,
+        ]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function voidedWalletLedgerIds(): array
+    {
+        $supplier = $this->supplier;
+
+        if ($supplier === null) {
+            return [];
+        }
+
+        $notes = $supplier->ledgers()
+            ->where('type', SupplierLedgerType::Wallet)
+            ->where('ledgerable_type', $this->getMorphClass())
+            ->where('ledgerable_id', $this->id)
+            ->where('debit', 0)
+            ->where('credit', 0)
+            ->where('note', 'like', 'Payment deleted — wallet%')
+            ->orderBy('id')
+            ->pluck('note');
+
+        $explicit = [];
+        $legacyAmounts = [];
+
+        foreach ($notes as $note) {
+            $note = (string) $note;
+
+            if (preg_match('/\(ledger (\d+)\)/', $note, $matches) === 1) {
+                $explicit[] = (int) $matches[1];
+
+                continue;
+            }
+
+            if (preg_match('/wallet ৳([\d,]+\.\d{2})/', $note, $matches) === 1) {
+                $legacyAmounts[] = round((float) str_replace(',', '', $matches[1]), 2);
+            }
+        }
+
+        if ($legacyAmounts === []) {
+            return $explicit;
+        }
+
+        $voided = $explicit;
+
+        $debits = $supplier->ledgers()
+            ->where('type', SupplierLedgerType::Wallet)
+            ->where('ledgerable_type', $this->getMorphClass())
+            ->where('ledgerable_id', $this->id)
+            ->where('debit', '>', 0)
+            ->orderBy('date')
+            ->orderBy('id')
+            ->get(['id', 'debit']);
+
+        foreach ($debits as $debit) {
+            if (in_array($debit->id, $voided, true)) {
+                continue;
+            }
+
+            $amount = round((float) $debit->debit, 2);
+
+            foreach ($legacyAmounts as $index => $legacyAmount) {
+                if ($legacyAmount !== $amount) {
+                    continue;
+                }
+
+                unset($legacyAmounts[$index]);
+                $voided[] = $debit->id;
+
+                break;
+            }
+        }
+
+        return $voided;
+    }
+
+    private function reversePaidAmount(float $amount): void
+    {
+        $paid = round((float) $this->paid, 2);
+
+        if ($amount <= 0 || $amount > $paid) {
+            throw new InvalidArgumentException('This payment cannot be deleted.');
+        }
+
+        $this->update([
+            'paid' => round($paid - $amount, 2),
+            'due' => round((float) $this->due + $amount, 2),
+        ]);
     }
 
     private function recordWalletUse(Supplier $supplier, string $date, float $walletPaid, ?string $note): void

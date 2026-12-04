@@ -13,6 +13,29 @@ class Unit extends Model
 
     protected $guarded = [];
 
+    public function deleteRefusal(): ?string
+    {
+        if ($this->is_default) {
+            return 'Cannot delete: the default unit cannot be deleted.';
+        }
+
+        if ($this->isUsedOnProduct()) {
+            return 'Cannot delete: this unit is used on a product.';
+        }
+
+        return null;
+    }
+
+    public function isUsedOnProduct(): bool
+    {
+        return Product::query()
+            ->where(function ($query): void {
+                $query->where('unit_id', $this->id)
+                    ->orWhere('sub_unit', $this->id);
+            })
+            ->exists();
+    }
+
     /**
      * @return BelongsTo<Unit, $this>
      */
@@ -101,5 +124,15 @@ class Unit extends Model
             $this->operator,
             $this->related_by_value,
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_default' => 'boolean',
+        ];
     }
 }

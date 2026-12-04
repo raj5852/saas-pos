@@ -160,10 +160,26 @@
                     {{ $companyName }}@if (filled($phone)) · {{ $phone }}@endif
                 </p>
             @else
-                <p class="mt-5">
+                @if (filled($amountInWords ?? null))
+                    <p class="mt-5">
+                        <span class="font-medium">In Word:</span>
+                        {{ $amountInWords }}
+                    </p>
+                @endif
+                <p class="{{ filled($amountInWords ?? null) ? 'mt-3' : 'mt-5' }}">
                     <span class="font-medium">Note:</span>
                     {{ $note }}
                 </p>
+                @if ($showSignatures ?? false)
+                    <div class="mt-auto grid grid-cols-2 gap-16 pt-16">
+                        <div>
+                            <div class="w-52 border-t border-stone-500 pt-2">Customer's Signature</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="ml-auto w-52 border-t border-stone-500 pt-2">Authorized Signature</div>
+                        </div>
+                    </div>
+                @endif
             @endif
         </article>
 
@@ -178,26 +194,33 @@
                 </svg>
                 Print
             </button>
+            @if (filled($chalanUrl ?? null))
+                <a
+                    href="{{ $chalanUrl }}"
+                    class="flex w-full items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
+                >
+                    <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                    </svg>
+                    Chalan Print
+                </a>
+            @endif
             @unless ($preview ?? false)
                 <div class="grid grid-cols-2 gap-3">
-                    <a
-                        href="{{ url(\App\Filament\Pages\AddPurchase::getUrl()) }}"
-                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
-                    >
-                        <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-                        </svg>
-                        New Purchase
-                    </a>
-                    <a
-                        href="{{ url(\App\Filament\Pages\ManagePurchases::getUrl()) }}"
-                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
-                    >
-                        <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-                        </svg>
-                        Purchase List
-                    </a>
+                    @foreach ($invoiceActions ?? [
+                        ['url' => url(\App\Filament\Pages\AddPurchase::getUrl()), 'label' => 'New Purchase'],
+                        ['url' => url(\App\Filament\Pages\ManagePurchases::getUrl()), 'label' => 'Purchase List'],
+                    ] as $action)
+                        <a
+                            href="{{ $action['url'] }}"
+                            class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
+                        >
+                            <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                            </svg>
+                            {{ $action['label'] }}
+                        </a>
+                    @endforeach
                 </div>
             @endunless
         </div>

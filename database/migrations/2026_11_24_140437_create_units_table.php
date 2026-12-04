@@ -18,6 +18,7 @@ return new class extends Migration
             $table->foreignId('related_to_unit')->nullable();
             $table->string('operator')->nullable();
             $table->integer('related_by_value')->nullable();
+            $table->boolean('is_default')->default(false);
 
             $table->foreignId('tenant_id')->nullable()->constrained()->cascadeOnDelete();
             $table->timestamps();

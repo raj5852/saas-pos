@@ -50,6 +50,7 @@ test('a purchase invoice uses the a4 layout and the purchase uuid', function () 
         ->assertDontSee('Five hundred Taka only')
         ->assertDontSee("Customer's Signature")
         ->assertDontSee('Authorized Signature')
+        ->assertDontSee('Chalan Print')
         ->assertDontSee('border-t border-stone-200', false)
         ->assertDontSee('Sample items');
 });

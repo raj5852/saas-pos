@@ -65,6 +65,7 @@ class CustomersTable
                     ->color(fn (Customer $record): string => $record->totalDueColor()),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->excludingDefault()
                 ->withSum('orders as sale_receivable', 'receivable')
                 ->withSum('orders as sale_paid', 'paid')
                 ->withSum('orders as sale_due', 'due'))
@@ -72,9 +73,9 @@ class CustomersTable
             ->filters([
                 SelectFilter::make('customer')
                     ->label('Customer')
-                    ->options(fn (): array => CustomerLedgerTable::customerOptions())
+                    ->options(fn (): array => CustomerLedgerTable::customerOptions(excludingDefault: true))
                     ->optionsLimit(30)
-                    ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
+                    ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search, excludingDefault: true))
                     ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
                         ? Customer::query()->where('uuid', $value)->value('name')
                         : null)
@@ -164,13 +165,43 @@ class CustomersTable
                             );
                         })
                         ->successNotificationTitle('Wallet updated'),
-                    EditAction::make(),
-                    DeleteAction::make(),
+                    EditAction::make()
+                        ->visible(fn (Customer $record): bool => ! $record->is_default),
+                    self::makeDeleteAction(DeleteAction::make())
+                        ->visible(fn (Customer $record): bool => ! $record->is_default),
                 ])
                     ->label('Actions')
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Customer $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete customer')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Customer deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }

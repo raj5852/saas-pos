@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Units\Tables;
 
 use App\Models\Unit;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,8 +40,36 @@ class UnitsTable
                 //
             ])
             ->recordActions([
-                DeleteAction::make(),
-
+                self::makeDeleteAction(DeleteAction::make())
+                    ->visible(fn (Unit $record): bool => ! $record->is_default),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Unit $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete unit')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Unit deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }

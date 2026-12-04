@@ -6,7 +6,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Purchase {{ $invoiceNumber }}</title>
+        <title>{{ $documentTitle ?? 'Purchase '.$invoiceNumber }}</title>
         @fonts
         @vite(['resources/css/app.css'])
         <style>
@@ -68,7 +68,7 @@
             <div class="mt-4 flex items-center gap-2">
                 <div class="h-px flex-1 bg-stone-900"></div>
                 <p class="shrink-0 text-[10px] font-semibold tracking-[0.2em] text-stone-800 uppercase">
-                    Purchase Invoice
+                    {{ $receiptTitle ?? 'Purchase Invoice' }}
                 </p>
                 <div class="h-px flex-1 bg-stone-900"></div>
             </div>
@@ -87,7 +87,7 @@
             </div>
 
             <div class="mt-3 block w-full text-left">
-                <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Supplier</p>
+                <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ $partyLabel ?? 'Supplier' }}</p>
                 <p class="mt-0.5 font-semibold text-stone-900">{{ $customer['name'] }}</p>
                 @if (filled($customer['address'] ?? null))
                     <p class="mt-0.5 text-[10px] text-stone-600">{{ $customer['address'] }}</p>
@@ -164,13 +164,25 @@
                     <span class="font-semibold text-stone-900">In word:</span>
                     {{ $amountInWords }}
                 </p>
+            @elseif (filled($amountInWords ?? null))
+                <p class="mt-3 text-[10px] leading-relaxed text-stone-700">
+                    <span class="font-semibold text-stone-900">In Word:</span>
+                    {{ $amountInWords }}
+                </p>
             @endif
 
-            @if (filled($note))
+            @if (filled($note) || ($showSignatures ?? false))
                 <p class="mt-3 text-[10px] leading-relaxed text-stone-700">
                     <span class="font-semibold text-stone-900">Note:</span>
                     {{ $note }}
                 </p>
+            @endif
+
+            @if ($showSignatures ?? false)
+                <div class="mt-6 grid grid-cols-2 gap-3 text-[9px] text-stone-700">
+                    <div class="border-t border-stone-500 pt-1.5">Customer's Signature</div>
+                    <div class="border-t border-stone-500 pt-1.5 text-right">Authorized Signature</div>
+                </div>
             @endif
 
             <footer class="mt-5 border-t border-dashed border-stone-400 pt-3 text-center text-[9px] tracking-wide text-stone-500 uppercase">
@@ -193,26 +205,33 @@
                 </svg>
                 Print
             </button>
+            @if (filled($chalanUrl ?? null))
+                <a
+                    href="{{ $chalanUrl }}"
+                    class="flex w-full items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-sm font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
+                >
+                    <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                    </svg>
+                    Chalan Print
+                </a>
+            @endif
             @unless ($preview ?? false)
                 <div class="grid grid-cols-2 gap-3">
-                    <a
-                        href="{{ url(\App\Filament\Pages\AddPurchase::getUrl()) }}"
-                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-3 py-3 text-xs font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50 sm:text-sm"
-                    >
-                        <svg class="size-4 shrink-0 sm:size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-                        </svg>
-                        New Purchase
-                    </a>
-                    <a
-                        href="{{ url(\App\Filament\Pages\ManagePurchases::getUrl()) }}"
-                        class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-3 py-3 text-xs font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50 sm:text-sm"
-                    >
-                        <svg class="size-4 shrink-0 sm:size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-                        </svg>
-                        Purchase List
-                    </a>
+                    @foreach ($invoiceActions ?? [
+                        ['url' => url(\App\Filament\Pages\AddPurchase::getUrl()), 'label' => 'New Purchase'],
+                        ['url' => url(\App\Filament\Pages\ManagePurchases::getUrl()), 'label' => 'Purchase List'],
+                    ] as $action)
+                        <a
+                            href="{{ $action['url'] }}"
+                            class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-3 py-3 text-xs font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50 sm:text-sm"
+                        >
+                            <svg class="size-4 shrink-0 sm:size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                            </svg>
+                            {{ $action['label'] }}
+                        </a>
+                    @endforeach
                 </div>
             @endunless
         </div>

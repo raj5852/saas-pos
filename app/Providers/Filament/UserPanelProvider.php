@@ -55,6 +55,11 @@ class UserPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->sidebarCollapsibleOnDesktop()
+            ->navigationGroups([
+                'Sale & Purchase',
+                'Product Information',
+                'People',
+            ])
             ->maxContentWidth(Width::Full)
             ->authMiddleware([
                 Authenticate::class,

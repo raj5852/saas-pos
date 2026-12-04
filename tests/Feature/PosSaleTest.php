@@ -41,6 +41,8 @@ test('a pos sale splits cash and customer advance and sells stock fifo', functio
 
     expect($order)->not->toBeNull()
         ->and($order->uuid)->not->toBeEmpty()
+        ->and(\Livewire\store($page)->get('redirect'))->toBe(route('sale-invoice.show', $order))
+        ->and(session('sale_saved'))->toBe(__('Sale #:invoice saved', ['invoice' => $order->invoice_no]))
         ->and($order->invoice_no)->toBe(1)
         ->and($order->is_flat_discount)->toBeTrue()
         ->and((float) $order->discount)->toBe(20.0)
@@ -101,6 +103,27 @@ test('a pos sale splits cash and customer advance and sells stock fifo', functio
         ->and((float) $ledgers[4]->debit)->toBe(40.0)
         ->and($ledgers[4]->balance)->toBe('70.00')
         ->and($ledgers[4]->particulars())->toBe('Customer wallet — Shop sale');
+});
+
+test('a pos sale stores the date chosen on the pos screen', function () {
+    [$page, , $customer, $bkash] = salePage();
+
+    expect($page->sale_date)->toBe(now()->toDateString());
+
+    $page->sale_date = '2026-11-15';
+    $page->lines[0]['qty_main'] = 1;
+    $page->syncLineTotals();
+    $page->attemptPayment();
+    $page->payment_rows = [
+        ['account_id' => (string) $bkash->id, 'amount' => '40'],
+    ];
+    $page->submitOrder();
+
+    $order = Order::query()->first();
+
+    expect($order->date->toDateString())->toBe('2026-11-15')
+        ->and($customer->ledgers()->where('type', CustomerLedgerType::Sale)->first()->date->toDateString())->toBe('2026-11-15')
+        ->and(Transition::query()->where('type', TransitionType::Received)->first()->date->toDateString())->toBe('2026-11-15');
 });
 
 test('a walk in customer sale with due is not saved', function () {

@@ -3,10 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\Customers\CustomerResource;
+use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
+use App\Models\Customer;
 use App\Models\ReturnList;
 use App\Models\ReturnListProduct;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -16,6 +20,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,7 +43,7 @@ class Returns extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Sale & Purchase';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
 
     #[Url(as: 'reordering')]
     #[Locked]
@@ -115,6 +122,57 @@ class Returns extends Page implements HasTable
                     ->money()
                     ->sortable(),
             ])
+            ->filters([
+                $this->saleDateFilter('start_date', 'Start date', '>='),
+                $this->saleDateFilter('end_date', 'End date', '<='),
+                Filter::make('invoice_no')
+                    ->schema([
+                        TextInput::make('invoice_no')
+                            ->label('Invoice no')
+                            ->numeric(),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $invoice = trim((string) ($data['invoice_no'] ?? ''));
+
+                        if ($invoice === '') {
+                            return $query;
+                        }
+
+                        if (! ctype_digit($invoice)) {
+                            return $query->whereKey(0);
+                        }
+
+                        return $query->whereHas(
+                            'order',
+                            fn (Builder $orderQuery): Builder => $orderQuery->where('invoice_no', (int) $invoice),
+                        );
+                    }),
+                SelectFilter::make('customer')
+                    ->label('Customer')
+                    ->options(fn (): array => CustomerLedgerTable::customerOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Customer::query()->where('uuid', $value)->value('name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $uuid = $data['value'] ?? null;
+
+                        if (blank($uuid)) {
+                            return $query;
+                        }
+
+                        return $query->whereHas(
+                            'customer',
+                            fn (Builder $customerQuery): Builder => $customerQuery->where('uuid', $uuid),
+                        );
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(4)
+            ->deferFilters(false)
             ->defaultSort('sale_date', 'desc')
             ->recordActions([
                 DeleteAction::make()
@@ -153,6 +211,42 @@ class Returns extends Page implements HasTable
                     }),
             ])
             ->toolbarActions([]);
+    }
+
+    private function saleDateFilter(string $name, string $label, string $operator): Filter
+    {
+        return Filter::make($name)
+            ->schema([
+                DatePicker::make('date')
+                    ->label($label)
+                    ->native(false),
+            ])
+            ->query(function (Builder $query, array $data) use ($operator): Builder {
+                $date = $this->filterDate($data['date'] ?? null);
+
+                if ($date === null) {
+                    return $query;
+                }
+
+                return $query->whereDate('sale_date', $operator, $date);
+            });
+    }
+
+    private function filterDate(mixed $value): ?string
+    {
+        if (! is_string($value) || blank($value)) {
+            return null;
+        }
+
+        foreach (['Y-m-d', 'Y-m-d H:i:s'] as $format) {
+            $parsed = date_create_from_format('!'.$format, $value);
+
+            if ($parsed !== false && $parsed->format($format) === $value) {
+                return $parsed->format('Y-m-d');
+            }
+        }
+
+        return null;
     }
 
     /**

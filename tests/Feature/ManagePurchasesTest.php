@@ -92,6 +92,11 @@ test('manage purchases lists the shop bills and hides other shops', function () 
         ->assertSee('Payable')
         ->assertSee('Paid')
         ->assertSee('Due')
+        ->assertSee('Bill no')
+        ->assertSee('Start date')
+        ->assertSee('End date')
+        ->assertSee('Select supplier')
+        ->assertSee('Select product')
         ->assertSee('Rahim Traders')
         ->assertSee('filters%5Bsupplier%5D%5Bvalue%5D='.$supplier->uuid, false)
         ->assertSee('Nov 29, 2026')
@@ -102,6 +107,129 @@ test('manage purchases lists the shop bills and hides other shops', function () 
         ->assertSee('50.00')
         ->assertDontSee('Hidden Supplier')
         ->assertDontSee('>99<', false);
+});
+
+test('manage purchases filters keep the matching bill date supplier and product', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $rahim = Supplier::query()->create(['name' => 'Rahim Traders']);
+    $karim = Supplier::query()->create(['name' => 'Karim Supplier']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 12,
+        'purchase_cost' => 10,
+    ]);
+    $oil = Product::query()->create([
+        'product_name' => 'Oil',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 20,
+        'purchase_cost' => 15,
+    ]);
+
+    $older = Purchase::query()->create([
+        'date' => '2026-11-20',
+        'supplier_id' => $rahim->id,
+        'bill_no' => 11,
+        'payable' => 100,
+        'paid' => 100,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    PurchaseDetail::query()->create([
+        'purchase_id' => $older->id,
+        'product_id' => $rice->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 100,
+        'net_purchase_rate' => 100,
+    ]);
+
+    $ricePurchase = Purchase::query()->create([
+        'date' => '2026-11-29',
+        'supplier_id' => $rahim->id,
+        'bill_no' => 12,
+        'payable' => 100,
+        'paid' => 100,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    PurchaseDetail::query()->create([
+        'purchase_id' => $ricePurchase->id,
+        'product_id' => $rice->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 100,
+        'net_purchase_rate' => 100,
+    ]);
+
+    $oilPurchase = Purchase::query()->create([
+        'date' => '2026-11-29',
+        'supplier_id' => $karim->id,
+        'bill_no' => 13,
+        'payable' => 200,
+        'paid' => 200,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    PurchaseDetail::query()->create([
+        'purchase_id' => $oilPurchase->id,
+        'product_id' => $oil->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 200,
+        'net_purchase_rate' => 200,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'start_date' => ['date' => '2026-11-21'],
+            'end_date' => ['date' => '2026-11-29'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertDontSee('Nov 20, 2026')
+        ->assertSee('Rahim Traders')
+        ->assertSee('Karim Supplier');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'bill_no' => ['bill_no' => '12'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Rahim Traders')
+        ->assertDontSee('Karim Supplier')
+        ->assertDontSee('Nov 20, 2026');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'supplier' => ['value' => $karim->uuid],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Karim Supplier')
+        ->assertDontSee('Rahim Traders');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'product' => ['value' => (string) $oil->id],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Karim Supplier')
+        ->assertDontSee('Rahim Traders');
 });
 
 test('a guest is sent to the panel login from manage purchases', function () {

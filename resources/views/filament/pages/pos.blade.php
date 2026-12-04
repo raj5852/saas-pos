@@ -253,7 +253,7 @@
             <input
                 type="date"
                 class="{{ $inputClass }}"
-                value="{{ now()->toDateString() }}"
+                wire:model="sale_date"
             />
 
             <div class="flex gap-2">

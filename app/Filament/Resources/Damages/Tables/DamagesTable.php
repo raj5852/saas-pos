@@ -3,12 +3,16 @@
 namespace App\Filament\Resources\Damages\Tables;
 
 use App\Models\Damage;
+use App\Models\Product;
 use App\Services\ProductDamageRecorder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Throwable;
 
@@ -36,8 +40,30 @@ class DamagesTable
             ])
             ->defaultSort('date', 'desc')
             ->filters([
-                //
-            ])
+                SelectFilter::make('product')
+                    ->label('Product')
+                    ->placeholder('Select a product')
+                    ->options(fn (): array => self::productOptions())
+                    ->optionsLimit(30)
+                    ->getSearchResultsUsing(fn (?string $search): array => self::productOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? Product::query()->whereKey($value)->value('product_name')
+                        : null)
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $productId = $data['value'] ?? null;
+
+                        if (blank($productId) || ! ctype_digit((string) $productId)) {
+                            return blank($productId) ? $query : $query->whereKey(0);
+                        }
+
+                        return $query->where('product_id', (int) $productId);
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(1)
+            ->deferFilters(false)
             ->recordActions([
                 self::makeDeleteAction(DeleteAction::make()),
             ])
@@ -46,6 +72,25 @@ class DamagesTable
                     // self::makeDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    private static function productOptions(?string $search = null): array
+    {
+        return Product::query()
+            ->when(
+                filled($search),
+                fn (Builder $query): Builder => $query->where(function (Builder $query) use ($search): void {
+                    $query->where('product_name', 'like', '%'.$search.'%')
+                        ->orWhere('product_code', 'like', '%'.$search.'%');
+                }),
+            )
+            ->orderBy('product_name')
+            ->limit(30)
+            ->pluck('product_name', 'id')
+            ->all();
     }
 
     protected static function makeDeleteAction(DeleteAction $action): DeleteAction

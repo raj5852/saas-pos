@@ -164,6 +164,9 @@ test('returns lists this shop and hides another shop', function () {
         ->assertSee('Discount')
         ->assertSee('Total')
         ->assertSee('Karim Mia')
+        ->assertSee('Start date')
+        ->assertSee('End date')
+        ->assertSee('Invoice no')
         ->assertSee('filters%5Bcustomer%5D%5Bvalue%5D='.$customer->uuid, false)
         ->assertSee('Rice * 1 Dozon')
         ->assertSee('Nov 29, 2026')
@@ -183,6 +186,111 @@ test('returns lists this shop and hides another shop', function () {
         ->and($olderDate)->toBeInt()
         ->and($newerBill)->toBeLessThan($firstBill)
         ->and($firstBill)->toBeLessThan($olderDate);
+});
+
+test('return filters keep the matching sale date, invoice, and customer', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $karim = Customer::query()->create(['name' => 'Karim Mia']);
+    $rahim = Customer::query()->create(['name' => 'Rahim Store']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'sale_price' => 10,
+        'purchase_cost' => 8,
+    ]);
+
+    $older = Order::query()->create([
+        'date' => '2026-11-20',
+        'customer_id' => $karim->id,
+        'invoice_no' => 11,
+        'receivable' => 10,
+        'paid' => 10,
+        'due' => 0,
+        'purchase_cost' => 8,
+        'profit' => 2,
+        'is_paid' => true,
+    ]);
+    ReturnList::query()->create([
+        'order_id' => $older->id,
+        'customer_id' => $karim->id,
+        'sale_date' => '2026-11-20',
+        'total' => 10,
+    ]);
+
+    $karimSale = Order::query()->create([
+        'date' => '2026-11-29',
+        'customer_id' => $karim->id,
+        'invoice_no' => 12,
+        'receivable' => 80,
+        'paid' => 80,
+        'due' => 0,
+        'purchase_cost' => 40,
+        'profit' => 40,
+        'is_paid' => true,
+    ]);
+    ReturnList::query()->create([
+        'order_id' => $karimSale->id,
+        'customer_id' => $karim->id,
+        'sale_date' => '2026-11-29',
+        'total' => 80,
+    ]);
+
+    $rahimSale = Order::query()->create([
+        'date' => '2026-11-29',
+        'customer_id' => $rahim->id,
+        'invoice_no' => 13,
+        'receivable' => 15,
+        'paid' => 15,
+        'due' => 0,
+        'purchase_cost' => 10,
+        'profit' => 5,
+        'is_paid' => true,
+    ]);
+    ReturnList::query()->create([
+        'order_id' => $rahimSale->id,
+        'customer_id' => $rahim->id,
+        'sale_date' => '2026-11-29',
+        'total' => 15,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(Returns::getUrl().'?'.http_build_query([
+        'filters' => [
+            'start_date' => ['date' => '2026-11-21'],
+            'end_date' => ['date' => '2026-11-29'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertDontSee('Nov 20, 2026')
+        ->assertSee('Karim Mia')
+        ->assertSee('Rahim Store');
+
+    $this->get(Returns::getUrl().'?'.http_build_query([
+        'filters' => [
+            'invoice_no' => ['invoice_no' => '12'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Karim Mia')
+        ->assertDontSee('Rahim Store')
+        ->assertDontSee('Nov 20, 2026');
+
+    $this->get(Returns::getUrl().'?'.http_build_query([
+        'filters' => [
+            'customer' => ['value' => $rahim->uuid],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Rahim Store')
+        ->assertDontSee('Karim Mia');
 });
 
 test('a guest is sent to the panel login from returns', function () {

@@ -14,6 +14,7 @@ class UnitSeeder extends Seeder
     {
         $pieces = Unit::query()->create([
             'unit_name' => 'Pices',
+            'is_default' => true,
             'tenant_id' => $tenantId,
         ]);
 

@@ -6,9 +6,11 @@ use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\PurgesPublicUpload;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'logo',
@@ -25,6 +27,15 @@ use Illuminate\Support\Facades\Auth;
 class Setting extends Model
 {
     use BelongsToTenant;
+    use PurgesPublicUpload;
+
+    /**
+     * @return list<string>
+     */
+    protected static function publicUploadDiskColumns(): array
+    {
+        return ['logo'];
+    }
 
     protected static function booted(): void
     {
@@ -34,7 +45,50 @@ class Setting extends Model
             $setting->barcode_type ??= BarcodeType::Single;
             $setting->low_stock_quantity ??= 0;
             $setting->currency ??= 'BDT';
+            $setting->last_purchase_bill_no ??= 0;
+            $setting->last_invoice_no ??= 0;
         });
+    }
+
+    public static function allocatePurchaseBillNo(): int
+    {
+        return static::allocateDocumentNumber('last_purchase_bill_no', 'purchases', 'bill_no');
+    }
+
+    public static function allocateInvoiceNo(): int
+    {
+        return static::allocateDocumentNumber('last_invoice_no', 'orders', 'invoice_no');
+    }
+
+    private static function allocateDocumentNumber(string $column, string $table, string $numberColumn): int
+    {
+        $allocate = function () use ($column, $table, $numberColumn): int {
+            $setting = static::query()->lockForUpdate()->first();
+
+            if ($setting === null) {
+                static::current();
+                $setting = static::query()->lockForUpdate()->first();
+            }
+
+            $issued = (int) DB::table($table)
+                ->when(
+                    $setting->tenant_id !== null,
+                    fn ($query) => $query->where('tenant_id', $setting->tenant_id),
+                )
+                ->max($numberColumn);
+
+            $next = max((int) $setting->getAttribute($column), $issued) + 1;
+            $setting->setAttribute($column, $next);
+            $setting->save();
+
+            return $next;
+        };
+
+        if (DB::transactionLevel() > 0) {
+            return $allocate();
+        }
+
+        return DB::transaction($allocate);
     }
 
     public static function current(): self
@@ -62,6 +116,8 @@ class Setting extends Model
             'invoice_design' => InvoiceDesign::class,
             'barcode_type' => BarcodeType::class,
             'low_stock_quantity' => 'integer',
+            'last_purchase_bill_no' => 'integer',
+            'last_invoice_no' => 'integer',
         ];
     }
 }

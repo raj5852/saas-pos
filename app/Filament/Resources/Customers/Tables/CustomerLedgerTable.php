@@ -70,9 +70,10 @@ class CustomerLedgerTable
     /**
      * @return array<string, string>
      */
-    public static function customerOptions(?string $search = null): array
+    public static function customerOptions(?string $search = null, bool $excludingDefault = false): array
     {
         return Customer::query()
+            ->when($excludingDefault, fn (Builder $query): Builder => $query->excludingDefault())
             ->when(
                 filled($search),
                 fn (Builder $query): Builder => $query->where('name', 'like', '%'.$search.'%'),

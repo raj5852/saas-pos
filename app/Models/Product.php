@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\SupplierLedgerType;
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\PurgesPublicUpload;
 use App\Services\StockInTextConverter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
@@ -37,6 +39,15 @@ class Product extends Model
     public const PRODUCT_CODE_LENGTH = 10;
 
     use BelongsToTenant;
+    use PurgesPublicUpload;
+
+    /**
+     * @return list<string>
+     */
+    protected static function publicUploadDiskColumns(): array
+    {
+        return ['product_image'];
+    }
 
     /**
      * @return BelongsTo<Category, $this>
@@ -76,6 +87,47 @@ class Product extends Model
     public function inventory(): HasOne
     {
         return $this->hasOne(ProductInventory::class);
+    }
+
+    /**
+     * @return HasMany<Damage, $this>
+     */
+    public function damages(): HasMany
+    {
+        return $this->hasMany(Damage::class);
+    }
+
+    /**
+     * @return HasMany<OrderDetail, $this>
+     */
+    public function orderDetails(): HasMany
+    {
+        return $this->hasMany(OrderDetail::class);
+    }
+
+    /**
+     * @return HasMany<PurchaseDetail, $this>
+     */
+    public function purchaseDetails(): HasMany
+    {
+        return $this->hasMany(PurchaseDetail::class);
+    }
+
+    public function deleteRefusal(): ?string
+    {
+        if ($this->damages()->exists()) {
+            return 'Cannot delete: this product has damage records.';
+        }
+
+        if ($this->orderDetails()->exists()) {
+            return 'Cannot delete: this product has sale records.';
+        }
+
+        if ($this->purchaseDetails()->exists()) {
+            return 'Cannot delete: this product has purchase records.';
+        }
+
+        return null;
     }
 
     public function hasSubUnitStock(): bool

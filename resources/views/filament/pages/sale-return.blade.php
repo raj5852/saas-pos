@@ -181,7 +181,7 @@
                                 </div>
                                 <button
                                     type="button"
-                                    class="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold tracking-wide text-zinc-500 uppercase hover:text-zinc-950 dark:hover:text-white"
+                                    class="inline-flex min-h-11 shrink-0 items-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold tracking-wide text-amber-950 uppercase shadow-sm transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:border-amber-600 dark:hover:bg-amber-950"
                                     x-on:click="remove(index)"
                                 >
                                     No return
@@ -249,7 +249,7 @@
                                     <td class="px-3 py-3 text-end align-top">
                                         <button
                                             type="button"
-                                            class="text-xs font-semibold tracking-wide text-zinc-500 uppercase hover:text-zinc-950 dark:hover:text-white"
+                                            class="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold tracking-wide text-amber-950 uppercase shadow-sm transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:border-amber-600 dark:hover:bg-amber-950"
                                             x-on:click="remove(index)"
                                         >
                                             No return

@@ -1,4 +1,4 @@
-@if (filled(session('purchase_saved')))
+@if (filled(session($savedFlash ?? 'purchase_saved')))
     <div
         id="purchase-saved-toast"
         class="print:hidden fixed top-4 right-4 z-50 max-w-sm translate-x-0 opacity-100 transition duration-300 ease-out"
@@ -13,7 +13,7 @@
             </div>
             <div class="min-w-0 flex-1 pt-0.5">
                 <p class="text-sm font-semibold text-stone-900">{{ __('Success') }}</p>
-                <p class="mt-0.5 text-sm text-stone-600">{{ session('purchase_saved') }}</p>
+                <p class="mt-0.5 text-sm text-stone-600">{{ session($savedFlash ?? 'purchase_saved') }}</p>
             </div>
             <button
                 type="button"

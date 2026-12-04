@@ -181,7 +181,7 @@ class SaleEdit extends Page
             return $exception->getMessage();
         }
 
-        $this->redirect(Sales::getUrl());
+        $this->redirectRoute('sale-invoice.show', $this->order);
 
         return null;
     }

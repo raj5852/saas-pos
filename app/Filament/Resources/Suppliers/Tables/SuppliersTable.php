@@ -27,25 +27,55 @@ class SuppliersTable
         return $table
             ->columns([
                 TextColumn::make('name')
+                    ->label('Name')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('email')
+                    ->label('Email')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('phone')
+                    ->label('Phone')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('address')
+                    ->label('Address')
+                    ->limit(40)
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('purchase_payable')
+                    ->label('Payable')
+                    ->state(fn (Supplier $record): float => $record->purchasePayable())
+                    ->money(),
+                TextColumn::make('purchase_paid')
+                    ->label('Paid')
+                    ->state(fn (Supplier $record): float => $record->purchasePaid())
+                    ->money(),
+                TextColumn::make('purchase_due')
+                    ->label('Purchase Due')
+                    ->state(fn (Supplier $record): float => $record->purchaseDue())
+                    ->money(),
                 TextColumn::make('opening_wallet')
                     ->label('Wallet Balance')
                     ->state(fn (Supplier $record): string => $record->openingWalletLabel())
                     ->color(fn (Supplier $record): string => $record->openingWalletColor()),
-                TextColumn::make('email')
-                    ->label('Email address')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->toggleable(),
+                TextColumn::make('total_due')
+                    ->label('Total Due')
+                    ->state(fn (Supplier $record): string => $record->totalDueLabel())
+                    ->color(fn (Supplier $record): string => $record->totalDueColor()),
             ])
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->excludingDefault()
+                ->withSum('purchases as purchase_payable', 'payable')
+                ->withSum('purchases as purchase_paid', 'paid')
+                ->withSum('purchases as purchase_due', 'due'))
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('supplier')
                     ->label('Supplier')
-                    ->options(fn (): array => SupplierLedgerTable::supplierOptions())
+                    ->options(fn (): array => SupplierLedgerTable::supplierOptions(excludingDefault: true))
                     ->optionsLimit(30)
-                    ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search))
+                    ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search, excludingDefault: true))
                     ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
                         ? Supplier::query()->where('uuid', $value)->value('name')
                         : null)
@@ -136,7 +166,7 @@ class SuppliersTable
                         ->successNotificationTitle('Wallet updated'),
                     EditAction::make()
                         ->visible(fn (Supplier $record): bool => ! $record->is_default),
-                    DeleteAction::make()
+                    self::makeDeleteAction(DeleteAction::make())
                         ->visible(fn (Supplier $record): bool => ! $record->is_default),
                 ])
                     ->label('Actions')
@@ -144,5 +174,33 @@ class SuppliersTable
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    public static function makeDeleteAction(DeleteAction $action): DeleteAction
+    {
+        return $action
+            ->successNotification(null)
+            ->using(function (Supplier $record): bool {
+                $refusal = $record->deleteRefusal();
+
+                if ($refusal !== null) {
+                    Notification::make()
+                        ->title('Cannot delete supplier')
+                        ->body($refusal)
+                        ->danger()
+                        ->send();
+
+                    return false;
+                }
+
+                $record->delete();
+
+                Notification::make()
+                    ->title('Supplier deleted')
+                    ->success()
+                    ->send();
+
+                return true;
+            });
     }
 }
