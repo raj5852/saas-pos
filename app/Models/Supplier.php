@@ -120,6 +120,11 @@ class Supplier extends Model
         return $this->summedPurchases('purchase_due', 'due');
     }
 
+    public function directDue(): float
+    {
+        return round(max(0, -1 * (float) $this->wallet_balance), 2);
+    }
+
     public function totalDue(): float
     {
         $baki = max(0, -1 * (float) $this->wallet_balance);

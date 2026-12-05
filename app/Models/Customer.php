@@ -120,6 +120,11 @@ class Customer extends Model
         return $this->summedOrders('sale_due', 'due');
     }
 
+    public function directDue(): float
+    {
+        return round(max(0, (float) $this->wallet_balance), 2);
+    }
+
     public function totalDue(): float
     {
         $baki = max(0, (float) $this->wallet_balance);

@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Enums\TransitionType;
+use App\Models\Purchase;
+use App\Models\Supplier;
+use App\Models\Transition;
+use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\PaginationMode;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Builder;
+
+class TodaySupplierPaymentsTable extends TableWidget
+{
+    protected static bool $isDiscovered = false;
+
+    protected static bool $isLazy = false;
+
+    protected int|string|array $columnSpan = 1;
+
+    public function table(Table $table): Table
+    {
+        $purchaseMorph = (new Purchase)->getMorphClass();
+        $supplierMorph = (new Supplier)->getMorphClass();
+
+        return $table
+            ->heading('Pay to supplier')
+            ->query(fn (): Builder => Transition::query()
+                ->whereDate('date', now()->toDateString())
+                ->where('type', TransitionType::Spent)
+                ->where(function (Builder $query) use ($purchaseMorph, $supplierMorph): void {
+                    $query
+                        ->where('transitionable_type', $purchaseMorph)
+                        ->orWhere('transitionable_type', $supplierMorph);
+                })
+                ->with([
+                    'transitionable' => fn ($query) => $query->morphWith([
+                        Purchase::class => ['supplier'],
+                    ]),
+                ])
+                ->orderByDesc('date')
+                ->orderByDesc('id'))
+            ->columns([
+                TextColumn::make('supplier_name')
+                    ->label('Supplier')
+                    ->state(function (Transition $record): string {
+                        $related = $record->transitionable;
+
+                        if ($related instanceof Purchase) {
+                            return $related->supplier?->name ?? '—';
+                        }
+
+                        if ($related instanceof Supplier) {
+                            return $related->name;
+                        }
+
+                        return '—';
+                    }),
+                TextColumn::make('date')
+                    ->label('Payment date')
+                    ->date(),
+                TextColumn::make('amount')
+                    ->label('Amount')
+                    ->money()
+                    ->alignEnd()
+                    ->summarize(Sum::make()->money()),
+            ])
+            ->defaultPaginationPageOption(10)
+            ->paginated([10, 25, 50])
+            ->paginationMode(PaginationMode::Default)
+            ->searchable(false)
+            ->toolbarActions([]);
+    }
+}

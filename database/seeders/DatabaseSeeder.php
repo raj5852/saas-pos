@@ -36,5 +36,8 @@ class DatabaseSeeder extends Seeder
         $this->callWith(OwnerSeeder::class, ['tenantId' => $tenant->id]);
         $this->callWith(AccountSeeder::class, ['tenantId' => $tenant->id]);
         $this->callWith(ProductSeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(ExpenseCategorySeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(ExpenseSeeder::class, ['tenantId' => $tenant->id]);
+        $this->callWith(SaleSeeder::class, ['tenantId' => $tenant->id]);
     }
 }

@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\Expense;
+use App\Models\Order;
+use App\Models\Product;
+use BackedEnum;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Url;
+use UnitEnum;
+
+class SummaryReport extends Page
+{
+    protected static ?string $slug = 'summary-report';
+
+    protected static ?string $navigationLabel = 'Summary Report';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Reports';
+
+    protected static ?int $navigationSort = 4;
+
+    protected string $view = 'filament.pages.summary-report';
+
+    /** @var string Month in `Y-m` format (e.g. `2026-01`). */
+    #[Url(as: 'start_month')]
+    public string $startMonth = '';
+
+    /** @var string Month in `Y-m` format (e.g. `2026-12`). */
+    #[Url(as: 'end_month')]
+    public string $endMonth = '';
+
+    public function mount(): void
+    {
+        $this->startMonth = self::normalizeMonthInput($this->startMonth)
+            ?? now()->copy()->startOfYear()->format('Y-m');
+
+        $this->endMonth = self::normalizeMonthInput($this->endMonth)
+            ?? now()->copy()->endOfYear()->format('Y-m');
+    }
+
+    public function getTitle(): string|Htmlable
+    {
+        $range = $this->resolvedRange();
+
+        if ($range === null) {
+            return 'Summary Report';
+        }
+
+        [$start, $end] = $range;
+        $startLabel = Carbon::parse($start)->format('F Y');
+        $endLabel = Carbon::parse($end)->format('F Y');
+
+        if ($startLabel === $endLabel) {
+            return 'Summary Report ('.$startLabel.')';
+        }
+
+        return 'Summary Report ('.$startLabel.' – '.$endLabel.')';
+    }
+
+    public function updatedStartMonth(): void
+    {
+        $normalized = self::normalizeMonthInput($this->startMonth);
+
+        if ($normalized !== null) {
+            $this->startMonth = $normalized;
+        }
+
+        $this->validateMonthRange();
+    }
+
+    public function updatedEndMonth(): void
+    {
+        $normalized = self::normalizeMonthInput($this->endMonth);
+
+        if ($normalized !== null) {
+            $this->endMonth = $normalized;
+        }
+
+        $this->validateMonthRange();
+    }
+
+    protected function validateMonthRange(): void
+    {
+        if ($this->resolvedRange() !== null) {
+            return;
+        }
+
+        $start = self::monthStart($this->startMonth);
+        $end = self::monthStart($this->endMonth);
+
+        if ($start === null || $end === null || $end->lt($start)) {
+            Notification::make()
+                ->title('End month must be on or after start month.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title('You can select at most 5 years (60 months).')
+            ->danger()
+            ->send();
+    }
+
+    /**
+     * @return array{0: string, 1: string}|null
+     */
+    public function resolvedRange(): ?array
+    {
+        $start = self::monthStart($this->startMonth);
+        $end = self::monthStart($this->endMonth);
+
+        if ($start === null || $end === null || $end->lt($start)) {
+            return null;
+        }
+
+        $monthCount = $start->diffInMonths($end) + 1;
+
+        if ($monthCount > 60) {
+            return null;
+        }
+
+        return [
+            $start->toDateString(),
+            $end->copy()->endOfMonth()->toDateString(),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     sale_amount: float,
+     *     purchase_cost: float,
+     *     expense: float,
+     *     sell_profit: float,
+     * }
+     */
+    public function summary(): array
+    {
+        $range = $this->resolvedRange();
+
+        if ($range === null) {
+            return [
+                'sale_amount' => 0.0,
+                'purchase_cost' => 0.0,
+                'expense' => 0.0,
+                'sell_profit' => 0.0,
+            ];
+        }
+
+        return self::summaryForRange($range[0], $range[1]);
+    }
+
+    /**
+     * @return array{
+     *     sale_amount: float,
+     *     purchase_cost: float,
+     *     expense: float,
+     *     sell_profit: float,
+     * }
+     */
+    public static function summaryForRange(string $rangeStart, string $rangeEnd): array
+    {
+        $orders = Order::query();
+        self::whereBetweenDates($orders, 'date', $rangeStart, $rangeEnd);
+
+        $expenses = Expense::query();
+        self::whereBetweenDates($expenses, 'expense_date', $rangeStart, $rangeEnd);
+
+        return [
+            'sale_amount' => round((float) $orders->clone()->sum('receivable'), 2),
+            'purchase_cost' => round((float) $orders->clone()->sum('purchase_cost'), 2),
+            'expense' => round((float) $expenses->sum('expense_amount'), 2),
+            'sell_profit' => round((float) $orders->clone()->sum('profit'), 2),
+        ];
+    }
+
+    public static function topSaleProductsQuery(string $rangeStart, string $rangeEnd): Builder
+    {
+        $orderDetailsInRange = function (Builder $query) use ($rangeStart, $rangeEnd): void {
+            $query->whereHas('order', function (Builder $orderQuery) use ($rangeStart, $rangeEnd): void {
+                self::whereBetweenDates($orderQuery, 'date', $rangeStart, $rangeEnd);
+            });
+        };
+
+        return Product::query()
+            ->whereHas('orderDetails', $orderDetailsInRange)
+            ->withSum(['orderDetails as quantity' => $orderDetailsInRange], 'main_sub_qty')
+            ->withSum(['orderDetails as sale_amount' => $orderDetailsInRange], 'net_amount')
+            ->orderByDesc('sale_amount');
+    }
+
+    /**
+     * @return Collection<int, array{product_name: string, quantity: float, sale_amount: float}>
+     */
+    public static function topSaleProducts(string $rangeStart, string $rangeEnd): Collection
+    {
+        return self::topSaleProductsQuery($rangeStart, $rangeEnd)
+            ->get()
+            ->map(fn (Product $product): array => [
+                'product_name' => $product->product_name,
+                'quantity' => round((float) $product->quantity, 2),
+                'sale_amount' => round((float) $product->sale_amount, 2),
+            ]);
+    }
+
+    public static function whereBetweenDates(Builder $query, string $column, string $rangeStart, string $rangeEnd): Builder
+    {
+        return $query->whereBetween($column, [$rangeStart, $rangeEnd]);
+    }
+
+    public static function normalizeMonthInput(?string $value): ?string
+    {
+        if (! filled($value)) {
+            return null;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}$/', $value) === 1) {
+            return $value;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+            return Carbon::parse($value)->format('Y-m');
+        }
+
+        return null;
+    }
+
+    public static function monthStart(string $month): ?CarbonInterface
+    {
+        $normalized = self::normalizeMonthInput($month);
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        return Carbon::createFromFormat('Y-m', $normalized)->startOfMonth();
+    }
+}
