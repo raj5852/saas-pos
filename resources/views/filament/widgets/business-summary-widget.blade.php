@@ -57,10 +57,10 @@
             'icon_color' => 'text-blue-600 dark:text-blue-400',
         ],
         [
-            'label' => 'Total Customers',
-            'amount' => $summary['total_customers'],
+            'label' => 'Total SMS Available',
+            'amount' => $summary['sms_available'],
             'format' => 'integer',
-            'icon' => Heroicon::OutlinedUsers,
+            'icon' => Heroicon::OutlinedChatBubbleLeftRight,
             'icon_bg' => 'bg-indigo-100 dark:bg-indigo-500/10',
             'icon_color' => 'text-indigo-600 dark:text-indigo-400',
         ],

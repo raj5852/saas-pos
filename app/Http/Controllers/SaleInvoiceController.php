@@ -82,6 +82,7 @@ class SaleInvoiceController extends Controller
             'receiptTitle' => 'Sale Invoice',
             'partyLabel' => 'Customer',
             'savedFlash' => 'sale_saved',
+            'smsFlash' => 'sale_sms_not_sent',
             'invoiceActions' => [
                 ['url' => Pos::getUrl(), 'label' => 'New Sale'],
                 ['url' => Sales::getUrl(), 'label' => 'Sales List'],

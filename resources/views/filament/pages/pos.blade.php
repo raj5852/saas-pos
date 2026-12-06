@@ -683,6 +683,8 @@
             useWallet: $wire.$entangle('use_customer_wallet', false),
             discount: $wire.$entangle('payment_discount', false),
             walkInCustomer: $wire.$entangle('payment_customer_is_default', false),
+            canSendSms: $wire.$entangle('payment_customer_can_send_sms', false),
+            sendOrderSms: $wire.$entangle('send_order_sms', false),
             saving: false,
             init() {
                 this.$watch('useWallet', (use) => {
@@ -805,6 +807,7 @@
                     })),
                     this.useWallet ? String(this.walletAmount ?? '') : '',
                     Boolean(this.useWallet),
+                    Boolean(this.canSendSms && this.sendOrderSms),
                 ).finally(() => {
                     this.saving = false
                 })
@@ -983,6 +986,17 @@
                         </button>
                     </div>
                 </div>
+            </div>
+
+            <div class="space-y-2" x-cloak x-show="canSendSms">
+                <label class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-200">
+                    <input
+                        type="checkbox"
+                        class="size-4 rounded border-gray-300 text-[#2bbbad] focus:ring-[#2bbbad]"
+                        x-model="sendOrderSms"
+                    />
+                    {{ __('SMS send') }}
+                </label>
             </div>
 
             <div class="flex justify-end gap-3 pt-4">

@@ -19,6 +19,7 @@
     <body class="bg-[#eceae6] text-[#1c1917] antialiased print:bg-white">
         @unless ($preview ?? false)
             @include('partials.purchase-saved-flash')
+            @include('partials.sale-sms-not-sent-flash')
         @endunless
         @if ($preview ?? false)
             <p class="mx-auto w-[210mm] px-1 py-6 text-sm text-stone-600 print:hidden">

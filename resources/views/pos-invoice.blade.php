@@ -28,6 +28,7 @@
     <body class="bg-[#e8e6e2] text-stone-900 antialiased print:bg-white">
         @unless ($preview ?? false)
             @include('partials.purchase-saved-flash')
+            @include('partials.sale-sms-not-sent-flash')
         @endunless
         @if ($preview ?? false)
             <p class="mx-auto max-w-[80mm] px-2 py-4 text-center text-xs text-stone-500 print:hidden">

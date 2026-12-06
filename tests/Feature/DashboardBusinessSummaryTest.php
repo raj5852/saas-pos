@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Order;
 use App\Models\Purchase;
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
@@ -20,7 +21,6 @@ test('the dashboard shows business summary totals for the logged-in shop', funct
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
     $this->actingAs($user);
 
-    Customer::query()->create(['name' => 'Walk-in Customer', 'is_default' => true]);
     $customer = Customer::query()->create(['name' => 'Karim Mia']);
     $supplier = Supplier::query()->create(['name' => 'Rahim Traders']);
     $category = ExpenseCategory::query()->create(['name' => 'Utilities']);
@@ -76,6 +76,10 @@ test('the dashboard shows business summary totals for the logged-in shop', funct
         'account_id' => $account->id,
     ]);
 
+    $setting = Setting::current();
+    $setting->sms_count = 42;
+    $setting->save();
+
     expect(BusinessSummaryWidget::metrics())->toBe([
         'net_sale' => 215.0,
         'sale_due' => 30.0,
@@ -84,7 +88,7 @@ test('the dashboard shows business summary totals for the logged-in shop', funct
         'net_purchase' => 128.0,
         'purchase_due' => 88.0,
         'profit' => 70.0,
-        'total_customers' => 1,
+        'sms_available' => 42,
     ]);
 
     config(['app.env' => 'local']);
@@ -96,8 +100,8 @@ test('the dashboard shows business summary totals for the logged-in shop', funct
         ->assertSee('Purchase Due')
         ->assertSee('88.00')
         ->assertSee('70.00')
-        ->assertSee('Total Customers')
-        ->assertSee('1');
+        ->assertSee('Total SMS Available')
+        ->assertSee('42');
 });
 
 test('business summary metrics ignore other tenants', function () {

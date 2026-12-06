@@ -2,10 +2,10 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Purchase;
+use App\Models\Setting;
 use Filament\Widgets\Widget;
 
 class BusinessSummaryWidget extends Widget
@@ -30,7 +30,7 @@ class BusinessSummaryWidget extends Widget
      *     net_purchase: float,
      *     purchase_due: float,
      *     profit: float,
-     *     total_customers: int,
+     *     sms_available: int,
      * }
      */
     public function businessSummary(): array
@@ -47,7 +47,7 @@ class BusinessSummaryWidget extends Widget
      *     net_purchase: float,
      *     purchase_due: float,
      *     profit: float,
-     *     total_customers: int,
+     *     sms_available: int,
      * }
      */
     public static function metrics(): array
@@ -65,7 +65,7 @@ class BusinessSummaryWidget extends Widget
             'net_purchase' => round((float) Purchase::query()->sum('payable'), 2),
             'purchase_due' => round((float) Purchase::query()->sum('due'), 2),
             'profit' => round($saleProfit - $expense, 2),
-            'total_customers' => Customer::query()->excludingDefault()->count(),
+            'sms_available' => (int) Setting::current()->sms_count,
         ];
     }
 }

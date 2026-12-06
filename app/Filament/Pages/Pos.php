@@ -7,6 +7,11 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Setting;
+use App\Models\SmsRecord;
+use App\Services\BulkSmsBdGateway;
+use App\Services\OrderSmsTemplate;
+use App\Services\SmsPartCounter;
 use App\Services\StockInTextConverter;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -90,6 +95,10 @@ class Pos extends Page
     public float $customer_advance = 0.0;
 
     public bool $payment_customer_is_default = false;
+
+    public bool $payment_customer_can_send_sms = false;
+
+    public bool $send_order_sms = false;
 
     public string $pay_amount = '';
 
@@ -478,10 +487,13 @@ class Pos extends Page
         $this->pay_amount = '';
         $this->use_customer_wallet = false;
         $this->wallet_pay_amount = '';
+        $this->send_order_sms = false;
         $this->customer_advance = $this->customerAdvance();
-        $this->payment_customer_is_default = (bool) Customer::query()
-            ->whereKey($this->customer_id)
-            ->value('is_default');
+        $customer = Customer::query()->find($this->customer_id);
+        $this->payment_customer_is_default = (bool) ($customer?->is_default);
+        $this->payment_customer_can_send_sms = $customer !== null
+            && ! $customer->is_default
+            && filled($customer->phone);
         $accountId = Account::query()->enabled()->orderBy('name')->value('id');
         $this->payment_account_id = $accountId !== null ? (int) $accountId : null;
         $this->payment_rows = [[
@@ -557,11 +569,13 @@ class Pos extends Page
     }
 
     public function submitOrder(
+        BulkSmsBdGateway $gateway,
         mixed $discount = null,
         mixed $payAmount = null,
         ?array $paymentRows = null,
         ?string $walletPayAmount = null,
         ?bool $useCustomerWallet = null,
+        ?bool $sendOrderSms = null,
     ): void {
         if ($discount !== null) {
             $this->payment_discount = (string) $discount;
@@ -581,6 +595,14 @@ class Pos extends Page
 
         if ($walletPayAmount !== null) {
             $this->wallet_pay_amount = $walletPayAmount;
+        }
+
+        if ($sendOrderSms !== null) {
+            $this->send_order_sms = $sendOrderSms;
+        }
+
+        if (! $this->payment_customer_can_send_sms) {
+            $this->send_order_sms = false;
         }
 
         if (! $this->use_customer_wallet) {
@@ -632,6 +654,22 @@ class Pos extends Page
         $note = trim($this->payment_note);
         $discount = $this->parsedDiscount();
 
+        if ($this->send_order_sms) {
+            $setting = Setting::current();
+            $draftOrder = $this->draftOrderForSmsPreflight();
+            $preflightBody = OrderSmsTemplate::renderForOrder($draftOrder, $customer, $setting);
+            $preflightError = $this->preflightOrderSms($preflightBody, (string) $customer->phone, $gateway);
+
+            if ($preflightError !== null) {
+                Notification::make()
+                    ->title($preflightError)
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+        }
+
         try {
             $order = Order::record(
                 customer: $customer,
@@ -659,12 +697,26 @@ class Pos extends Page
             return;
         }
 
+        $smsFailureMessage = null;
+
+        if ($this->send_order_sms) {
+            $setting = Setting::current();
+            $smsBody = OrderSmsTemplate::renderForOrder($order, $customer, $setting);
+
+            try {
+                $this->deliverOrderSms($customer, $smsBody, $gateway);
+            } catch (InvalidArgumentException|RuntimeException $exception) {
+                $smsFailureMessage = $exception->getMessage();
+            }
+        }
+
         $this->lines = [];
         $this->payment_discount = '0';
         $this->payment_note = '';
         $this->payment_rows = [];
         $this->wallet_pay_amount = '';
         $this->use_customer_wallet = false;
+        $this->send_order_sms = false;
         $this->pay_amount = '';
         $this->closePaymentModal();
 
@@ -672,6 +724,13 @@ class Pos extends Page
             'sale_saved',
             __('Sale #:invoice saved', ['invoice' => $order->invoice_no]),
         );
+
+        if ($smsFailureMessage !== null) {
+            session()->flash(
+                'sale_sms_not_sent',
+                __('SMS not sent because :reason.', ['reason' => $smsFailureMessage]),
+            );
+        }
 
         $this->redirectRoute('sale-invoice.show', $order);
     }
@@ -796,6 +855,88 @@ class Pos extends Page
     /**
      * @return array<int, array{account_id: int, amount: float}>
      */
+    private function draftOrderForSmsPreflight(): Order
+    {
+        $receivable = $this->receivableAfterDiscount();
+        $paid = round(
+            array_sum(array_map(
+                fn (array $payment): float => $payment['amount'],
+                $this->cashPayments(),
+            )) + $this->walletPayAmount(),
+            2,
+        );
+        $due = round(max(0, $receivable - $paid), 2);
+
+        $order = new Order;
+        $order->date = $this->sale_date;
+        $order->invoice_no = 0;
+        $order->receivable = $receivable;
+        $order->paid = $paid;
+        $order->due = $due;
+
+        return $order;
+    }
+
+    private function preflightOrderSms(string $body, string $phone, BulkSmsBdGateway $gateway): ?string
+    {
+        $body = trim($body);
+
+        if ($body === '') {
+            return __('Order SMS template is empty. Configure it in Settings.');
+        }
+
+        if (SmsPartCounter::containsEmoji($body)) {
+            return __('Emojis are not allowed in the order SMS template.');
+        }
+
+        try {
+            $gateway->ensureConfigured();
+        } catch (RuntimeException $exception) {
+            return $exception->getMessage();
+        }
+
+        try {
+            BulkSmsBdGateway::commaSeparatedNumbers([$phone]);
+        } catch (InvalidArgumentException $exception) {
+            return $exception->getMessage();
+        }
+
+        return null;
+    }
+
+    private function deliverOrderSms(Customer $customer, string $body, BulkSmsBdGateway $gateway): void
+    {
+        $number = BulkSmsBdGateway::commaSeparatedNumbers([(string) $customer->phone]);
+        $credits = SmsPartCounter::partsForMessage($body);
+
+        DB::transaction(function () use ($gateway, $number, $body, $credits, $customer): void {
+            $setting = Setting::query()->lockForUpdate()->first();
+
+            if ($setting === null) {
+                $setting = Setting::current();
+                $setting = Setting::query()->lockForUpdate()->findOrFail($setting->id);
+            }
+
+            if ((int) $setting->sms_count < $credits) {
+                throw new RuntimeException(__('Not enough SMS balance.'));
+            }
+
+            $response = $gateway->send($number, $body);
+
+            if (! $gateway->successful($response)) {
+                throw new RuntimeException($gateway->failureMessage($response));
+            }
+
+            $setting->sms_count = (int) $setting->sms_count - $credits;
+            $setting->save();
+
+            SmsRecord::query()->create([
+                'customer_id' => $customer->id,
+                'body' => $body,
+            ]);
+        });
+    }
+
     private function cashPayments(): array
     {
         $payments = [];

@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\Transition;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\BulkSmsBdGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 
@@ -35,7 +36,7 @@ test('a pos sale splits cash and customer advance and sells stock fifo', functio
     $page->use_customer_wallet = true;
     $page->wallet_pay_amount = '40';
 
-    $page->submitOrder();
+    $page->submitOrder(app(BulkSmsBdGateway::class));
 
     $order = Order::query()->first();
 
@@ -117,7 +118,7 @@ test('a pos sale stores the date chosen on the pos screen', function () {
     $page->payment_rows = [
         ['account_id' => (string) $bkash->id, 'amount' => '40'],
     ];
-    $page->submitOrder();
+    $page->submitOrder(app(BulkSmsBdGateway::class));
 
     $order = Order::query()->first();
 
@@ -161,7 +162,7 @@ test('a walk in customer sale with due is not saved', function () {
     $page->payment_rows = [
         ['account_id' => (string) $account->id, 'amount' => '20'],
     ];
-    $page->submitOrder();
+    $page->submitOrder(app(BulkSmsBdGateway::class));
 
     expect(Order::query()->count())->toBe(0)
         ->and($page->showPaymentModal)->toBeTrue()
@@ -175,7 +176,7 @@ test('a customer wallet payment above the advance does not save the sale', funct
     $page->use_customer_wallet = true;
     $page->wallet_pay_amount = '90';
 
-    $page->submitOrder();
+    $page->submitOrder(app(BulkSmsBdGateway::class));
 
     expect(Order::query()->count())->toBe(0)
         ->and($page->showPaymentModal)->toBeTrue()
@@ -247,6 +248,7 @@ function salePage(): array
 
     $customer = Customer::query()->create([
         'name' => 'Rahim Store',
+        'phone' => '01712223344',
         'wallet_balance' => -80,
         'is_default' => false,
     ]);

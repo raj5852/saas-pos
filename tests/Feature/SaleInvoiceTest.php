@@ -27,6 +27,17 @@ test('a sale invoice shows the save confirmation flash once', function () {
         ->assertSee($message, false);
 });
 
+test('a sale invoice shows the order sms failure flash', function () {
+    $order = saleInvoice();
+    $message = __('SMS not sent because :reason.', ['reason' => __('Not enough SMS balance.')]);
+
+    $this->withSession(['sale_sms_not_sent' => $message])
+        ->get(route('sale-invoice.show', $order))
+        ->assertOk()
+        ->assertSee(__('SMS not sent'), false)
+        ->assertSee($message, false);
+});
+
 test('a sale invoice uses the a4 layout and the sale totals', function () {
     $order = saleInvoice();
 

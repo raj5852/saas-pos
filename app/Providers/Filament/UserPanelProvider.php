@@ -54,6 +54,7 @@ class UserPanelProvider extends PanelProvider
                 'Product Information',
                 'People',
                 'Expenses',
+                'Promotion',
                 'Reports',
 
             ])

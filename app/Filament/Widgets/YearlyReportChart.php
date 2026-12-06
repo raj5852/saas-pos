@@ -5,6 +5,8 @@ namespace App\Filament\Widgets;
 use App\Models\Order;
 use App\Models\Purchase;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class YearlyReportChart extends ChartWidget
 {
@@ -47,25 +49,44 @@ class YearlyReportChart extends ChartWidget
      */
     public static function monthlyTotals(int $year): array
     {
+        $purchasedByMonth = self::sumByMonth(Purchase::query(), 'payable', $year);
+        $soldByMonth = self::sumByMonth(Order::query(), 'receivable', $year);
+
         $purchased = [];
         $sold = [];
 
         for ($month = 1; $month <= 12; $month++) {
-            $purchased[] = round((float) Purchase::query()
-                ->whereYear('date', $year)
-                ->whereMonth('date', $month)
-                ->sum('payable'), 2);
-
-            $sold[] = round((float) Order::query()
-                ->whereYear('date', $year)
-                ->whereMonth('date', $month)
-                ->sum('receivable'), 2);
+            $purchased[] = $purchasedByMonth[$month] ?? 0.0;
+            $sold[] = $soldByMonth[$month] ?? 0.0;
         }
 
         return [
             'purchased' => $purchased,
             'sold' => $sold,
         ];
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @return array<int, float>
+     */
+    private static function sumByMonth(Builder $query, string $column, int $year): array
+    {
+        $driver = $query->getConnection()->getDriverName();
+
+        $monthExpression = match ($driver) {
+            'sqlite' => "CAST(strftime('%m', date) AS INTEGER)",
+            'pgsql' => 'EXTRACT(MONTH FROM date)::integer',
+            default => 'MONTH(date)',
+        };
+
+        return $query
+            ->whereYear('date', $year)
+            ->selectRaw("{$monthExpression} as month, SUM({$column}) as total")
+            ->groupBy('month')
+            ->pluck('total', 'month')
+            ->map(fn (mixed $total): float => round((float) $total, 2))
+            ->all();
     }
 
     protected function getData(): array

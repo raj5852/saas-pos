@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Pages\Schemas\SettingForm;
 use App\Models\Setting;
+use App\Services\OrderSmsTemplate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -13,6 +14,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 
@@ -34,9 +36,17 @@ class Settings extends Page
 
     protected static ?int $navigationSort = 90;
 
+    protected Width|string|null $maxContentWidth = Width::SevenExtraLarge;
+
     public function mount(): void
     {
-        $this->form->fill(Setting::current()->attributesToArray());
+        $data = Setting::current()->attributesToArray();
+
+        if (blank($data['order_sms_template'] ?? null)) {
+            $data['order_sms_template'] = OrderSmsTemplate::defaultTemplate();
+        }
+
+        $this->form->fill($data);
     }
 
     public function getTitle(): string|Htmlable

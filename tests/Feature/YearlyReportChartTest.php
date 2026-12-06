@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -49,6 +50,18 @@ test('yearly report totals purchases and sales by month for the current tenant',
         ->and($totals['sold'][7])->toBe(23500.0)
         ->and($totals['purchased'][0])->toBe(0.0)
         ->and($totals['sold'][5])->toBe(0.0);
+});
+
+test('yearly report monthly totals use one aggregate query per model', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    DB::enableQueryLog();
+
+    YearlyReportChart::monthlyTotals(2026);
+
+    expect(collect(DB::getQueryLog())->count())->toBe(2);
 });
 
 test('yearly report monthly totals ignore other tenants', function () {

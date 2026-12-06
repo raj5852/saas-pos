@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\BulkSmsBdGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -386,7 +387,7 @@ test('pos payment modal uses the cart total and discount', function () {
     expect($page->pay_amount)->toBe('36.00')
         ->and($page->paymentBalance())->toBe(0.0);
 
-    $page->submitOrder('10%', '36');
+    $page->submitOrder(app(BulkSmsBdGateway::class), '10%', '36');
 
     expect($page->showPaymentModal)->toBeTrue()
         ->and(Order::query()->count())->toBe(0);
@@ -432,7 +433,7 @@ test('pos payment uses the customer advance and rejects a wallet amount above it
     expect($page->customer_id)->toBe($customer->id)
         ->and($page->customer_advance)->toBe(80.0);
 
-    $page->submitOrder('0', null, $page->payment_rows, '100', true);
+    $page->submitOrder(app(BulkSmsBdGateway::class), '0', null, $page->payment_rows, '100', true);
 
     expect($page->showPaymentModal)->toBeTrue()
         ->and($page->use_customer_wallet)->toBeTrue()

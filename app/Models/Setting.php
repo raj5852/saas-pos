@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
     'barcode_type',
     'low_stock_quantity',
     'currency',
+    'order_sms_template',
 ])]
 class Setting extends Model
 {
@@ -116,6 +117,7 @@ class Setting extends Model
             'invoice_design' => InvoiceDesign::class,
             'barcode_type' => BarcodeType::class,
             'low_stock_quantity' => 'integer',
+            'sms_count' => 'integer',
             'last_purchase_bill_no' => 'integer',
             'last_invoice_no' => 'integer',
         ];

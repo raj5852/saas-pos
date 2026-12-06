@@ -23,6 +23,8 @@ return new class extends Migration
             $table->string('barcode_type')->default('single');
             $table->unsignedInteger('low_stock_quantity')->default(0);
             $table->string('currency', 10)->default('BDT');
+            $table->integer('sms_count')->default(0);
+
             $table->foreignId('tenant_id')->nullable()->unique()->constrained()->cascadeOnDelete();
             $table->timestamps();
         });
