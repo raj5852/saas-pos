@@ -3,6 +3,9 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Superadmin\Pages\Dashboard as SuperadminDashboard;
+use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -11,6 +14,8 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -57,6 +62,22 @@ class UserPanelProvider extends PanelProvider
                 'Promotion',
                 'Reports',
 
+            ])
+            ->profile()
+            ->userMenuItems([
+                Action::make('leaveImpersonation')
+                    ->label('Back to superadmin')
+                    ->icon(Heroicon::OutlinedArrowLeftEndOnRectangle)
+                    ->visible(fn (): bool => User::isImpersonating())
+                    ->action(function (): void {
+                        try {
+                            User::leaveImpersonation();
+                        } catch (AuthorizationException) {
+                            return;
+                        }
+
+                        redirect(SuperadminDashboard::getUrl(panel: 'superadmin'));
+                    }),
             ])
             ->maxContentWidth(Width::Full)
             ->authMiddleware([

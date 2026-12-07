@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Setting;
+use App\Services\OrderSmsTemplate;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -23,6 +24,7 @@ class SettingSeeder extends Seeder
             'address' => 'Station Road, Faridpur',
             'currency' => 'BDT',
             'low_stock_quantity' => 10,
+            'order_sms_template' => OrderSmsTemplate::defaultTemplate(),
         ]);
         $setting->tenant_id = $tenantId;
         $setting->save();

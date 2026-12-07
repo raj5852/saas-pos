@@ -16,8 +16,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(SuperadminSeeder::class);
+
         $tenant = Tenant::query()->create([
             'name' => 'Demo Store',
+            'end_date' => today()->addMonths(1),
         ]);
 
         User::factory()->create([

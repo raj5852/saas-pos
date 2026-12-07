@@ -1,0 +1,111 @@
+<?php
+
+use App\Models\Account;
+use App\Models\Customer;
+use App\Models\Scopes\TenantScope;
+use App\Models\Setting;
+use App\Models\Supplier;
+use App\Models\Tenant;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\OrderSmsTemplate;
+use Database\Seeders\TenantDefaultsSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+
+uses(RefreshDatabase::class);
+
+test('tenant defaults seeder creates bootstrap records', function () {
+    $tenant = Tenant::query()->create(['name' => 'Shop']);
+
+    (new TenantDefaultsSeeder)->run($tenant->id);
+
+    expect(Customer::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and(Supplier::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and(Account::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and(Unit::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
+});
+
+test('provisioning a tenant creates the shop user and settings', function () {
+    $tenant = Tenant::provision([
+        'name' => 'Karim Store',
+        'end_date' => '2027-06-01',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+        'address' => 'Station Road, Dhaka',
+        'phone' => '01700000000',
+    ]);
+
+    expect($tenant->name)->toBe('Karim Store')
+        ->and($tenant->end_date?->toDateString())->toBe('2027-06-01');
+
+    $user = User::query()->where('email', 'karim@shop.test')->first();
+
+    expect($user)->not->toBeNull()
+        ->and($user->tenant_id)->toBe($tenant->id)
+        ->and($user->name)->toBe('Karim Store')
+        ->and($user->is_superadmin)->toBeFalse()
+        ->and(Hash::check('secret-password', $user->password))->toBeTrue();
+
+    $setting = Setting::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+
+    expect($setting)->not->toBeNull()
+        ->and($setting->company_name)->toBe('Karim Store')
+        ->and($setting->email)->toBe('karim@shop.test')
+        ->and($setting->address)->toBe('Station Road, Dhaka')
+        ->and($setting->phone)->toBe('01700000000')
+        ->and($setting->order_sms_template)->toBe(OrderSmsTemplate::defaultTemplate());
+
+    $userPanel = Filament::getPanel('user');
+
+    expect($user->canAccessPanel($userPanel))->toBeTrue();
+
+    $customers = Customer::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->get();
+    $suppliers = Supplier::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->get();
+    $accounts = Account::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->get();
+    $units = Unit::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->get();
+
+    expect($customers)->toHaveCount(1)
+        ->and($customers->first()?->is_default)->toBeTrue()
+        ->and($customers->first()?->name)->toBe('Walk-in customer')
+        ->and($suppliers)->toHaveCount(1)
+        ->and($suppliers->first()?->is_default)->toBeTrue()
+        ->and($suppliers->first()?->name)->toBe('Default Supplier')
+        ->and($accounts)->toHaveCount(1)
+        ->and($accounts->first()?->name)->toBe('Cash Counter')
+        ->and($accounts->first()?->is_enabled)->toBeTrue()
+        ->and($units)->toHaveCount(1)
+        ->and($units->first()?->unit_name)->toBe('Pices')
+        ->and($units->first()?->is_default)->toBeTrue();
+});
+
+test('syncing shop details updates tenant user and settings', function () {
+    $tenant = Tenant::provision([
+        'name' => 'Old Name',
+        'admin_email' => 'old@shop.test',
+        'admin_password' => 'old-password',
+        'phone' => '01711111111',
+        'address' => 'Old address',
+    ]);
+
+    $tenant->syncShopDetails([
+        'name' => 'New Name',
+        'end_date' => '2028-01-01',
+        'admin_email' => 'new@shop.test',
+        'address' => 'New address',
+        'phone' => '01722222222',
+    ]);
+
+    $tenant->refresh();
+    $user = $tenant->shopUser;
+    $setting = Setting::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+
+    expect($tenant->name)->toBe('New Name')
+        ->and($tenant->end_date?->toDateString())->toBe('2028-01-01')
+        ->and($user?->email)->toBe('new@shop.test')
+        ->and($setting?->company_name)->toBe('New Name')
+        ->and($setting?->address)->toBe('New address')
+        ->and($setting?->phone)->toBe('01722222222')
+        ->and(Hash::check('old-password', $user->password))->toBeTrue();
+});
