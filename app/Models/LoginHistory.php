@@ -23,7 +23,7 @@ class LoginHistory extends Model
 
     public static function record(User $user, LoginHistoryStatus $status): void
     {
-        if ($user->tenant_id === null || $user->is_superadmin) {
+        if ($user->tenant_id === null || $user->is_superadmin || User::isImpersonating()) {
             return;
         }
 

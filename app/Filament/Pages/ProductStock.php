@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Products\Tables\ProductStockTable;
 use App\Models\Product;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -21,6 +22,7 @@ use UnitEnum;
 
 class ProductStock extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

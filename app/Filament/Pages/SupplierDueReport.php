@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\Supplier;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -22,6 +23,7 @@ use UnitEnum;
 
 class SupplierDueReport extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

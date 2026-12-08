@@ -14,6 +14,7 @@ use App\Services\OrderSmsTemplate;
 use App\Services\SmsPartCounter;
 use App\Services\StockInTextConverter;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\View;
@@ -33,6 +34,7 @@ use UnitEnum;
 
 class Pos extends Page
 {
+    use HasPageShield;
     use WithPagination;
 
     private const PRODUCT_PAGE_SIZE = 12;

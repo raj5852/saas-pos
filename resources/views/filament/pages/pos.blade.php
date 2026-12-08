@@ -1,6 +1,6 @@
 @php
-    $inputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500';
-    $cellInputClass = 'block w-full min-w-0 rounded-md border border-[#40c4b4]/70 bg-white px-2 py-1.5 text-center text-sm text-gray-900 focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-[#40c4b4]/50 dark:bg-gray-950 dark:text-white';
+    $inputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500';
+    $cellInputClass = 'block w-full min-w-0 rounded-md border border-brand/70 bg-white px-2 py-1.5 text-center text-sm text-gray-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-brand/50 dark:bg-gray-950 dark:text-white';
     $headerCellClass = 'border-r border-white/25 px-2 py-2.5 text-center text-sm font-semibold text-white last:border-r-0';
 @endphp
 
@@ -199,7 +199,7 @@
             aria-label="{{ __('Point of sale cart') }}"
         >
             <div class="relative">
-                <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-[#40c4b4]">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-brand">
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM9.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 9.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM9.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Z" />
                     </svg>
@@ -240,7 +240,7 @@
                         <li>
                             <button
                                 type="button"
-                                class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-[#40c4b4]/10 dark:text-white"
+                                class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-brand/10 dark:text-white"
                                 role="option"
                                 x-text="item.label"
                                 x-on:click="selectProduct(item.id)"
@@ -282,7 +282,7 @@
                             <li>
                                 <button
                                     type="button"
-                                    class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-[#40c4b4]/10 dark:text-white"
+                                    class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-brand/10 dark:text-white"
                                     role="option"
                                     x-text="customer.label"
                                     x-on:click="selectCustomer(customer)"
@@ -293,7 +293,7 @@
                 </div>
                 <button
                     type="button"
-                    class="shrink-0 rounded-md bg-[#40c4b4] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#38b3a4] focus:outline-none focus:ring-2 focus:ring-[#40c4b4] focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                    class="shrink-0 rounded-md bg-brand px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 dark:focus:ring-offset-gray-900"
                     wire:click="openCustomerModal"
                 >
                     {{ __('Add') }}
@@ -319,7 +319,7 @@
                                 <h3 class="min-w-0 flex-1 break-words text-sm font-semibold text-gray-900 dark:text-white" x-text="lineLabel(line)"></h3>
                                 <button
                                     type="button"
-                                    class="inline-flex shrink-0 rounded p-1 text-[#40c4b4] hover:text-red-600"
+                                    class="inline-flex shrink-0 rounded p-1 text-brand hover:text-red-600"
                                     x-on:click="$wire.removeLine(index)"
                                     aria-label="{{ __('Remove line') }}"
                                 >
@@ -370,7 +370,7 @@
                             <col class="w-[6.5rem]" />
                             <col class="w-12" />
                         </colgroup>
-                        <thead class="bg-[#40c4b4] text-white">
+                        <thead class="bg-brand text-white">
                             <tr>
                                 <th scope="col" class="{{ $headerCellClass }} text-start">{{ __('Name') }}</th>
                                 <th scope="col" class="{{ $headerCellClass }}">{{ __('Quantity') }}</th>
@@ -416,7 +416,7 @@
                                         <input type="text" class="{{ $cellInputClass }} bg-gray-50 dark:bg-gray-800/50" :value="line.sub_total" readonly tabindex="-1" />
                                     </td>
                                     <td class="px-1 py-2 text-center align-middle">
-                                        <button type="button" class="rounded p-1 text-[#40c4b4] hover:text-red-600" x-on:click="$wire.removeLine(index)" aria-label="{{ __('Remove line') }}">
+                                        <button type="button" class="rounded p-1 text-brand hover:text-red-600" x-on:click="$wire.removeLine(index)" aria-label="{{ __('Remove line') }}">
                                             <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
                                             </svg>
@@ -428,7 +428,7 @@
                     </table>
                 </div>
 
-                <div class="flex items-center justify-end bg-[#e57373] px-4 py-2.5 text-white dark:bg-[#c62828]">
+                <div class="flex items-center justify-end bg-brand px-4 py-2.5 text-white dark:bg-brand-hover">
                     <p class="text-sm font-medium">
                         {{ __('Total') }}:
                         <span class="text-base font-bold" x-text="cartTotal">0.00</span>
@@ -440,7 +440,7 @@
             <div class="flex justify-center pt-1">
                 <button
                     type="button"
-                    class="inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-md bg-[#40c4b4] px-8 py-2.5 text-sm font-semibold uppercase tracking-wide text-white shadow-sm transition hover:bg-[#38b3a4] focus:outline-none focus:ring-2 focus:ring-[#40c4b4] focus:ring-offset-2 sm:w-auto dark:focus:ring-offset-gray-900"
+                    class="inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-md bg-brand px-8 py-2.5 text-sm font-semibold uppercase tracking-wide text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 sm:w-auto dark:focus:ring-offset-gray-900"
                     wire:click="attemptPayment"
                 >
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -465,14 +465,14 @@
                 <input
                     id="pos-product-grid-search"
                     type="search"
-                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white"
+                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white"
                     placeholder="{{ __('Search name or code') }}"
                     wire:model.live.debounce.300ms="productSearch"
                 />
                 <label class="sr-only" for="pos-product-category">{{ __('Category') }}</label>
                 <select
                     id="pos-product-category"
-                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white"
+                    class="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white"
                     wire:model.live="productCategoryId"
                 >
                     <option value="">{{ __('All categories') }}</option>
@@ -492,7 +492,7 @@
                         @foreach ($productPage as $card)
                             <button
                                 type="button"
-                                class="flex flex-col items-center rounded-lg border border-gray-200 bg-white px-2 py-3 text-center transition hover:border-[#40c4b4] hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:hover:bg-white/5"
+                                class="flex flex-col items-center rounded-lg border border-gray-200 bg-white px-2 py-3 text-center transition hover:border-brand hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:hover:bg-white/5"
                                 wire:key="pos-product-{{ $card['id'] }}"
                                 wire:click="appendProductLine({{ $card['id'] }})"
                             >
@@ -546,7 +546,7 @@
 </div>
 
 @php
-    $modalInputClass = 'block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white';
+    $modalInputClass = 'block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white';
 @endphp
 
 <div
@@ -651,7 +651,7 @@
                 </button>
                 <button
                     type="submit"
-                    class="rounded-md bg-[#40c4b4] px-4 py-2 text-sm font-semibold text-white hover:bg-[#38b3a4]"
+                    class="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
                 >
                     {{ __('Save') }}
                 </button>
@@ -875,7 +875,7 @@
                         type="text"
                         inputmode="decimal"
                         placeholder="{{ __('50 or 50%') }}"
-                        class="block w-full rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                        class="block w-full rounded border border-brand bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-brand dark:bg-gray-950 dark:text-white"
                         x-model="discount"
                     />
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -889,7 +889,7 @@
                     <textarea
                         id="pos_payment_note"
                         rows="3"
-                        class="block min-h-[5.25rem] w-full resize-y rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white"
+                        class="block min-h-[5.25rem] w-full resize-y rounded border border-brand bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-brand dark:bg-gray-950 dark:text-white"
                         wire:model="payment_note"
                     ></textarea>
                 </div>
@@ -897,8 +897,8 @@
 
             @php
                 $accounts = $this->paymentAccountOptions();
-                $accountFieldClass = 'block min-w-0 flex-1 rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white';
-                $amountFieldClass = 'block w-32 shrink-0 appearance-none rounded border border-[#2bbbad] bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#2bbbad] dark:bg-gray-950 dark:text-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+                $accountFieldClass = 'block min-w-0 flex-1 rounded border border-brand bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-brand dark:bg-gray-950 dark:text-white';
+                $amountFieldClass = 'block w-32 shrink-0 appearance-none rounded border border-brand bg-white px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-brand dark:bg-gray-950 dark:text-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
             @endphp
 
             <div class="space-y-3">
@@ -943,7 +943,7 @@
                 @if (count($accounts) > 1)
                     <button
                         type="button"
-                        class="text-sm font-semibold text-[#2f9f93] hover:text-[#257f76]"
+                        class="text-sm font-semibold text-brand-ink hover:text-brand-ink-hover"
                         x-on:click="addRow()"
                     >
                         {{ __('Add another account') }}
@@ -955,7 +955,7 @@
                 <label class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-200">
                     <input
                         type="checkbox"
-                        class="size-4 rounded border-gray-300 text-[#2bbbad] focus:ring-[#2bbbad]"
+                        class="size-4 rounded border-gray-300 text-brand focus:ring-brand"
                         x-model="useWallet"
                     />
                     {{ __('Customer wallet') }}
@@ -992,7 +992,7 @@
                 <label class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-200">
                     <input
                         type="checkbox"
-                        class="size-4 rounded border-gray-300 text-[#2bbbad] focus:ring-[#2bbbad]"
+                        class="size-4 rounded border-gray-300 text-brand focus:ring-brand"
                         x-model="sendOrderSms"
                     />
                     {{ __('SMS send') }}
@@ -1009,7 +1009,7 @@
                 </button>
                 <button
                     type="button"
-                    class="inline-flex items-center gap-2 rounded bg-[#2bbbad] px-5 py-2.5 text-sm font-bold tracking-wide text-white hover:bg-[#24a99c] disabled:cursor-not-allowed disabled:opacity-60"
+                    class="inline-flex items-center gap-2 rounded bg-brand px-5 py-2.5 text-sm font-bold tracking-wide text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                     x-on:click="placeOrder()"
                     x-bind:disabled="saving"
                 >

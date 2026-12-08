@@ -8,6 +8,7 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\StockInTextConverter;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use DateTimeImmutable;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -23,13 +24,15 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
-use UnitEnum;
-
 /**
  * @property-read Schema $form
  */
+use UnitEnum;
+
 class AddPurchase extends Page
 {
+    use HasPageShield;
+
     public const MAX_PURCHASE_QUANTITY = 999_999;
 
     public const MAX_PURCHASE_MONEY = 9_999_999_999.99;

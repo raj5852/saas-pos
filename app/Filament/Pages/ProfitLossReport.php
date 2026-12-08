@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Expense;
 use App\Models\Order;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Filament\Forms\Components\DatePicker;
@@ -28,6 +29,7 @@ use UnitEnum;
 
 class ProfitLossReport extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Filament\Notifications\Notification;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SummaryReport extends Page
 {
+    use HasPageShield;
+
     protected static ?string $slug = 'summary-report';
 
     protected static ?string $navigationLabel = 'Summary Report';

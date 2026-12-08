@@ -9,6 +9,7 @@ use App\Models\CustomerLedger;
 use App\Models\Order;
 use App\Models\ReturnListProduct;
 use App\Models\Transition;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
@@ -17,6 +18,7 @@ use InvalidArgumentException;
 
 class SaleReport extends Page
 {
+    use HasPageShield;
     use PaysSaleDue;
 
     protected static bool $shouldRegisterNavigation = false;

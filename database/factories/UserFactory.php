@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -49,5 +50,29 @@ class UserFactory extends Factory
             'is_superadmin' => true,
             'tenant_id' => null,
         ]);
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->tenant_id === null || $user->is_superadmin) {
+                return;
+            }
+
+            $user->assignOwnerRole();
+        });
+    }
+
+    public function staff(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->tenant_id === null) {
+                return;
+            }
+
+            setPermissionsTeamId($user->tenant_id);
+            $user->removeRole(Role::OWNER);
+            setPermissionsTeamId(null);
+        });
     }
 }

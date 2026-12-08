@@ -8,6 +8,7 @@ use App\Filament\Pages\Concerns\PaysPurchaseDue;
 use App\Models\Purchase;
 use App\Models\SupplierLedger;
 use App\Models\Transition;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
@@ -15,6 +16,7 @@ use InvalidArgumentException;
 
 class PurchaseReport extends Page
 {
+    use HasPageShield;
     use PaysPurchaseDue;
 
     protected static bool $shouldRegisterNavigation = false;

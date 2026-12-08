@@ -3,11 +3,17 @@
 use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
+use App\Enums\PanelColor;
+use App\Filament\Pages\AddPurchase;
+use App\Filament\Pages\Pos;
+use App\Filament\Pages\Settings;
 use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\SettingSeeder;
+use Filament\Support\Colors\Color;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -25,7 +31,8 @@ test('setting seeder creates one demo row for the tenant', function () {
         ->and($setting->low_stock_quantity)->toBe(10)
         ->and($setting->invoice_logo_type)->toBe(InvoiceLogoType::Logo)
         ->and($setting->invoice_design)->toBe(InvoiceDesign::A4)
-        ->and($setting->barcode_type)->toBe(BarcodeType::Single);
+        ->and($setting->barcode_type)->toBe(BarcodeType::Single)
+        ->and($setting->primary_color)->toBe(PanelColor::Amber);
 });
 
 test('each tenant receives one settings row with the default choices', function () {
@@ -46,7 +53,8 @@ test('each tenant receives one settings row with the default choices', function 
         ->and($first->low_stock_quantity)->toBe(0)
         ->and($first->invoice_logo_type)->toBe(InvoiceLogoType::Logo)
         ->and($first->invoice_design)->toBe(InvoiceDesign::A4)
-        ->and($first->barcode_type)->toBe(BarcodeType::Single);
+        ->and($first->barcode_type)->toBe(BarcodeType::Single)
+        ->and($first->primary_color)->toBe(PanelColor::Amber);
 
     $this->actingAs($secondUser);
 
@@ -81,4 +89,88 @@ test('a tenant can store company details on its settings row', function () {
         ->and($setting->phone)->toBe('01700000000')
         ->and($setting->address)->toBe('Dhaka')
         ->and($setting->low_stock_quantity)->toBe(5);
+});
+
+test('a shop panel color stays on that shop', function () {
+    $firstTenant = Tenant::query()->create(['name' => 'One']);
+    $secondTenant = Tenant::query()->create(['name' => 'Two']);
+    $firstUser = User::factory()->create(['tenant_id' => $firstTenant->id]);
+    $secondUser = User::factory()->create(['tenant_id' => $secondTenant->id]);
+
+    $this->actingAs($firstUser);
+
+    Setting::current()->update(['primary_color' => PanelColor::Blue]);
+
+    expect(Setting::currentPrimaryPalette())->toBe(Color::Blue);
+
+    $this->actingAs($secondUser);
+
+    expect(Setting::current()->primary_color)->toBe(PanelColor::Amber)
+        ->and(Setting::currentPrimaryPalette())->toBe(Color::Amber);
+});
+
+test('an unknown panel color falls back to amber', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $setting = Setting::current();
+
+    DB::table('settings')->where('id', $setting->id)->update([
+        'primary_color' => 'not-a-color',
+    ]);
+
+    expect(Setting::currentPrimaryPalette())->toBe(Color::Amber);
+});
+
+test('panel color falls back to amber without a shop user', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Setting::current()->update(['primary_color' => PanelColor::Blue]);
+
+    auth()->logout();
+
+    expect(Setting::currentPrimaryPalette())->toBe(Color::Amber);
+});
+
+test('the user panel uses the shop primary color', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Setting::current()->update(['primary_color' => PanelColor::Blue]);
+
+    $this->get(Settings::getUrl())
+        ->assertSuccessful()
+        ->assertSee('--primary-500:oklch(0.623 0.214 259.815)', false);
+});
+
+test('pos and add purchase use the shop primary color', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Setting::current()->update(['primary_color' => PanelColor::Blue]);
+
+    foreach ([Pos::getUrl(), AddPurchase::getUrl()] as $url) {
+        $this->get($url)
+            ->assertSuccessful()
+            ->assertSee('bg-brand', false)
+            ->assertSee('--primary-500:oklch(0.623 0.214 259.815)', false)
+            ->assertDontSee('#40c4b4', false)
+            ->assertDontSee('#e57373', false);
+    }
+});
+
+test('the login page keeps the amber primary color', function () {
+    $this->get(route('filament.user.auth.login'))
+        ->assertSuccessful()
+        ->assertSee('--primary-500:oklch(0.769 0.188 70.08)', false)
+        ->assertDontSee('--primary-500:oklch(0.623 0.214 259.815)', false);
 });

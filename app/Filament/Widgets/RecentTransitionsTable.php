@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\TransitionType;
 use App\Filament\Resources\Accounts\AccountResource;
 use App\Models\Transition;
+use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RecentTransitionsTable extends TableWidget
 {
+    use HasWidgetShield;
+
     protected static ?int $sort = -8;
 
     protected static bool $isLazy = false;

@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -15,6 +16,8 @@ use UnitEnum;
 
 class TodayReport extends Page
 {
+    use HasPageShield;
+
     protected static ?string $slug = 'today-report';
 
     protected static ?string $navigationLabel = 'Today Report';

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\SmsRecord;
 use App\Services\SmsPartCounter;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -29,6 +30,7 @@ use UnitEnum;
 
 class SmsHistory extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable;
 
     protected static ?string $slug = 'sms-history';

@@ -9,6 +9,7 @@ use App\Models\SmsRecord;
 use App\Services\BulkSmsBdGateway;
 use App\Services\SmsPartCounter;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -24,13 +25,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
-use UnitEnum;
-
 /**
  * @property-read Schema $form
  */
+use UnitEnum;
+
 class PromotionalSms extends Page
 {
+    use HasPageShield;
+
     /**
      * @var array<string, mixed>|null
      */

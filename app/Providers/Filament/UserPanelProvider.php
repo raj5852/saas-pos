@@ -4,7 +4,10 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Superadmin\Pages\Dashboard as SuperadminDashboard;
+use App\Http\Middleware\ApplyTenantPrimaryColor;
+use App\Http\Middleware\RedirectToAccessiblePage;
 use App\Models\User;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -33,6 +36,7 @@ class UserPanelProvider extends PanelProvider
             ->path('user')
             ->viteTheme('resources/css/filament/user/theme.css')
             ->login()
+            ->homeUrl(fn (): string => User::panelHomeUrl())
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -52,6 +56,7 @@ class UserPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                ApplyTenantPrimaryColor::class,
             ])
             ->sidebarCollapsibleOnDesktop()
             ->navigationGroups([
@@ -61,6 +66,7 @@ class UserPanelProvider extends PanelProvider
                 'Expenses',
                 'Promotion',
                 'Reports',
+                'Setting & Customize',
 
             ])
             ->profile()
@@ -82,6 +88,13 @@ class UserPanelProvider extends PanelProvider
             ->maxContentWidth(Width::Full)
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+                RedirectToAccessiblePage::class,
+            ])
+            ->plugin(
+                FilamentShieldPlugin::make()
+                    ->navigationGroup('Setting & Customize')
+                    ->navigationSort(1)
+                    ->navigationLabel('Roles'),
+            );
     }
 }

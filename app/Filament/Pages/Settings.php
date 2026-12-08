@@ -6,6 +6,7 @@ use App\Filament\Pages\Schemas\SettingForm;
 use App\Models\Setting;
 use App\Services\OrderSmsTemplate;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -16,13 +17,16 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Contracts\Support\Htmlable;
-
 /**
  * @property-read Schema $form
  */
+use Illuminate\Contracts\Support\Htmlable;
+use UnitEnum;
+
 class Settings extends Page
 {
+    use HasPageShield;
+
     /**
      * @var array<string, mixed>|null
      */
@@ -34,7 +38,9 @@ class Settings extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
-    protected static ?int $navigationSort = 90;
+    protected static string|UnitEnum|null $navigationGroup = 'Setting & Customize';
+
+    protected static ?int $navigationSort = 4;
 
     protected Width|string|null $maxContentWidth = Width::SevenExtraLarge;
 
@@ -64,12 +70,19 @@ class Settings extends Page
 
     public function save(): void
     {
-        Setting::current()->update($this->form->getState());
+        $setting = Setting::current();
+        $previousColor = $setting->primary_color;
+
+        $setting->update($this->form->getState());
 
         Notification::make()
             ->success()
             ->title('Settings saved')
             ->send();
+
+        if ($setting->primary_color !== $previousColor) {
+            $this->redirect(static::getUrl());
+        }
     }
 
     #[Unexposed]

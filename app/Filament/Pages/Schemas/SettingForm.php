@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Schemas;
 use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
+use App\Enums\PanelColor;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -107,6 +108,16 @@ class SettingForm
                         ->label('Currency')
                         ->required()
                         ->maxLength(10),
+                ]),
+            Section::make('Appearance')
+                ->schema([
+                    Select::make('primary_color')
+                        ->label('Panel color')
+                        ->options(PanelColor::options())
+                        ->allowHtml()
+                        ->required()
+                        ->searchable()
+                        ->native(false),
                 ]),
         ];
     }

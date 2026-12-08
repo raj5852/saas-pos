@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Filament\Forms\Components\DatePicker;
@@ -29,6 +30,7 @@ use UnitEnum;
 
 class PurchasesReport extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

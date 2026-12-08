@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Expense;
+use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class TodayExpensesTable extends TableWidget
 {
+    use HasWidgetShield;
+
     protected static bool $isDiscovered = false;
 
     protected static bool $isLazy = false;

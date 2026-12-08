@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\ReturnList;
 use App\Models\ReturnListProduct;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
@@ -33,6 +34,7 @@ use UnitEnum;
 
 class Returns extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable;
 
     protected static ?string $slug = 'returns';

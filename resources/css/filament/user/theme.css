@@ -2,3 +2,11 @@
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+
+@theme inline {
+    --color-brand: var(--primary-500);
+    --color-brand-hover: var(--primary-600);
+    --color-brand-ink: var(--primary-700);
+    --color-brand-ink-hover: var(--primary-800);
+    --color-brand-soft: var(--primary-300);
+}

@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\OrderDetail;
 use App\Models\PurchaseDetail;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -25,6 +26,7 @@ use UnitEnum;
 
 class CategoryWiseReport extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

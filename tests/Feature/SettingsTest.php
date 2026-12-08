@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PanelColor;
 use App\Filament\Pages\Settings;
 use App\Models\Setting;
 use App\Models\Tenant;
@@ -21,6 +22,8 @@ test('settings page shows general and order sms tabs with placeholders', functio
         ->assertSuccessful()
         ->assertSee('General')
         ->assertSee('Order SMS')
+        ->assertSee('Panel color')
+        ->assertSee('background-color:'.e(PanelColor::Blue->palette()[500]), false)
         ->assertSee('{customer_name}')
         ->assertSee('{bill_no}')
         ->assertSee('Estimated SMS per order')
@@ -45,6 +48,24 @@ test('settings saves order sms template', function () {
         ->assertNotified();
 
     expect(Setting::current()->fresh()->order_sms_template)->toBe($template);
+});
+
+test('settings saves a new panel color and reloads the page', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    Setting::current()->update(['company_name' => 'Demo Store']);
+
+    Livewire::test(Settings::class)
+        ->fillForm([
+            'primary_color' => PanelColor::Blue->value,
+        ])
+        ->call('save')
+        ->assertNotified()
+        ->assertRedirect(Settings::getUrl());
+
+    expect(Setting::current()->fresh()->primary_color)->toBe(PanelColor::Blue);
 });
 
 test('order sms template estimates parts from sample values', function () {

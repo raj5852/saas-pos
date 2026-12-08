@@ -41,13 +41,15 @@ class Tenant extends Model
                 'end_date' => $data['end_date'] ?? null,
             ]);
 
-            User::query()->create([
+            $shopUser = User::query()->create([
                 'tenant_id' => $tenant->id,
                 'name' => $data['name'],
                 'email' => $data['admin_email'],
                 'password' => $data['admin_password'],
                 'is_superadmin' => false,
             ]);
+
+            $shopUser->assignOwnerRole();
 
             $setting = new Setting([
                 'company_name' => $data['name'],

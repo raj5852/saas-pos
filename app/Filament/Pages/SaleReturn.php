@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\ReturnListProduct;
 use App\Services\StockInTextConverter;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\Support\Htmlable;
@@ -14,6 +15,8 @@ use InvalidArgumentException;
 
 class SaleReturn extends Page
 {
+    use HasPageShield;
+
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $slug = 'sales/{order}/return';

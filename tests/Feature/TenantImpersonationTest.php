@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\Dashboard;
+use App\Models\LoginHistory;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -64,6 +65,24 @@ test('leaving impersonation restores the superadmin session', function () {
     expect($restored->is($superadmin))->toBeTrue()
         ->and(session()->has(User::IMPERSONATOR_SESSION_KEY))->toBeFalse()
         ->and($superadmin->canAccessPanel(filament()->getPanel('superadmin')))->toBeTrue();
+});
+
+test('impersonating a shop does not add login history', function () {
+    $superadmin = User::factory()->superadmin()->create();
+    $tenant = Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'shop@karim.test',
+        'admin_password' => 'password',
+    ]);
+
+    $this->actingAs($superadmin);
+    $superadmin->impersonateShopUser($tenant->shopUser);
+
+    expect(LoginHistory::withoutGlobalScopes()->count())->toBe(0);
+
+    User::leaveImpersonation();
+
+    expect(LoginHistory::withoutGlobalScopes()->count())->toBe(0);
 });
 
 test('impersonated shop user can open the user panel', function () {

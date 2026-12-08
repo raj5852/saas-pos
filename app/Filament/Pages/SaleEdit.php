@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\Support\Htmlable;
@@ -14,6 +15,8 @@ use InvalidArgumentException;
 
 class SaleEdit extends Page
 {
+    use HasPageShield;
+
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $slug = 'sales/{order}/edit';

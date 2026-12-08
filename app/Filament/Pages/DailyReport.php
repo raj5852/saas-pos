@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Purchase;
 use App\Models\ReturnList;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Filament\Forms\Components\DatePicker;
@@ -31,6 +32,7 @@ use UnitEnum;
 
 class DailyReport extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }

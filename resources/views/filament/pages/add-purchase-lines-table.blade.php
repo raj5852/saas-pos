@@ -1,6 +1,6 @@
 @php
     $headerCellClass = 'border-r border-white/25 px-3 py-2.5 text-center font-medium last:border-r-0';
-    $lineInputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white';
+    $lineInputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white';
 @endphp
 
 <div
@@ -113,7 +113,7 @@
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="min-w-0 flex-1">
                                         <span
-                                            class="mb-1 inline-block rounded bg-[#40c4b4]/15 px-2 py-0.5 text-xs font-semibold text-[#2a9d8f] dark:text-[#5dd4c5]"
+                                            class="mb-1 inline-block rounded bg-brand/15 px-2 py-0.5 text-xs font-semibold text-brand-ink dark:text-brand-soft"
                                             x-text="'#' + (index + 1)"
                                         ></span>
                                         <h3
@@ -123,7 +123,7 @@
                                     </div>
                                     <button
                                         type="button"
-                                        class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[#40c4b4] transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                                        class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-brand transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
                                         x-on:click="$wire.removeLine(index)"
                                         aria-label="{{ __('Remove line') }}"
                                     >
@@ -173,7 +173,7 @@
                                 <col class="w-[7.5rem]" />
                                 <col class="w-12" />
                             </colgroup>
-                            <thead class="bg-[#40c4b4] text-white">
+                            <thead class="bg-brand text-white">
                                 <tr>
                                     <th scope="col" class="{{ $headerCellClass }}">
                                         #SL
@@ -290,7 +290,7 @@
                         </table>
                     </div>
 
-                    <div class="flex items-center justify-end bg-[#e57373] px-4 py-2.5 text-sm font-medium text-white dark:bg-[#c62828]">
+                    <div class="flex items-center justify-end bg-brand px-4 py-2.5 text-sm font-medium text-white dark:bg-brand-hover">
                         {{ __('Grand Total:') }}
                         <span class="ms-1 text-base font-bold" x-text="grandTotalFormatted()"></span>
                         <span class="ms-1">{{ __('Tk') }}</span>
@@ -301,7 +301,7 @@
                     <button
                         type="button"
                         wire:click="attemptPayment"
-                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#40c4b4] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#38b3a4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40c4b4]/50 focus-visible:ring-offset-2 sm:w-auto dark:ring-offset-gray-900"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 sm:w-auto dark:ring-offset-gray-900"
                     >
                         <svg
                             class="size-5"

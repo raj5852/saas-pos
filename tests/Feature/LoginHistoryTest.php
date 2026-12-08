@@ -92,6 +92,7 @@ test('login history page lists only the current tenant rows', function () {
     $this->get(LoginHistory::getUrl())
         ->assertOk()
         ->assertSee('Login history')
+        ->assertSee('Setting & Customize')
         ->assertSee('Shop Admin')
         ->assertSee('Chrome')
         ->assertSee('Desktop')

@@ -6,6 +6,7 @@ use App\Enums\TransitionType;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Transition;
+use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class TodayCustomerReceiptsTable extends TableWidget
 {
+    use HasWidgetShield;
+
     protected static bool $isDiscovered = false;
 
     protected static bool $isLazy = false;

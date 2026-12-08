@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
+use App\Enums\PanelColor;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\PurgesPublicUpload;
+use Filament\Support\Colors\Color;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\DB;
     'barcode_type',
     'low_stock_quantity',
     'currency',
+    'primary_color',
     'order_sms_template',
 ])]
 class Setting extends Model
@@ -46,6 +49,7 @@ class Setting extends Model
             $setting->barcode_type ??= BarcodeType::Single;
             $setting->low_stock_quantity ??= 0;
             $setting->currency ??= 'BDT';
+            $setting->primary_color ??= PanelColor::Amber;
             $setting->last_purchase_bill_no ??= 0;
             $setting->last_invoice_no ??= 0;
         });
@@ -92,6 +96,21 @@ class Setting extends Model
         return DB::transaction($allocate);
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public static function currentPrimaryPalette(): array
+    {
+        if (static::currentTenantId() === null) {
+            return Color::Amber;
+        }
+
+        $setting = static::query()->first(['primary_color']);
+        $stored = $setting?->getRawOriginal('primary_color');
+
+        return PanelColor::tryFrom(is_string($stored) ? $stored : '')?->palette() ?? Color::Amber;
+    }
+
     public static function current(): self
     {
         $setting = static::query()->first();
@@ -117,6 +136,7 @@ class Setting extends Model
             'invoice_design' => InvoiceDesign::class,
             'barcode_type' => BarcodeType::class,
             'low_stock_quantity' => 'integer',
+            'primary_color' => PanelColor::class,
             'sms_count' => 'integer',
             'last_purchase_bill_no' => 'integer',
             'last_invoice_no' => 'integer',

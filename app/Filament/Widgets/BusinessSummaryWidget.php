@@ -6,10 +6,13 @@ use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Purchase;
 use App\Models\Setting;
+use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Widgets\Widget;
 
 class BusinessSummaryWidget extends Widget
 {
+    use HasWidgetShield;
+
     protected static ?int $sort = -10;
 
     protected static bool $isLazy = false;

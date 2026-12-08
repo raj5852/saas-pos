@@ -1,6 +1,6 @@
 @php
     $accounts = $this->paymentAccountOptions();
-    $fieldClass = 'block rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-[#40c4b4] focus:outline-none focus:ring-1 focus:ring-[#40c4b4] dark:border-white/10 dark:bg-gray-900 dark:text-white';
+    $fieldClass = 'block rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white';
     $inputClass = $fieldClass.' w-full';
     $numberClass = $fieldClass.' w-32 shrink-0 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
 @endphp
@@ -240,7 +240,7 @@
                 @if (count($accounts) > 1)
                     <button
                         type="button"
-                        class="text-sm font-semibold text-[#2f9f93] hover:text-[#257f76]"
+                        class="text-sm font-semibold text-brand-ink hover:text-brand-ink-hover"
                         x-on:click="addRow()"
                     >
                         {{ __('Add another account') }}
@@ -253,7 +253,7 @@
                     <label class="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
                         <input
                             type="checkbox"
-                            class="size-4 rounded border-gray-300 text-[#2f9f93] focus:ring-[#40c4b4]"
+                            class="size-4 rounded border-gray-300 text-brand-ink focus:ring-brand"
                             x-model="useWallet"
                         />
                         {{ __('Supplier wallet') }}
@@ -299,7 +299,7 @@
             </button>
             <button
                 type="button"
-                class="inline-flex items-center justify-center gap-2 rounded-md bg-[#40c4b4] px-5 py-2 text-sm font-semibold uppercase tracking-wide text-white shadow-sm transition hover:bg-[#38b3a4] disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex items-center justify-center gap-2 rounded-md bg-brand px-5 py-2 text-sm font-semibold uppercase tracking-wide text-white shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                 x-on:click="savePurchase()"
                 x-bind:disabled="saving"
             >

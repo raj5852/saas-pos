@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -38,6 +39,7 @@ use UnitEnum;
 
 class Sales extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable;
     use PaysSaleDue;
 

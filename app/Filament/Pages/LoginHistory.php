@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\LoginHistoryStatus;
 use App\Models\LoginHistory as LoginHistoryModel;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -22,9 +23,11 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
+use UnitEnum;
 
 class LoginHistory extends Page implements HasTable
 {
+    use HasPageShield;
     use InteractsWithTable;
 
     protected static ?string $slug = 'login-history';
@@ -33,7 +36,9 @@ class LoginHistory extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
-    protected static ?int $navigationSort = 35;
+    protected static string|UnitEnum|null $navigationGroup = 'Setting & Customize';
+
+    protected static ?int $navigationSort = 3;
 
     #[Url(as: 'reordering')]
     #[Locked]
