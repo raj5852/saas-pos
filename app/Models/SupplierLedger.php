@@ -112,7 +112,6 @@ class SupplierLedger extends Model
     {
         $previous = round((float) (static::query()
             ->where('supplier_id', $this->supplier_id)
-            ->orderByDesc('date')
             ->orderByDesc('id')
             ->value('balance') ?? 0), 2);
 

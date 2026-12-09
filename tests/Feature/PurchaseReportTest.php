@@ -165,7 +165,7 @@ test('a supplier wallet payment that was already reversed stays off the report',
         'type' => SupplierLedgerType::Wallet,
         'debit' => 0,
         'credit' => 0,
-        'note' => 'Payment deleted — wallet '.money(100).' restored for Purchase #'.$purchase->bill_no,
+        'note' => 'Payment deleted — wallet ৳100.00 restored for Purchase #'.$purchase->bill_no,
         'ledgerable_type' => $purchase->getMorphClass(),
         'ledgerable_id' => $purchase->id,
     ]);

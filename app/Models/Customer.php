@@ -78,7 +78,7 @@ class Customer extends Model
         $balance = round((float) $this->wallet_balance, 2);
 
         if ($balance === 0.0) {
-            return '0';
+            return '—';
         }
 
         $kind = $balance > 0 ? 'বাকি' : 'অগ্রিম';

@@ -86,6 +86,7 @@ class UserPanelProvider extends PanelProvider
                     }),
             ])
             ->maxContentWidth(Width::Full)
+            ->globalSearch(false)
             ->authMiddleware([
                 Authenticate::class,
                 RedirectToAccessiblePage::class,

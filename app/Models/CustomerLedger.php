@@ -113,7 +113,6 @@ class CustomerLedger extends Model
     {
         $previous = round((float) (static::query()
             ->where('customer_id', $this->customer_id)
-            ->orderByDesc('date')
             ->orderByDesc('id')
             ->value('balance') ?? 0), 2);
 
