@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
@@ -17,6 +18,7 @@ use UnitEnum;
 class CurrentMonthReport extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'current-month-report';
 
@@ -32,7 +34,7 @@ class CurrentMonthReport extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Current Month Report ('.now()->format('F Y').')';
+        return __('Current Month Report').' ('.now()->translatedFormat('F Y').')';
     }
 
     /**

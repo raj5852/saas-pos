@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Product;
 use App\Models\Setting;
 use BackedEnum;
@@ -15,6 +16,7 @@ use UnitEnum;
 class PrintBarcode extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'print-barcode';
 

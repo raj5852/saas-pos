@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\LoginHistoryStatus;
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\LoginHistory as LoginHistoryModel;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -29,6 +30,7 @@ class LoginHistory extends Page implements HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'login-history';
 
@@ -64,7 +66,7 @@ class LoginHistory extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Login history';
+        return __('Login history');
     }
 
     #[Unexposed]
@@ -73,12 +75,12 @@ class LoginHistory extends Page implements HasTable
         return $table
             ->columns([
                 TextColumn::make('created_at')
-                    ->label('Time')
+                    ->label(__('Time'))
                     ->wrapHeader()
                     ->dateTime()
                     ->sortable(),
                 TextColumn::make('user.name')
-                    ->label('User')
+                    ->label(__('User'))
                     ->wrapHeader()
                     ->sortable(),
                 TextColumn::make('browser')
@@ -89,22 +91,22 @@ class LoginHistory extends Page implements HasTable
                     ->wrapHeader()
                     ->sortable()
                     ->searchable(),
-                TextColumn::make('status')
-                    ->wrapHeader()
-                    ->badge()
-                    ->formatStateUsing(fn (LoginHistoryStatus $state): string => $state->label())
-                    ->color(fn (LoginHistoryStatus $state): string => match ($state) {
-                        LoginHistoryStatus::Login => 'success',
-                        LoginHistoryStatus::Logout => 'gray',
-                    })
-                    ->sortable(),
+                // TextColumn::make('status')
+                //     ->wrapHeader()
+                //     ->badge()
+                //     ->formatStateUsing(fn (LoginHistoryStatus $state): string => $state->label())
+                //     ->color(fn (LoginHistoryStatus $state): string => match ($state) {
+                //         LoginHistoryStatus::Login => 'success',
+                //         LoginHistoryStatus::Logout => 'gray',
+                //     })
+                //     ->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
                 $this->occurredDateFilter('start_date', 'Start date', '>='),
                 $this->occurredDateFilter('end_date', 'End date', '<='),
                 SelectFilter::make('status')
-                    ->label('Status')
+                    ->label(__('Status'))
                     ->options(LoginHistoryStatus::class)
                     ->native(false),
             ], layout: FiltersLayout::AboveContent)
@@ -119,7 +121,7 @@ class LoginHistory extends Page implements HasTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
+                    ->label(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

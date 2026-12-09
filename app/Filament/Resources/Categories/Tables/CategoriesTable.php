@@ -22,7 +22,7 @@ class CategoriesTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('products_count')
-                    ->label('Products')
+                    ->label(__('Products'))
                     ->counts('products')
                     ->numeric()
                     ->sortable(),
@@ -41,7 +41,7 @@ class CategoriesTable
                     EditAction::make(),
                     self::makeDeleteAction(DeleteAction::make()),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -57,8 +57,8 @@ class CategoriesTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete category')
-                        ->body($refusal)
+                        ->title(__('Cannot delete category'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -68,7 +68,7 @@ class CategoriesTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Category deleted')
+                    ->title(__('Category deleted'))
                     ->success()
                     ->send();
 

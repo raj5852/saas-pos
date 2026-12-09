@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Category;
 use App\Models\OrderDetail;
 use App\Models\PurchaseDetail;
@@ -30,6 +31,7 @@ class CategoryWiseReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'category-wise-report';
 
@@ -70,7 +72,7 @@ class CategoryWiseReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Category-wise Report';
+        return __('Category-wise Report');
     }
 
     /**
@@ -196,31 +198,31 @@ class CategoryWiseReport extends Page implements HasTable
             ->query(fn (): Builder => self::categoryWiseQuery())
             ->columns([
                 TextColumn::make('name')
-                    ->label('Category name')
+                    ->label(__('Category name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('total_sales_quantity')
-                    ->label('Total sales quantity')
+                    ->label(__('Total sales quantity'))
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('total_purchase_quantity')
-                    ->label('Total purchase quantity')
+                    ->label(__('Total purchase quantity'))
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('total_sales_amount')
-                    ->label('Total sales amount')
+                    ->label(__('Total sales amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('total_purchase_amount')
-                    ->label('Total purchase amount')
+                    ->label(__('Total purchase amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('profit')
-                    ->label('Profit')
+                    ->label(__('Profit'))
                     ->state(function (Category $record): float {
                         $salesAmount = round((float) $record->total_sales_amount, 2);
                         $salesCost = $this->salesPurchaseCosts()[$record->id] ?? 0.0;

@@ -82,7 +82,7 @@
                 </div>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-medium text-gray-500 dark:text-gray-400">
-                        {{ $card['label'] }}
+                        {{ __($card['label']) }}
                     </p>
                     <p class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">
                         {{ ($card['format'] ?? 'money') === 'integer' ? $integer($card['amount']) : $money((float) $card['amount']) }}

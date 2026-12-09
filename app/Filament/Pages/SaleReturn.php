@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -16,6 +17,7 @@ use InvalidArgumentException;
 class SaleReturn extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -34,7 +36,7 @@ class SaleReturn extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Return';
+        return __('Return');
     }
 
     /**
@@ -80,7 +82,7 @@ class SaleReturn extends Page
                 accountId: filled($accountId) ? (int) $accountId : null,
             );
         } catch (InvalidArgumentException $exception) {
-            $this->returnError = $exception->getMessage();
+            $this->returnError = __($exception->getMessage());
 
             return;
         }

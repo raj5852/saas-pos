@@ -113,7 +113,7 @@ trait PaysSaleDue
             );
         } catch (InvalidArgumentException $exception) {
             Notification::make()
-                ->title($exception->getMessage())
+                ->title(__($exception->getMessage()))
                 ->danger()
                 ->send();
 

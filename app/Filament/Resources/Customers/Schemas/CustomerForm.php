@@ -15,8 +15,8 @@ class CustomerForm
     {
         return $schema
             ->components([
-                Section::make('Customer')
-                    ->description('Name and how to reach this customer.')
+                Section::make(__('Customer'))
+                    ->description(__('Name and how to reach this customer.'))
                     ->icon(Heroicon::OutlinedUser)
                     ->columns(2)
                     ->columnSpan(fn (string $operation): array|int => $operation === 'edit' ? ['default' => 'full'] : 1)
@@ -26,11 +26,11 @@ class CustomerForm
                             ->maxLength(255)
                             ->autofocus(),
                         TextInput::make('email')
-                            ->label('Email address')
+                            ->label(__('Email address'))
                             ->email()
                             ->maxLength(255),
                         TextInput::make('phone')
-                            ->label('Phone')
+                            ->label(__('Phone'))
                             ->tel()
                             ->maxLength(255),
                         Textarea::make('address')
@@ -40,12 +40,12 @@ class CustomerForm
                             ->rows(3)
                             ->columnSpanFull(),
                     ]),
-                Section::make('Opening balances')
+                Section::make(__('Opening balances'))
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->columns(2)
                     ->schema([
                         TextInput::make('opening_receivable')
-                            ->label('Opening receivable')
+                            ->label(__('Opening receivable'))
                             ->helperText('আগের বাকি। এই টাকা কাস্টমার দোকানকে দেবে।')
                             ->dehydrated(false)
                             ->numeric()
@@ -57,7 +57,7 @@ class CustomerForm
                             ->required()
                             ->prefix(fn (): string => Setting::currencyName()),
                         TextInput::make('opening_payable')
-                            ->label('Opening payable')
+                            ->label(__('Opening payable'))
                             ->helperText('অগ্রিম। এই টাকা দোকান কাস্টমারকে ফেরত দেবে।')
                             ->dehydrated(false)
                             ->numeric()

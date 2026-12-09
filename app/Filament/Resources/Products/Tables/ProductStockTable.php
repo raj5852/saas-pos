@@ -20,54 +20,54 @@ class ProductStockTable
         return $table
             ->columns([
                 ImageColumn::make('product_image')
-                    ->label('Image')
+                    ->label(__('Image'))
                     ->disk('public')
                     ->defaultImageUrl('/images/404-product.jpg'),
                 TextColumn::make('product_name')
-                    ->label('Product')
+                    ->label(__('Product'))
                     ->description(fn ($record): ?string => filled($record->product_code) ? $record->product_code : null)
                     ->searchable(['product_name', 'product_code'])
                     ->sortable(),
                 TextColumn::make('category.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('sale_price')
-                    ->label('Price')
+                    ->label(__('Price'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('purchase_cost')
-                    ->label('Cost')
+                    ->label(__('Cost'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('inventory.purchased_in_text')
-                    ->label('Purchased')
+                    ->label(__('Purchased'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.sold_in_text')
-                    ->label('Sold')
+                    ->label(__('Sold'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.damaged_in_text')
-                    ->label('Damaged')
+                    ->label(__('Damaged'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.returned_in_text')
-                    ->label('Returned')
+                    ->label(__('Returned'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.available_stock_in_text')
-                    ->label('Available stock')
+                    ->label(__('Available stock'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.sale_value')
-                    ->label('Sell value')
+                    ->label(__('Sell value'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->placeholder('—'),
                 TextColumn::make('inventory.purchase_value')
-                    ->label('Purchase value')
+                    ->label(__('Purchase value'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->placeholder('—'),
             ])
             ->filters([
                 SelectFilter::make('product')
-                    ->label('Product')
-                    ->placeholder('Select a product')
+                    ->label(__('Product'))
+                    ->placeholder(__('Select a product'))
                     ->options(fn (): array => self::productOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => self::productOptions($search))
@@ -89,15 +89,15 @@ class ProductStockTable
                 self::textContainsFilter('product_code', 'Product code'),
                 self::textContainsFilter('product_name', 'Product name'),
                 SelectFilter::make('category')
-                    ->label('Category')
-                    ->placeholder('Select category')
+                    ->label(__('Category'))
+                    ->placeholder(__('Select category'))
                     ->relationship('category', 'name')
                     ->searchable()
                     ->preload()
                     ->native(false),
                 SelectFilter::make('brand')
-                    ->label('Brand')
-                    ->placeholder('Select brand')
+                    ->label(__('Brand'))
+                    ->placeholder(__('Select brand'))
                     ->relationship('brand', 'name')
                     ->searchable()
                     ->preload()
@@ -134,8 +134,8 @@ class ProductStockTable
         return Filter::make($column)
             ->schema([
                 TextInput::make('value')
-                    ->label($label)
-                    ->placeholder($label)
+                    ->label(__($label))
+                    ->placeholder(__($label))
                     ->live(onBlur: true),
             ])
             ->query(fn (Builder $query, array $data): Builder => $query->containing($column, $data['value'] ?? null))
@@ -144,7 +144,7 @@ class ProductStockTable
                     return [];
                 }
 
-                return [Indicator::make($label.': '.trim((string) $state['value']))];
+                return [Indicator::make(__($label).': '.trim((string) $state['value']))];
             });
     }
 }

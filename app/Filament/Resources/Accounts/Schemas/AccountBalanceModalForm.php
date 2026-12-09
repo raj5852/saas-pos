@@ -20,8 +20,8 @@ class AccountBalanceModalForm
     public static function forDeposit(): array
     {
         return self::section(
-            title: 'Deposit',
-            description: 'Record money added to this account from an owner.',
+            title: __('Deposit'),
+            description: __('Record money added to this account from an owner.'),
             icon: Heroicon::OutlinedBanknotes,
         );
     }
@@ -32,8 +32,8 @@ class AccountBalanceModalForm
     public static function forWithdraw(): array
     {
         return self::section(
-            title: 'Withdrawal',
-            description: 'Record money taken out of this account for an owner.',
+            title: __('Withdrawal'),
+            description: __('Record money taken out of this account for an owner.'),
             icon: Heroicon::OutlinedArrowDownCircle,
         );
     }
@@ -60,7 +60,7 @@ class AccountBalanceModalForm
     {
         return [
             TextInput::make('amount')
-                ->label('Amount')
+                ->label(__('Amount'))
                 ->required()
                 ->numeric()
                 ->inputMode('decimal')
@@ -70,7 +70,7 @@ class AccountBalanceModalForm
                 ->prefix(fn (): string => Setting::currencyName())
                 ->autofocus(),
             Select::make('owner_id')
-                ->label('Owner')
+                ->label(__('Owner'))
                 ->required()
                 ->searchable()
                 ->preload()
@@ -79,7 +79,7 @@ class AccountBalanceModalForm
                     ->pluck('name', 'id')
                     ->all()),
             Textarea::make('note')
-                ->label('Note')
+                ->label(__('Note'))
                 ->rows(3)
                 ->maxLength(65535)
                 ->columnSpanFull(),

@@ -28,40 +28,40 @@ class SuppliersTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
-                    ->label('Email')
+                    ->label(__('Email'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('phone')
-                    ->label('Phone')
+                    ->label(__('Phone'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('address')
-                    ->label('Address')
+                    ->label(__('Address'))
                     ->limit(40)
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('purchase_payable')
-                    ->label('Payable')
+                    ->label(__('Payable'))
                     ->state(fn (Supplier $record): float => $record->purchasePayable())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('purchase_paid')
-                    ->label('Paid')
+                    ->label(__('Paid'))
                     ->state(fn (Supplier $record): float => $record->purchasePaid())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('purchase_due')
-                    ->label('Purchase Due')
+                    ->label(__('Purchase Due'))
                     ->state(fn (Supplier $record): float => $record->purchaseDue())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('opening_wallet')
-                    ->label('Wallet Balance')
+                    ->label(__('Wallet Balance'))
                     ->state(fn (Supplier $record): string => $record->openingWalletLabel())
                     ->color(fn (Supplier $record): string => $record->openingWalletColor()),
                 TextColumn::make('total_due')
-                    ->label('Total Due')
+                    ->label(__('Total Due'))
                     ->state(fn (Supplier $record): string => $record->totalDueLabel())
                     ->color(fn (Supplier $record): string => $record->totalDueColor()),
             ])
@@ -73,7 +73,7 @@ class SuppliersTable
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('supplier')
-                    ->label('Supplier')
+                    ->label(__('Supplier'))
                     ->options(fn (): array => SupplierLedgerTable::supplierOptions(excludingDefault: true))
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search, excludingDefault: true))
@@ -96,7 +96,7 @@ class SuppliersTable
             ->recordActions([
                 ActionGroup::make([
                     Action::make('ledger')
-                        ->label('Ledger')
+                        ->label(__('Ledger'))
                         ->icon(Heroicon::OutlinedBookOpen)
                         ->url(fn (Supplier $record): string => SupplierLedgers::getUrl([
                             'filters' => [
@@ -104,14 +104,14 @@ class SuppliersTable
                             ],
                         ])),
                     Action::make('manageWallet')
-                        ->label('Manage wallet')
+                        ->label(__('Manage wallet'))
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->modalHeading(fn (Supplier $record): string => $record->name)
                         ->modalDescription(fn (Supplier $record): string => 'এখন: '.$record->openingWalletLabel())
                         ->fillForm(fn (Supplier $record): array => $record->walletPaymentForm())
                         ->schema([
                             Select::make('payment_type')
-                                ->label('Payment type')
+                                ->label(__('Payment type'))
                                 ->options([
                                     'received' => 'Cash receive — সাপ্লায়ার দেবে',
                                     'pay' => 'Cash pay — দোকান দেবে',
@@ -119,7 +119,7 @@ class SuppliersTable
                                 ->required()
                                 ->native(false),
                             TextInput::make('amount')
-                                ->label('Amount')
+                                ->label(__('Amount'))
                                 ->numeric()
                                 ->inputMode('decimal')
                                 ->minValue(0)
@@ -129,13 +129,13 @@ class SuppliersTable
                                 ->live(onBlur: true)
                                 ->prefix(fn (): string => Setting::currencyName()),
                             Select::make('account_id')
-                                ->label('Account')
+                                ->label(__('Account'))
                                 ->options(fn (): array => Account::selectableOptions())
                                 ->searchable()
                                 ->native(false)
                                 ->required(),
                             Textarea::make('note')
-                                ->label('Note')
+                                ->label(__('Note'))
                                 ->rows(3)
                                 ->maxLength(65535),
                         ])
@@ -150,7 +150,7 @@ class SuppliersTable
 
                             if ($account === null) {
                                 Notification::make()
-                                    ->title('Please select a transaction account')
+                                    ->title(__('Please select a transaction account'))
                                     ->danger()
                                     ->send();
 
@@ -164,13 +164,13 @@ class SuppliersTable
                                 $data['note'] ?? null,
                             );
                         })
-                        ->successNotificationTitle('Wallet updated'),
+                        ->successNotificationTitle(__('Wallet updated')),
                     EditAction::make()
                         ->visible(fn (Supplier $record): bool => ! $record->is_default),
                     self::makeDeleteAction(DeleteAction::make())
                         ->visible(fn (Supplier $record): bool => ! $record->is_default),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -186,8 +186,8 @@ class SuppliersTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete supplier')
-                        ->body($refusal)
+                        ->title(__('Cannot delete supplier'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -197,7 +197,7 @@ class SuppliersTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Supplier deleted')
+                    ->title(__('Supplier deleted'))
                     ->success()
                     ->send();
 

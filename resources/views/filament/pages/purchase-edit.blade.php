@@ -183,13 +183,13 @@
                         'Due' => $money((float) $purchase->due),
                     ] as $label => $value)
                         <div class="bg-white px-4 py-3 dark:bg-zinc-950 @5xl:flex @5xl:items-center @5xl:justify-between @5xl:px-5">
-                            <dt class="text-xs text-zinc-500 @5xl:text-sm">{{ $label }}</dt>
+                            <dt class="text-xs text-zinc-500 @5xl:text-sm">{{ __($label) }}</dt>
                             <dd class="mt-1 font-medium text-zinc-950 tabular-nums dark:text-white @5xl:mt-0">{{ $value }}</dd>
                         </div>
                     @endforeach
                 </dl>
                 <div class="border-t border-zinc-200 bg-zinc-950 px-4 py-4 text-white @5xl:px-5 dark:border-zinc-700 dark:bg-white dark:text-zinc-950">
-                    <p class="text-xs font-medium tracking-wide uppercase opacity-70">Draft total</p>
+                    <p class="text-xs font-medium tracking-wide uppercase opacity-70">{{ __('Draft total') }}</p>
                     <p class="mt-1 text-2xl font-semibold tabular-nums" x-text="money(draftTotal())">0.00</p>
                 </div>
             </aside>
@@ -197,24 +197,24 @@
             <section class="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-950">
                 <header class="flex flex-col gap-3 border-b border-zinc-200 px-4 py-4 @md:flex-row @md:items-center @md:justify-between @5xl:px-5 dark:border-zinc-700">
                     <div class="min-w-0">
-                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">Purchase lines</h2>
-                        <p class="mt-0.5 text-sm text-zinc-500">Change the rate or units, add a product, or delete a line.</p>
+                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">{{ __('Purchase lines') }}</h2>
+                        <p class="mt-0.5 text-sm text-zinc-500">{{ __('Change the rate or units, add a product, or delete a line.') }}</p>
                     </div>
                     <a
                         href="{{ \App\Filament\Pages\ManagePurchases::getUrl() }}"
                         class="shrink-0 text-sm font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-950 dark:text-white dark:decoration-zinc-600 dark:hover:decoration-white"
                     >
-                        Back to purchases
+                        {{ __('Back to purchases') }}
                     </a>
                 </header>
 
                 <div class="relative border-b border-zinc-200 px-4 py-4 @5xl:px-5 dark:border-zinc-700" x-on:click.outside="productSearchOpen = false">
-                    <label class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase" for="sale-edit-product-search">Add product</label>
+                    <label class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase" for="sale-edit-product-search">{{ __('Add product') }}</label>
                     <input
                         id="sale-edit-product-search"
                         type="text"
                         class="{{ $textInputClass }} min-h-11 w-full px-3 text-sm"
-                        placeholder="Start to write a product name..."
+                        placeholder="{{ __('Start to write a product name...') }}"
                         autocomplete="off"
                         x-model="productQuery"
                         x-on:input.debounce.250ms="searchProducts()"
@@ -272,17 +272,17 @@
                                 </label>
                             </div>
                             <label class="block max-w-40">
-                                <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">Purchase rate</span>
+                                <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">{{ __('Purchase rate') }}</span>
                                 <input type="number" min="0" step="0.01" inputmode="decimal" class="{{ $inputClass }} min-h-11 w-full px-3 text-base" x-model="line.rate" />
                             </label>
                             <div class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
-                                <p class="text-zinc-500">Amount</p>
+                                <p class="text-zinc-500">{{ __('Amount') }}</p>
                                 <p class="font-semibold text-zinc-950 tabular-nums dark:text-white" x-text="money(lineAmount(line))"></p>
                             </div>
                         </article>
                     </template>
                     <p x-show="lines.length === 0" x-cloak class="px-4 py-10 text-center text-sm text-zinc-500">
-                        Every product was removed.
+                        {{ __('Every product was removed.') }}
                     </p>
                 </div>
 
@@ -290,11 +290,11 @@
                     <table class="w-full text-sm">
                         <thead class="bg-zinc-50 text-left text-xs font-medium tracking-wide text-zinc-500 uppercase dark:bg-zinc-900">
                             <tr>
-                                <th class="px-3 py-3 font-medium whitespace-normal">No.</th>
-                                <th class="px-3 py-3 font-medium whitespace-normal">Product</th>
-                                <th class="px-3 py-3 font-medium whitespace-normal">Quantity</th>
-                                <th class="px-3 py-3 text-end font-medium whitespace-normal">Purchase rate</th>
-                                <th class="px-3 py-3 text-end font-medium whitespace-normal">Amount</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('No.') }}</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('Product') }}</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('Quantity') }}</th>
+                                <th class="px-3 py-3 text-end font-medium whitespace-normal">{{ __('Purchase rate') }}</th>
+                                <th class="px-3 py-3 text-end font-medium whitespace-normal">{{ __('Amount') }}</th>
                                 <th class="px-3 py-3"></th>
                             </tr>
                         </thead>
@@ -335,7 +335,7 @@
                             </template>
                             <tr x-show="lines.length === 0" x-cloak>
                                 <td colspan="6" class="px-3 py-10 text-center text-sm text-zinc-500">
-                                    Every product was removed.
+                                    {{ __('Every product was removed.') }}
                                 </td>
                             </tr>
                         </tbody>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Concerns\PaysPurchaseDue;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Filament\Resources\Suppliers\Tables\SupplierLedgerTable;
@@ -43,6 +44,7 @@ class ManagePurchases extends Page implements HasTable
         makeTable as makeBaseTable;
     }
     use PaysPurchaseDue;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'manage-purchases';
 
@@ -78,7 +80,7 @@ class ManagePurchases extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Manage Purchases';
+        return __('Manage Purchases');
     }
 
     #[Unexposed]
@@ -87,11 +89,11 @@ class ManagePurchases extends Page implements HasTable
         return $table
             ->columns([
                 TextColumn::make('bill_no')
-                    ->label('Bill No')
+                    ->label(__('Bill No'))
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('supplier.name')
-                    ->label('Supplier')
+                    ->label(__('Supplier'))
                     ->sortable()
                     ->searchable()
                     ->color(fn (Purchase $record): ?string => filled($record->supplier?->uuid) && ! $record->supplier?->is_default ? 'info' : null)
@@ -103,24 +105,24 @@ class ManagePurchases extends Page implements HasTable
                         ])
                         : null),
                 TextColumn::make('date')
-                    ->label('Purchase Date')
+                    ->label(__('Purchase Date'))
                     ->date()
                     ->sortable(),
                 TextColumn::make('details.product.product_name')
-                    ->label('Items')
+                    ->label(__('Items'))
                     ->listWithLineBreaks()
                     ->bulleted()
                     ->placeholder('—'),
                 TextColumn::make('payable')
-                    ->label('Payable')
+                    ->label(__('Payable'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('paid')
-                    ->label('Paid')
+                    ->label(__('Paid'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('due')
-                    ->label('Due')
+                    ->label(__('Due'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
             ])
@@ -128,8 +130,8 @@ class ManagePurchases extends Page implements HasTable
                 Filter::make('bill_no')
                     ->schema([
                         TextInput::make('bill_no')
-                            ->label('Bill No')
-                            ->placeholder('Bill no')
+                            ->label(__('Bill No'))
+                            ->placeholder(__('Bill no'))
                             ->numeric(),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -148,8 +150,8 @@ class ManagePurchases extends Page implements HasTable
                 $this->purchaseDateFilter('start_date', 'Start date', '>='),
                 $this->purchaseDateFilter('end_date', 'End date', '<='),
                 SelectFilter::make('supplier')
-                    ->label('Supplier')
-                    ->placeholder('Select supplier')
+                    ->label(__('Supplier'))
+                    ->placeholder(__('Select supplier'))
                     ->options(fn (): array => SupplierLedgerTable::supplierOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => SupplierLedgerTable::supplierOptions($search))
@@ -172,8 +174,8 @@ class ManagePurchases extends Page implements HasTable
                         );
                     }),
                 SelectFilter::make('product')
-                    ->label('Product')
-                    ->placeholder('Select product')
+                    ->label(__('Product'))
+                    ->placeholder(__('Select product'))
                     ->options(fn (): array => $this->productOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => $this->productOptions($search))
@@ -203,12 +205,12 @@ class ManagePurchases extends Page implements HasTable
             ->recordActions([
                 ActionGroup::make([
                     Action::make('invoice')
-                        ->label('Invoice')
+                        ->label(__('Invoice'))
                         ->icon(Heroicon::Printer)
                         ->url(fn (Purchase $record): string => route('a4-invoice.show', $record))
                         ->openUrlInNewTab(),
                     Action::make('addPayment')
-                        ->label('Add payment')
+                        ->label(__('Add payment'))
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->visible(fn (Purchase $record): bool => round((float) $record->due, 2) > 0)
                         ->modalHidden()
@@ -216,11 +218,11 @@ class ManagePurchases extends Page implements HasTable
                             $this->openDuePayment($record);
                         }),
                     Action::make('report')
-                        ->label('Show report')
+                        ->label(__('Show report'))
                         ->icon(Heroicon::OutlinedDocumentText)
                         ->url(fn (Purchase $record): string => PurchaseReport::getUrl(['purchase' => $record])),
                     Action::make('edit')
-                        ->label('Edit')
+                        ->label(__('Edit'))
                         ->icon(Heroicon::OutlinedPencilSquare)
                         ->visible(fn (Purchase $record): bool => ! $record->supplier?->is_default)
                         ->url(fn (Purchase $record): string => PurchaseEdit::getUrl(['purchase' => $record])),
@@ -242,7 +244,7 @@ class ManagePurchases extends Page implements HasTable
                             } catch (InvalidArgumentException $exception) {
                                 Notification::make()
                                     ->title(__('You cannot delete this purchase'))
-                                    ->body($exception->getMessage())
+                                    ->body(__($exception->getMessage()))
                                     ->danger()
                                     ->send();
 
@@ -257,7 +259,7 @@ class ManagePurchases extends Page implements HasTable
                             return true;
                         }),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -269,8 +271,8 @@ class ManagePurchases extends Page implements HasTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
-                    ->placeholder($label)
+                    ->label(__($label))
+                    ->placeholder(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

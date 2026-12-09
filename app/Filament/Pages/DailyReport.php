@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Purchase;
@@ -36,6 +37,7 @@ class DailyReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'daily-report';
 
@@ -71,7 +73,7 @@ class DailyReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Daily Report';
+        return __('Daily Report');
     }
 
     /**
@@ -184,7 +186,7 @@ class DailyReport extends Page implements HasTable
 
         if ($end->lt($start)) {
             Notification::make()
-                ->title('End date must be on or after start date.')
+                ->title(__('End date must be on or after start date.'))
                 ->danger()
                 ->send();
 
@@ -195,7 +197,7 @@ class DailyReport extends Page implements HasTable
 
         if ($monthCount > 60) {
             Notification::make()
-                ->title('You can select at most 5 years (60 months).')
+                ->title(__('You can select at most 5 years (60 months).'))
                 ->danger()
                 ->send();
 
@@ -227,45 +229,45 @@ class DailyReport extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('date')
-                    ->label('Date'),
+                    ->label(__('Date')),
                 TextColumn::make('sell_amount')
-                    ->label('Sell amount')
+                    ->label(__('Sell amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('purchase_amount')
-                    ->label('Purchase amount')
+                    ->label(__('Purchase amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('expenses')
-                    ->label('Expenses')
+                    ->label(__('Expenses'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('returned')
-                    ->label('Returned')
+                    ->label(__('Returned'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('gross_profit')
-                    ->label('Sell/Gross profit')
+                    ->label(__('Sell/Gross profit'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_profit')
-                    ->label('Net profit')
+                    ->label(__('Net profit'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (array $record): string => (float) $record['net_profit'] >= 0 ? 'success' : 'danger'),
             ])
             ->filters([
                 Filter::make('period')
-                    ->label('Date range')
+                    ->label(__('Date range'))
                     ->schema([
                         DatePicker::make('start_date')
-                            ->label('Start date')
+                            ->label(__('Start date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->startOfMonth())
                             ->maxDate(now()),
                         DatePicker::make('end_date')
-                            ->label('End date')
+                            ->label(__('End date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now())

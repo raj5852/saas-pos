@@ -10,7 +10,7 @@
             data-barcode="{{ $line['code'] }}"
             class="mx-auto mt-1 w-full"
             role="img"
-            aria-label="Barcode {{ $line['code'] }}"
+            aria-label="{{ __('Barcode :code', ['code' => $line['code']]) }}"
         ></svg>
     @endif
 

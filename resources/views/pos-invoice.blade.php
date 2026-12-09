@@ -32,7 +32,7 @@
         @endunless
         @if ($preview ?? false)
             <p class="mx-auto max-w-[80mm] px-2 py-4 text-center text-xs text-stone-500 print:hidden">
-                Sample receipt layout. Company details come from Settings.
+                {{ __('Sample receipt layout. Company details come from Settings.') }}
             </p>
         @endif
 
@@ -77,11 +77,11 @@
             <div class="mt-3 rounded border border-stone-300 bg-stone-50 px-2.5 py-2">
                 <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[10.5px]">
                     <div>
-                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Bill no</p>
+                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ __('Bill no') }}</p>
                         <p class="font-semibold tabular-nums">{{ $invoiceNumber }}</p>
                     </div>
                     <div class="text-right">
-                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Date</p>
+                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ __('Date') }}</p>
                         <p class="font-medium">{{ $invoiceDate }}</p>
                     </div>
                 </div>
@@ -102,8 +102,8 @@
                 <thead>
                     <tr class="border-y border-stone-900 text-[9px] font-semibold tracking-wide text-stone-600 uppercase">
                         <th class="w-7 py-1.5 text-left font-semibold">#</th>
-                        <th class="py-1.5 text-left font-semibold">Item</th>
-                        <th class="w-[22mm] py-1.5 text-right font-semibold">Amount</th>
+                        <th class="py-1.5 text-left font-semibold">{{ __('Item') }}</th>
+                        <th class="w-[22mm] py-1.5 text-right font-semibold">{{ __('Amount') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -149,7 +149,7 @@
                             'text-stone-500' => ! $isDue && ! $isGrand,
                             'text-stone-800' => $isGrand && ! $isDue,
                             'text-[10px] font-semibold uppercase tracking-wide text-white' => $isDue,
-                        ])>{{ $label }}</dt>
+                        ])>{{ __($label) }}</dt>
                         <dd @class([
                             'shrink-0 tabular-nums',
                             'font-semibold text-stone-900' => ! $isDue,
@@ -162,27 +162,27 @@
 
             @if ($preview ?? false)
                 <p class="mt-3 rounded border border-stone-200 bg-stone-50 px-2 py-1.5 text-[10px] leading-relaxed text-stone-700">
-                    <span class="font-semibold text-stone-900">In word:</span>
+                    <span class="font-semibold text-stone-900">{{ __('In word:') }}</span>
                     {{ $amountInWords }}
                 </p>
             @elseif (filled($amountInWords ?? null))
                 <p class="mt-3 text-[10px] leading-relaxed text-stone-700">
-                    <span class="font-semibold text-stone-900">In Word:</span>
+                    <span class="font-semibold text-stone-900">{{ __('In Word:') }}</span>
                     {{ $amountInWords }}
                 </p>
             @endif
 
             @if (filled($note) || ($showSignatures ?? false))
                 <p class="mt-3 text-[10px] leading-relaxed text-stone-700">
-                    <span class="font-semibold text-stone-900">Note:</span>
+                    <span class="font-semibold text-stone-900">{{ __('Note:') }}</span>
                     {{ $note }}
                 </p>
             @endif
 
             @if ($showSignatures ?? false)
                 <div class="mt-6 grid grid-cols-2 gap-3 text-[9px] text-stone-700">
-                    <div class="border-t border-stone-500 pt-1.5">Customer's Signature</div>
-                    <div class="border-t border-stone-500 pt-1.5 text-right">Authorized Signature</div>
+                    <div class="border-t border-stone-500 pt-1.5">{{ __('Customer\'s Signature') }}</div>
+                    <div class="border-t border-stone-500 pt-1.5 text-right">{{ __('Authorized Signature') }}</div>
                 </div>
             @endif
 
@@ -204,7 +204,7 @@
                 <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096 17.52 4.171M6.34 18 5.106 9.75c0-.828.672-1.5 1.5-1.5h11.788c.828 0 1.5.672 1.5 1.5L18.66 18M6.34 18h11.32M9 6h6v3H9V6Z" />
                 </svg>
-                Print
+                {{ __('Print') }}
             </button>
             @if (filled($chalanUrl ?? null))
                 <a
@@ -214,7 +214,7 @@
                     <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
                     </svg>
-                    Chalan Print
+                    {{ __('Chalan Print') }}
                 </a>
             @endif
             @unless ($preview ?? false)

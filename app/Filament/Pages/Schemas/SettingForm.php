@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Schemas;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\PanelColor;
+use App\Enums\ShopLocale;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -24,10 +25,10 @@ class SettingForm
                 Tabs::make('Settings')
                     ->columnSpanFull()
                     ->tabs([
-                        Tab::make('General')
+                        Tab::make(__('General'))
                             ->icon(Heroicon::OutlinedBuildingStorefront)
                             ->schema(self::generalSchema()),
-                        Tab::make('Order SMS')
+                        Tab::make(__('Order SMS'))
                             ->icon(Heroicon::OutlinedChatBubbleBottomCenterText)
                             ->schema(OrderSmsSettingSchema::sections()),
                     ]),
@@ -40,11 +41,11 @@ class SettingForm
     private static function generalSchema(): array
     {
         return [
-            Section::make('Company Details')
+            Section::make(__('Company Details'))
                 ->columns(2)
                 ->schema([
                     FileUpload::make('logo')
-                        ->label('Logo')
+                        ->label(__('Logo'))
                         ->image()
                         ->disk('public')
                         ->directory('settings')
@@ -55,55 +56,61 @@ class SettingForm
                         ->resize(50)
                         ->columnSpanFull(),
                     TextInput::make('company_name')
-                        ->label('Company name')
+                        ->label(__('Company name'))
                         ->required()
                         ->maxLength(255),
                     TextInput::make('email')
-                        ->label('Email address')
+                        ->label(__('Email address'))
                         ->email()
                         ->maxLength(255),
                     TextInput::make('phone')
-                        ->label('Phone')
+                        ->label(__('Phone'))
                         ->tel()
                         ->maxLength(30),
                     Textarea::make('address')
-                        ->label('Address')
+                        ->label(__('Address'))
                         ->rows(3)
                         ->maxLength(1000)
                         ->columnSpanFull(),
                 ]),
-            Section::make('Invoice Settings')
+            Section::make(__('Invoice Settings'))
                 ->columns(2)
                 ->schema([
                     Select::make('invoice_logo_type')
-                        ->label('Invoice logo type')
+                        ->label(__('Invoice logo type'))
                         ->options(InvoiceLogoType::class)
                         ->required()
                         ->native(false),
                     Select::make('invoice_design')
-                        ->label('Invoice design')
+                        ->label(__('Invoice design'))
                         ->options(InvoiceDesign::class)
                         ->required()
                         ->native(false),
                 ]),
-            Section::make('Other Settings')
+            Section::make(__('Other Settings'))
                 ->columns(2)
                 ->schema([
                     TextInput::make('low_stock_quantity')
-                        ->label('Low stock quantity')
+                        ->label(__('Low stock quantity'))
                         ->numeric()
                         ->integer()
                         ->minValue(0)
                         ->required(),
                     TextInput::make('currency')
-                        ->label('Currency')
+                        ->label(__('Currency'))
                         ->required()
                         ->maxLength(10),
                 ]),
-            Section::make('Appearance')
+            Section::make(__('Appearance'))
+                ->columns(2)
                 ->schema([
+                    Select::make('locale')
+                        ->label(__('Language'))
+                        ->options(ShopLocale::class)
+                        ->required()
+                        ->native(false),
                     Select::make('primary_color')
-                        ->label('Panel color')
+                        ->label(__('Panel color'))
                         ->options(PanelColor::options())
                         ->allowHtml()
                         ->required()

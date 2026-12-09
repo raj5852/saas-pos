@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -16,6 +17,7 @@ use InvalidArgumentException;
 class SaleEdit extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -34,7 +36,7 @@ class SaleEdit extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Edit sale';
+        return __('Edit sale');
     }
 
     /**
@@ -153,13 +155,13 @@ class SaleEdit extends Page
                 'message' => '',
             ];
         } catch (InvalidArgumentException $exception) {
-            $this->updateError = $exception->getMessage();
+            $this->updateError = __($exception->getMessage());
 
             return [
                 'mode' => 'error',
                 'amount' => 0,
                 'walkIn' => false,
-                'message' => $exception->getMessage(),
+                'message' => __($exception->getMessage()),
             ];
         }
     }
@@ -179,9 +181,9 @@ class SaleEdit extends Page
                 filled($refundAccountId) ? (int) $refundAccountId : null,
             );
         } catch (InvalidArgumentException $exception) {
-            $this->updateError = $exception->getMessage();
+            $this->updateError = __($exception->getMessage());
 
-            return $exception->getMessage();
+            return __($exception->getMessage());
         }
 
         $this->redirectRoute('sale-invoice.show', $this->order);

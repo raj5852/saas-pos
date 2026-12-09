@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Products;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class ProductResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Product::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;

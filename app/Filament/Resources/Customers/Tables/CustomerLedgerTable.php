@@ -17,30 +17,30 @@ class CustomerLedgerTable
         return $table
             ->columns([
                 TextColumn::make('customer.name')
-                    ->label('Customer'),
+                    ->label(__('Customer')),
                 TextColumn::make('date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date(),
                 TextColumn::make('particulars')
-                    ->label('Particulars')
+                    ->label(__('Particulars'))
                     ->state(fn (CustomerLedger $record): string => $record->particulars()),
                 TextColumn::make('debit')
-                    ->label('Debit')
+                    ->label(__('Debit'))
                     ->state(fn (CustomerLedger $record): string => $record->debitLabel())
                     ->alignEnd(),
                 TextColumn::make('credit')
-                    ->label('Credit')
+                    ->label(__('Credit'))
                     ->state(fn (CustomerLedger $record): string => $record->creditLabel())
                     ->alignEnd(),
                 TextColumn::make('balance')
-                    ->label('Balance')
+                    ->label(__('Balance'))
                     ->state(fn (CustomerLedger $record): string => $record->balanceLabel())
                     ->color(fn (CustomerLedger $record): string => $record->balanceColor())
                     ->alignEnd(),
             ])
             ->filters([
                 SelectFilter::make('customer')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->options(fn (): array => self::customerOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => self::customerOptions($search))

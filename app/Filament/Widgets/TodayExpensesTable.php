@@ -24,7 +24,7 @@ class TodayExpensesTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Expense')
+            ->heading(__('Expense'))
             ->query(fn (): Builder => Expense::query()
                 ->with('expenseCategory')
                 ->whereDate('expense_date', now()->toDateString())
@@ -32,13 +32,13 @@ class TodayExpensesTable extends TableWidget
                 ->orderByDesc('id'))
             ->columns([
                 TextColumn::make('expense_name')
-                    ->label('Expense')
+                    ->label(__('Expense'))
                     ->wrap(),
                 TextColumn::make('expenseCategory.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->placeholder('—'),
                 TextColumn::make('expense_amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),

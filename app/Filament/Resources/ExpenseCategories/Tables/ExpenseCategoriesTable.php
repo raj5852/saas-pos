@@ -27,7 +27,7 @@ class ExpenseCategoriesTable
                     ->sortable(),
 
                 TextColumn::make('expenses_total_amount')
-                    ->label('Total amount')
+                    ->label(__('Total amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable()
                     ->placeholder('—'),
@@ -41,7 +41,7 @@ class ExpenseCategoriesTable
                     EditAction::make(),
                     self::makeDeleteAction(DeleteAction::make()),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -57,8 +57,8 @@ class ExpenseCategoriesTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete expense category')
-                        ->body($refusal)
+                        ->title(__('Cannot delete expense category'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -68,7 +68,7 @@ class ExpenseCategoriesTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Expense category deleted')
+                    ->title(__('Expense category deleted'))
                     ->success()
                     ->send();
 

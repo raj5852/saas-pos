@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Expenses;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Expenses\Pages\CreateExpense;
 use App\Filament\Resources\Expenses\Pages\EditExpense;
 use App\Filament\Resources\Expenses\Pages\ListExpenses;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class ExpenseResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Expense::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;

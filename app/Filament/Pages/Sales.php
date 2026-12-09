@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Concerns\PaysSaleDue;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
@@ -42,6 +43,7 @@ class Sales extends Page implements HasTable
     use HasPageShield;
     use InteractsWithTable;
     use PaysSaleDue;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'sales';
 
@@ -77,7 +79,7 @@ class Sales extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Sales';
+        return __('Sales');
     }
 
     #[Unexposed]
@@ -86,12 +88,12 @@ class Sales extends Page implements HasTable
         return $table
             ->columns([
                 TextColumn::make('invoice_no')
-                    ->label('Invoice No.')
+                    ->label(__('Invoice No.'))
                     ->wrapHeader()
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('customer.name')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->wrapHeader()
                     ->sortable()
                     ->searchable()
@@ -104,7 +106,7 @@ class Sales extends Page implements HasTable
                         ])
                         : null),
                 TextColumn::make('items')
-                    ->label('Items')
+                    ->label(__('Items'))
                     ->wrapHeader()
                     ->state(function (Order $record): array {
                         return $record->details
@@ -117,47 +119,47 @@ class Sales extends Page implements HasTable
                     ->width('18rem')
                     ->placeholder('—'),
                 TextColumn::make('date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->wrapHeader()
                     ->date()
                     ->sortable(),
                 TextColumn::make('discount_amount')
-                    ->label('Discount')
+                    ->label(__('Discount'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('receivable')
-                    ->label('Receivable')
+                    ->label(__('Receivable'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('paid')
-                    ->label('Paid')
+                    ->label(__('Paid'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('product_returned')
-                    ->label('Product Returned')
+                    ->label(__('Product Returned'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('due')
-                    ->label('Due')
+                    ->label(__('Due'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('purchase_cost')
-                    ->label('Purchase Cost')
+                    ->label(__('Purchase Cost'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('profit')
-                    ->label('Profit')
+                    ->label(__('Profit'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('is_paid')
-                    ->label('Status')
+                    ->label(__('Status'))
                     ->wrapHeader()
                     ->badge()
                     ->state(fn (Order $record): string => $record->is_paid ? 'Paid' : 'Due')
@@ -167,8 +169,8 @@ class Sales extends Page implements HasTable
                 Filter::make('invoice_no')
                     ->schema([
                         TextInput::make('invoice_no')
-                            ->label('Bill No')
-                            ->placeholder('Bill no')
+                            ->label(__('Bill No'))
+                            ->placeholder(__('Bill no'))
                             ->numeric(),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -187,8 +189,8 @@ class Sales extends Page implements HasTable
                 $this->saleDateFilter('start_date', 'Start date', '>='),
                 $this->saleDateFilter('end_date', 'End date', '<='),
                 SelectFilter::make('customer')
-                    ->label('Customer')
-                    ->placeholder('Select customer')
+                    ->label(__('Customer'))
+                    ->placeholder(__('Select customer'))
                     ->options(fn (): array => CustomerLedgerTable::customerOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
@@ -211,8 +213,8 @@ class Sales extends Page implements HasTable
                         );
                     }),
                 SelectFilter::make('product')
-                    ->label('Product')
-                    ->placeholder('Select product')
+                    ->label(__('Product'))
+                    ->placeholder(__('Select product'))
                     ->options(fn (): array => $this->productOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => $this->productOptions($search))
@@ -242,33 +244,33 @@ class Sales extends Page implements HasTable
             ->recordActions([
                 ActionGroup::make([
                     Action::make('invoice')
-                        ->label('Print')
+                        ->label(__('Print'))
                         ->icon(Heroicon::Printer)
                         ->url(fn (Order $record): string => route('sale-invoice.show', $record))
                         ->openUrlInNewTab(),
 
                     Action::make('chalan')
-                        ->label('Chalan Print')
+                        ->label(__('Chalan Print'))
                         ->icon(Heroicon::OutlinedClipboardDocumentList)
                         ->url(fn (Order $record): string => route('sale-chalan.show', $record))
                         ->openUrlInNewTab(),
 
                     Action::make('edit')
-                        ->label('Edit')
+                        ->label(__('Edit'))
                         ->icon(Heroicon::OutlinedPencilSquare)
                         ->url(fn (Order $record): string => SaleEdit::getUrl(['order' => $record])),
 
                     Action::make('report')
-                        ->label('Show report')
+                        ->label(__('Show report'))
                         ->icon(Heroicon::OutlinedDocumentText)
                         ->url(fn (Order $record): string => SaleReport::getUrl(['order' => $record])),
 
                     Action::make('return')
-                        ->label('Return')
+                        ->label(__('Return'))
                         ->icon(Heroicon::OutlinedArrowUturnLeft)
                         ->url(fn (Order $record): string => SaleReturn::getUrl(['order' => $record])),
                     Action::make('returnList')
-                        ->label('Return list')
+                        ->label(__('Return list'))
                         ->icon(Heroicon::OutlinedListBullet)
                         ->url(fn (Order $record): string => Returns::getUrl([
                             'filters' => [
@@ -277,7 +279,7 @@ class Sales extends Page implements HasTable
                         ])),
 
                     Action::make('addPayment')
-                        ->label('Add payment')
+                        ->label(__('Add payment'))
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->visible(fn (Order $record): bool => round((float) $record->due, 2) > 0)
                         ->modalHidden()
@@ -303,7 +305,7 @@ class Sales extends Page implements HasTable
                             } catch (InvalidArgumentException $exception) {
                                 Notification::make()
                                     ->title(__('You cannot delete this sale'))
-                                    ->body($exception->getMessage())
+                                    ->body(__($exception->getMessage()))
                                     ->danger()
                                     ->send();
 
@@ -319,7 +321,7 @@ class Sales extends Page implements HasTable
                         }),
 
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -332,8 +334,8 @@ class Sales extends Page implements HasTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
-                    ->placeholder($label)
+                    ->label(__($label))
+                    ->placeholder(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

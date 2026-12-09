@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -16,6 +17,7 @@ use InvalidArgumentException;
 class PurchaseEdit extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -38,7 +40,7 @@ class PurchaseEdit extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Edit purchase';
+        return __('Edit purchase');
     }
 
     /**
@@ -157,12 +159,12 @@ class PurchaseEdit extends Page
                 'message' => '',
             ];
         } catch (InvalidArgumentException $exception) {
-            $this->updateError = $exception->getMessage();
+            $this->updateError = __($exception->getMessage());
 
             return [
                 'mode' => 'error',
                 'amount' => 0,
-                'message' => $exception->getMessage(),
+                'message' => __($exception->getMessage()),
             ];
         }
     }
@@ -182,9 +184,9 @@ class PurchaseEdit extends Page
                 filled($refundAccountId) ? (int) $refundAccountId : null,
             );
         } catch (InvalidArgumentException $exception) {
-            $this->updateError = $exception->getMessage();
+            $this->updateError = __($exception->getMessage());
 
-            return $exception->getMessage();
+            return __($exception->getMessage());
         }
 
         $this->redirect(ManagePurchases::getUrl());

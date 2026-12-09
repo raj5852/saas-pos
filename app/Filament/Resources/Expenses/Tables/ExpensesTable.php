@@ -24,30 +24,30 @@ class ExpensesTable
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['expenseCategory', 'account']))
             ->columns([
                 TextColumn::make('expense_date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date()
                     ->sortable(),
                 TextColumn::make('expense_name')
-                    ->label('Expense')
+                    ->label(__('Expense'))
                     ->searchable()
                     ->sortable()
                     ->wrap(),
                 TextColumn::make('expenseCategory.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->placeholder('—')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('account.name')
-                    ->label('Account')
+                    ->label(__('Account'))
                     ->placeholder('—')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('expense_amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('expense_note')
-                    ->label('Note')
+                    ->label(__('Note'))
                     ->placeholder('—')
                     ->limit(40)
                     ->toggleable(isToggledHiddenByDefault: true)
@@ -56,15 +56,15 @@ class ExpensesTable
             ->defaultSort('expense_date', 'desc')
             ->filters([
                 SelectFilter::make('expense_category_id')
-                    ->label('Category')
-                    ->placeholder('Select category')
+                    ->label(__('Category'))
+                    ->placeholder(__('Select category'))
                     ->relationship('expenseCategory', 'name')
                     ->searchable()
                     ->preload()
                     ->native(false),
                 SelectFilter::make('account_id')
-                    ->label('Account')
-                    ->placeholder('Select account')
+                    ->label(__('Account'))
+                    ->placeholder(__('Select account'))
                     ->relationship('account', 'name')
                     ->searchable()
                     ->preload()
@@ -83,14 +83,14 @@ class ExpensesTable
                             $record->void();
 
                             Notification::make()
-                                ->title('Expense deleted')
+                                ->title(__('Expense deleted'))
                                 ->success()
                                 ->send();
 
                             return true;
                         }),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -102,8 +102,8 @@ class ExpensesTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
-                    ->placeholder($label)
+                    ->label(__($label))
+                    ->placeholder(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

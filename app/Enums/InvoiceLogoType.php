@@ -13,9 +13,9 @@ enum InvoiceLogoType: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Logo => 'Logo',
-            self::Name => 'Name',
-            self::Both => 'Both',
+            self::Logo => __('Logo'),
+            self::Name => __('Name'),
+            self::Both => __('Both'),
         };
     }
 }

@@ -28,7 +28,7 @@
                 'border-b border-gray-200 dark:border-white/10' => ! $loop->last,
             ])>
                 <div class="border-r border-gray-200 px-3 py-2.5 text-gray-600 dark:border-white/10 dark:text-gray-300">
-                    {{ $label }}
+                    {{ __($label) }}
                 </div>
                 <div class="whitespace-pre-wrap px-3 py-2.5 text-gray-800 dark:text-gray-100">
                     {{ filled($value) ? $value : '' }}

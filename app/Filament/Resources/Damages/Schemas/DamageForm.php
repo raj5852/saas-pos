@@ -20,12 +20,12 @@ class DamageForm
     {
         return $schema
             ->components([
-                Section::make('Damage details')
+                Section::make(__('Damage details'))
                     ->icon(Heroicon::OutlinedExclamationTriangle)
                     ->columns(1)
                     ->schema([
                         Select::make('product_id')
-                            ->label('Product')
+                            ->label(__('Product'))
                             ->relationship(
                                 name: 'product',
                                 titleAttribute: 'product_name',
@@ -81,10 +81,10 @@ class DamageForm
         $unitName = $get('_main_unit_name');
 
         if (filled($unitName)) {
-            return "Quantity ({$unitName})";
+            return __('Quantity')." ({$unitName})";
         }
 
-        return 'Quantity';
+        return __('Quantity');
     }
 
     private static function subQuantityLabel(Get $get): string
@@ -92,10 +92,10 @@ class DamageForm
         $unitName = $get('_sub_unit_name');
 
         if (filled($unitName)) {
-            return "Quantity ({$unitName})";
+            return __('Quantity')." ({$unitName})";
         }
 
-        return 'Sub quantity';
+        return __('Sub quantity');
     }
 
     private static function syncProductContext(Set $set, mixed $productId): void

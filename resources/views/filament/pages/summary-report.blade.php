@@ -15,7 +15,7 @@
     <div class="mb-6 grid gap-4 rounded-xl border border-gray-300 bg-white p-4 shadow-sm sm:grid-cols-2 lg:max-w-xl dark:border-gray-600 dark:bg-gray-900">
         <div>
             <label for="summary-start-month" class="text-sm font-medium text-gray-950 dark:text-white">
-                Start month
+                {{ __('Start month') }}
             </label>
             <input
                 id="summary-start-month"
@@ -27,7 +27,7 @@
         </div>
         <div>
             <label for="summary-end-month" class="text-sm font-medium text-gray-950 dark:text-white">
-                End month
+                {{ __('End month') }}
             </label>
             <input
                 id="summary-end-month"
@@ -43,7 +43,7 @@
         @foreach ($boxes as $label => $amount)
             <div class="rounded-xl border border-gray-300 bg-white px-4 py-4 shadow-sm dark:border-gray-600 dark:bg-gray-900">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
-                    {{ $label }}
+                    {{ __($label) }}
                 </p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-gray-950 dark:text-white">
                     {{ $money($amount) }}
@@ -69,7 +69,7 @@
         </div>
     @else
         <p class="mt-6 text-sm text-gray-600 dark:text-gray-400">
-            Choose a valid month range (end month on or after start month, at most 60 months) to load the tables.
+            {{ __('Choose a valid month range (end month on or after start month, at most 60 months) to load the tables.') }}
         </p>
     @endif
 </x-filament-panels::page>

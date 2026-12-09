@@ -30,7 +30,7 @@ class TodaySupplierPaymentsTable extends TableWidget
         $supplierMorph = (new Supplier)->getMorphClass();
 
         return $table
-            ->heading('Pay to supplier')
+            ->heading(__('Pay to supplier'))
             ->query(fn (): Builder => Transition::query()
                 ->whereDate('date', now()->toDateString())
                 ->where('type', TransitionType::Spent)
@@ -48,7 +48,7 @@ class TodaySupplierPaymentsTable extends TableWidget
                 ->orderByDesc('id'))
             ->columns([
                 TextColumn::make('supplier_name')
-                    ->label('Supplier')
+                    ->label(__('Supplier'))
                     ->state(function (Transition $record): string {
                         $related = $record->transitionable;
 
@@ -63,10 +63,10 @@ class TodaySupplierPaymentsTable extends TableWidget
                         return '—';
                     }),
                 TextColumn::make('date')
-                    ->label('Payment date')
+                    ->label(__('Payment date'))
                     ->date(),
                 TextColumn::make('amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),

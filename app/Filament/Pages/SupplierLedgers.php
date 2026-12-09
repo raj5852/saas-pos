@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Suppliers\Tables\SupplierLedgerTable;
 use App\Models\SupplierLedger;
 use BackedEnum;
@@ -26,6 +27,7 @@ class SupplierLedgers extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'supplier-ledger';
 
@@ -61,7 +63,7 @@ class SupplierLedgers extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Supplier ledger';
+        return __('Supplier ledger');
     }
 
     #[Unexposed]
@@ -70,10 +72,10 @@ class SupplierLedgers extends Page implements HasTable
         return SupplierLedgerTable::configure($table)
             ->emptyStateHeading(function (): string {
                 if (blank($this->tableFilters['supplier']['value'] ?? null)) {
-                    return 'Select a supplier first';
+                    return __('Select a supplier first');
                 }
 
-                return 'No supplier ledgers';
+                return __('No supplier ledgers');
             });
     }
 

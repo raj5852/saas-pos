@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use BackedEnum;
@@ -34,6 +35,7 @@ class PurchasesReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'purchases-report';
 
@@ -69,7 +71,7 @@ class PurchasesReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Purchase Report';
+        return __('Purchase Report');
     }
 
     /**
@@ -120,7 +122,7 @@ class PurchasesReport extends Page implements HasTable
 
         if ($end->lt($start)) {
             Notification::make()
-                ->title('End date must be on or after start date.')
+                ->title(__('End date must be on or after start date.'))
                 ->danger()
                 ->send();
 
@@ -147,7 +149,7 @@ class PurchasesReport extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('purchase.date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderBy(
@@ -159,7 +161,7 @@ class PurchasesReport extends Page implements HasTable
                         );
                     }),
                 TextColumn::make('purchase.bill_no')
-                    ->label('Purchase no')
+                    ->label(__('Purchase no'))
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderBy(
                             Purchase::query()
@@ -170,31 +172,31 @@ class PurchasesReport extends Page implements HasTable
                         );
                     }),
                 TextColumn::make('product.product_name')
-                    ->label('Product name')
+                    ->label(__('Product name'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('qty_in_text')
-                    ->label('Quantity'),
+                    ->label(__('Quantity')),
                 TextColumn::make('purchase_rate')
-                    ->label('Unit price')
+                    ->label(__('Unit price'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_purchase_rate')
-                    ->label('Subtotal')
+                    ->label(__('Subtotal'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])
             ->filters([
                 Filter::make('period')
-                    ->label('Date range')
+                    ->label(__('Date range'))
                     ->schema([
                         DatePicker::make('start_date')
-                            ->label('Start date')
+                            ->label(__('Start date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->startOfMonth()),
                         DatePicker::make('end_date')
-                            ->label('End date')
+                            ->label(__('End date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->endOfMonth()),

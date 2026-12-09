@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\CustomerLedgerType;
 use App\Enums\TransitionType;
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Concerns\PaysSaleDue;
 use App\Models\CustomerLedger;
 use App\Models\Order;
@@ -20,6 +21,7 @@ class SaleReport extends Page
 {
     use HasPageShield;
     use PaysSaleDue;
+    use TranslatesNavigation;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -36,7 +38,7 @@ class SaleReport extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Sale report';
+        return __('Sale report');
     }
 
     public function deletePayment(string $kind, int $id): void
@@ -46,7 +48,7 @@ class SaleReport extends Page
         } catch (InvalidArgumentException $exception) {
             Notification::make()
                 ->title(__('You cannot delete this payment'))
-                ->body($exception->getMessage())
+                ->body(__($exception->getMessage()))
                 ->danger()
                 ->send();
 

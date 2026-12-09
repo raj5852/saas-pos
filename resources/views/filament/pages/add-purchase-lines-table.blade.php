@@ -177,7 +177,7 @@
                             <thead class="bg-brand text-white">
                                 <tr>
                                     <th scope="col" class="{{ $headerCellClass }}">
-                                        #SL
+                                        {{ __('#SL') }}
                                     </th>
                                     <th scope="col" class="{{ $headerCellClass }}">
                                         {{ __('Product') }}

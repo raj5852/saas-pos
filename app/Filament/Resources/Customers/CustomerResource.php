@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Customers;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Customers\Pages\CreateCustomer;
 use App\Filament\Resources\Customers\Pages\EditCustomer;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class CustomerResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Customer::class;
 
     protected static ?string $recordRouteKeyName = 'uuid';

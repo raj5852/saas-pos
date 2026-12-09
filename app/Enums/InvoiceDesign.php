@@ -12,8 +12,8 @@ enum InvoiceDesign: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::A4 => 'A4',
-            self::PosPrinter => 'Pos printer',
+            self::A4 => __('A4'),
+            self::PosPrinter => __('Pos printer'),
         };
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Product;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -33,6 +34,7 @@ class TopProductsReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'top-products-report';
 
@@ -68,7 +70,7 @@ class TopProductsReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Top Products';
+        return __('Top Products');
     }
 
     /**
@@ -112,7 +114,7 @@ class TopProductsReport extends Page implements HasTable
 
         if ($end->lt($start)) {
             Notification::make()
-                ->title('End date must be on or after start date.')
+                ->title(__('End date must be on or after start date.'))
                 ->danger()
                 ->send();
 
@@ -139,16 +141,16 @@ class TopProductsReport extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('product_name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('product_code')
-                    ->label('Code')
+                    ->label(__('Code'))
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('sold_quantity')
-                    ->label('Sold quantity')
+                    ->label(__('Sold quantity'))
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
@@ -158,15 +160,15 @@ class TopProductsReport extends Page implements HasTable
             ->defaultSort('sold_quantity', 'desc')
             ->filters([
                 Filter::make('period')
-                    ->label('Date range')
+                    ->label(__('Date range'))
                     ->schema([
                         DatePicker::make('start_date')
-                            ->label('Start date')
+                            ->label(__('Start date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->startOfMonth()),
                         DatePicker::make('end_date')
-                            ->label('End date')
+                            ->label(__('End date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->endOfMonth()),

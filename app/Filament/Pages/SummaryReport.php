@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
@@ -21,6 +22,7 @@ use UnitEnum;
 class SummaryReport extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'summary-report';
 
@@ -56,18 +58,18 @@ class SummaryReport extends Page
         $range = $this->resolvedRange();
 
         if ($range === null) {
-            return 'Summary Report';
+            return __('Summary Report');
         }
 
         [$start, $end] = $range;
-        $startLabel = Carbon::parse($start)->format('F Y');
-        $endLabel = Carbon::parse($end)->format('F Y');
+        $startLabel = Carbon::parse($start)->translatedFormat('F Y');
+        $endLabel = Carbon::parse($end)->translatedFormat('F Y');
 
         if ($startLabel === $endLabel) {
-            return 'Summary Report ('.$startLabel.')';
+            return __('Summary Report').' ('.$startLabel.')';
         }
 
-        return 'Summary Report ('.$startLabel.' – '.$endLabel.')';
+        return __('Summary Report').' ('.$startLabel.' – '.$endLabel.')';
     }
 
     public function updatedStartMonth(): void
@@ -103,7 +105,7 @@ class SummaryReport extends Page
 
         if ($start === null || $end === null || $end->lt($start)) {
             Notification::make()
-                ->title('End month must be on or after start month.')
+                ->title(__('End month must be on or after start month.'))
                 ->danger()
                 ->send();
 
@@ -111,7 +113,7 @@ class SummaryReport extends Page
         }
 
         Notification::make()
-            ->title('You can select at most 5 years (60 months).')
+            ->title(__('You can select at most 5 years (60 months).'))
             ->danger()
             ->send();
     }

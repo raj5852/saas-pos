@@ -22,7 +22,7 @@ class EditExpense extends EditRecord
 
     protected function getSavedNotificationTitle(): ?string
     {
-        return 'Expense updated';
+        return __('Expense updated');
     }
 
     protected function getHeaderActions(): array
@@ -33,7 +33,7 @@ class EditExpense extends EditRecord
                     $record->void();
 
                     Notification::make()
-                        ->title('Expense deleted')
+                        ->title(__('Expense deleted'))
                         ->success()
                         ->send();
 
@@ -64,15 +64,17 @@ class EditExpense extends EditRecord
         $message = $exception->getMessage();
 
         Notification::make()
-            ->title($message)
+            ->title(__($message))
             ->danger()
             ->send();
 
+        $translated = __($message);
+
         $fields = match ($message) {
-            'Insufficient balance' => ['data.expense_amount' => $message],
-            'Please select a transaction account' => ['data.account_id' => $message],
-            'Enter a valid expense date' => ['data.expense_date' => $message],
-            default => ['data.expense_amount' => $message],
+            'Insufficient balance' => ['data.expense_amount' => $translated],
+            'Please select a transaction account' => ['data.account_id' => $translated],
+            'Enter a valid expense date' => ['data.expense_date' => $translated],
+            default => ['data.expense_amount' => $translated],
         };
 
         throw ValidationException::withMessages($fields);

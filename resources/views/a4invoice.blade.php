@@ -23,7 +23,7 @@
         @endunless
         @if ($preview ?? false)
             <p class="mx-auto w-[210mm] px-1 py-6 text-sm text-stone-600 print:hidden">
-                Sample items for the layout. Company details come from Settings.
+                {{ __('Sample items for the layout. Company details come from Settings.') }}
             </p>
         @endif
 
@@ -41,13 +41,13 @@
                 </div>
                 <div class="max-w-[85mm] text-right leading-6 text-stone-800">
                     @if (filled($address))
-                        <p class="whitespace-pre-line"><span class="text-stone-500">Address:</span> {{ $address }}</p>
+                        <p class="whitespace-pre-line"><span class="text-stone-500">{{ __('Address:') }}</span> {{ $address }}</p>
                     @endif
                     @if (filled($phone))
-                        <p><span class="text-stone-500">Phone:</span> {{ $phone }}</p>
+                        <p><span class="text-stone-500">{{ __('Phone:') }}</span> {{ $phone }}</p>
                     @endif
                     @if (filled($email))
-                        <p><span class="text-stone-500">Email:</span> {{ $email }}</p>
+                        <p><span class="text-stone-500">{{ __('Email:') }}</span> {{ $email }}</p>
                     @endif
                 </div>
             </header>
@@ -56,24 +56,24 @@
                 <tbody>
                     <tr>
                         <td class="w-1/2 border border-stone-400 px-3 py-2">
-                            <span class="text-stone-500">Invoice No:</span>
+                            <span class="text-stone-500">{{ __('Invoice No:') }}</span>
                             <span class="font-medium tabular-nums">{{ $invoiceNumber }}</span>
                         </td>
                         <td class="border border-stone-400 px-3 py-2">
-                            <span class="text-stone-500">Date:</span>
+                            <span class="text-stone-500">{{ __('Date:') }}</span>
                             <span class="font-medium">{{ $invoiceDate }}</span>
                         </td>
                     </tr>
                     <tr>
                         <td colspan="2" class="border border-stone-400 px-3 py-2">
-                            <span class="text-stone-500">Client Name:</span>
+                            <span class="text-stone-500">{{ __('Client Name:') }}</span>
                             <span class="font-medium">{{ $customer['name'] }}</span>
                         </td>
                     </tr>
                     @if (filled($customer['address'] ?? null))
                         <tr>
                             <td colspan="2" class="border border-stone-400 px-3 py-2">
-                                <span class="text-stone-500">Address:</span>
+                                <span class="text-stone-500">{{ __('Address:') }}</span>
                                 {{ $customer['address'] }}
                             </td>
                         </tr>
@@ -81,7 +81,7 @@
                     @if (filled($customer['phone'] ?? null))
                         <tr>
                             <td colspan="2" class="border border-stone-400 px-3 py-2">
-                                <span class="text-stone-500">Mobile:</span>
+                                <span class="text-stone-500">{{ __('Mobile:') }}</span>
                                 {{ $customer['phone'] }}
                             </td>
                         </tr>
@@ -93,10 +93,10 @@
                 <thead>
                     <tr class="bg-stone-100 text-stone-600">
                         <th class="w-12 border border-stone-400 px-2 py-2 text-center font-medium">#</th>
-                        <th class="border border-stone-400 px-3 py-2 text-left font-medium">Details</th>
-                        <th class="w-24 border border-stone-400 px-3 py-2 text-center font-medium">Qty</th>
-                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">Price</th>
-                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">Net.A</th>
+                        <th class="border border-stone-400 px-3 py-2 text-left font-medium">{{ __('Details') }}</th>
+                        <th class="w-24 border border-stone-400 px-3 py-2 text-center font-medium">{{ __('Qty') }}</th>
+                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">{{ __('Price') }}</th>
+                        <th class="w-36 border border-stone-400 px-3 py-2 text-right font-medium">{{ __('Net.A') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -126,7 +126,7 @@
                                 'border border-stone-400 px-3 py-2 text-right',
                                 'text-stone-600' => ! in_array($label, ['Due', 'Total Due'], true),
                                 'bg-stone-900 text-white' => in_array($label, ['Due', 'Total Due'], true),
-                            ])>{{ $label }}:</td>
+                            ])>{{ __($label) }}:</td>
                             <td @class([
                                 'border border-stone-400 px-3 py-2 text-right tabular-nums',
                                 'bg-stone-900 font-semibold text-white' => in_array($label, ['Due', 'Total Due'], true),
@@ -138,22 +138,22 @@
 
             @if ($preview ?? false)
                 <p class="mt-5">
-                    <span class="font-medium">In Word:</span>
+                    <span class="font-medium">{{ __('In Word:') }}</span>
                     {{ $amountInWords }}
                 </p>
                 @if (filled($note))
                     <p class="mt-3">
-                        <span class="font-medium">Note:</span>
+                        <span class="font-medium">{{ __('Note:') }}</span>
                         {{ $note }}
                     </p>
                 @endif
 
                 <div class="mt-auto grid grid-cols-2 gap-16 pt-16">
                     <div>
-                        <div class="w-52 border-t border-stone-500 pt-2">Customer's Signature</div>
+                        <div class="w-52 border-t border-stone-500 pt-2">{{ __('Customer\'s Signature') }}</div>
                     </div>
                     <div class="text-right">
-                        <div class="ml-auto w-52 border-t border-stone-500 pt-2">Authorized Signature</div>
+                        <div class="ml-auto w-52 border-t border-stone-500 pt-2">{{ __('Authorized Signature') }}</div>
                     </div>
                 </div>
 
@@ -163,21 +163,21 @@
             @else
                 @if (filled($amountInWords ?? null))
                     <p class="mt-5">
-                        <span class="font-medium">In Word:</span>
+                        <span class="font-medium">{{ __('In Word:') }}</span>
                         {{ $amountInWords }}
                     </p>
                 @endif
                 <p class="{{ filled($amountInWords ?? null) ? 'mt-3' : 'mt-5' }}">
-                    <span class="font-medium">Note:</span>
+                    <span class="font-medium">{{ __('Note:') }}</span>
                     {{ $note }}
                 </p>
                 @if ($showSignatures ?? false)
                     <div class="mt-auto grid grid-cols-2 gap-16 pt-16">
                         <div>
-                            <div class="w-52 border-t border-stone-500 pt-2">Customer's Signature</div>
+                            <div class="w-52 border-t border-stone-500 pt-2">{{ __('Customer\'s Signature') }}</div>
                         </div>
                         <div class="text-right">
-                            <div class="ml-auto w-52 border-t border-stone-500 pt-2">Authorized Signature</div>
+                            <div class="ml-auto w-52 border-t border-stone-500 pt-2">{{ __('Authorized Signature') }}</div>
                         </div>
                     </div>
                 @endif
@@ -193,7 +193,7 @@
                 <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096 17.52 4.171M6.34 18 5.106 9.75c0-.828.672-1.5 1.5-1.5h11.788c.828 0 1.5.672 1.5 1.5L18.66 18M6.34 18h11.32M9 6h6v3H9V6Z" />
                 </svg>
-                Print
+                {{ __('Print') }}
             </button>
             @if (filled($chalanUrl ?? null))
                 <a
@@ -203,7 +203,7 @@
                     <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
                     </svg>
-                    Chalan Print
+                    {{ __('Chalan Print') }}
                 </a>
             @endif
             @unless ($preview ?? false)

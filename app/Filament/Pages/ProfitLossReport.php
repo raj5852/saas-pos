@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Expense;
 use App\Models\Order;
 use BackedEnum;
@@ -33,6 +34,7 @@ class ProfitLossReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'profit-loss-report';
 
@@ -68,7 +70,7 @@ class ProfitLossReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Profit & Loss Report';
+        return __('Profit & Loss Report');
     }
 
     /**
@@ -146,7 +148,7 @@ class ProfitLossReport extends Page implements HasTable
 
         if ($end->lt($start)) {
             Notification::make()
-                ->title('End month must be on or after start month.')
+                ->title(__('End month must be on or after start month.'))
                 ->danger()
                 ->send();
 
@@ -157,7 +159,7 @@ class ProfitLossReport extends Page implements HasTable
 
         if ($monthCount > 60) {
             Notification::make()
-                ->title('You can select at most 5 years (60 months).')
+                ->title(__('You can select at most 5 years (60 months).'))
                 ->danger()
                 ->send();
 
@@ -189,42 +191,42 @@ class ProfitLossReport extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('month')
-                    ->label('Month'),
+                    ->label(__('Month')),
                 TextColumn::make('sales')
-                    ->label('Sales')
+                    ->label(__('Sales'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('cost_of_goods_sold')
-                    ->label('Cost of Goods Sold')
+                    ->label(__('Cost of Goods Sold'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('gross_profit')
-                    ->label('Gross Profit')
+                    ->label(__('Gross Profit'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('expenses')
-                    ->label('Expenses')
+                    ->label(__('Expenses'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_profit')
-                    ->label('Net Profit')
+                    ->label(__('Net Profit'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (array $record): string => (float) $record['net_profit'] >= 0 ? 'success' : 'danger'),
             ])
             ->filters([
                 Filter::make('period')
-                    ->label('Month range')
+                    ->label(__('Month range'))
                     ->schema([
                         DatePicker::make('start_month')
-                            ->label('Start month')
+                            ->label(__('Start month'))
                             ->native(false)
                             ->displayFormat('F Y')
                             ->closeOnDateSelection()
                             ->default(now()->startOfYear())
                             ->maxDate(now()),
                         DatePicker::make('end_month')
-                            ->label('End month')
+                            ->label(__('End month'))
                             ->native(false)
                             ->displayFormat('F Y')
                             ->closeOnDateSelection()

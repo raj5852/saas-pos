@@ -22,17 +22,17 @@ class BrandsTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('products_count')
-                    ->label('Products')
+                    ->label(__('Products'))
                     ->counts('products')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('descriptin')
-                    ->label('Description')
+                    ->label(__('Description'))
                     ->placeholder('—')
                     ->limit(40)
                     ->wrap(),
                 ImageColumn::make('logo')
-                    ->label('Brand logo')
+                    ->label(__('Brand logo'))
                     ->disk('public')
                     ->square()
                     ->imageHeight(40)
@@ -47,7 +47,7 @@ class BrandsTable
                     EditAction::make(),
                     self::makeDeleteAction(DeleteAction::make()),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -63,8 +63,8 @@ class BrandsTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete brand')
-                        ->body($refusal)
+                        ->title(__('Cannot delete brand'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -74,7 +74,7 @@ class BrandsTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Brand deleted')
+                    ->title(__('Brand deleted'))
                     ->success()
                     ->send();
 

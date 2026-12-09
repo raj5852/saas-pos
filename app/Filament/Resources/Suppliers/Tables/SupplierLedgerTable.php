@@ -17,30 +17,30 @@ class SupplierLedgerTable
         return $table
             ->columns([
                 TextColumn::make('supplier.name')
-                    ->label('Supplier'),
+                    ->label(__('Supplier')),
                 TextColumn::make('date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date(),
                 TextColumn::make('particulars')
-                    ->label('Particulars')
+                    ->label(__('Particulars'))
                     ->state(fn (SupplierLedger $record): string => $record->particulars()),
                 TextColumn::make('debit')
-                    ->label('Debit')
+                    ->label(__('Debit'))
                     ->state(fn (SupplierLedger $record): string => $record->debitLabel())
                     ->alignEnd(),
                 TextColumn::make('credit')
-                    ->label('Credit')
+                    ->label(__('Credit'))
                     ->state(fn (SupplierLedger $record): string => $record->creditLabel())
                     ->alignEnd(),
                 TextColumn::make('balance')
-                    ->label('Balance')
+                    ->label(__('Balance'))
                     ->state(fn (SupplierLedger $record): string => $record->balanceLabel())
                     ->color(fn (SupplierLedger $record): string => $record->balanceColor())
                     ->alignEnd(),
             ])
             ->filters([
                 SelectFilter::make('supplier')
-                    ->label('Supplier')
+                    ->label(__('Supplier'))
                     ->options(fn (): array => self::supplierOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => self::supplierOptions($search))

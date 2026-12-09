@@ -142,13 +142,13 @@
                         'Due' => $money((float) $order->due),
                     ] as $label => $value)
                         <div class="bg-white px-4 py-3 dark:bg-zinc-950 @5xl:flex @5xl:items-center @5xl:justify-between @5xl:px-5">
-                            <dt class="text-xs text-zinc-500 @5xl:text-sm">{{ $label }}</dt>
+                            <dt class="text-xs text-zinc-500 @5xl:text-sm">{{ __($label) }}</dt>
                             <dd class="mt-1 font-medium text-zinc-950 tabular-nums dark:text-white @5xl:mt-0">{{ $value }}</dd>
                         </div>
                     @endforeach
                 </dl>
                 <div class="border-t border-zinc-200 bg-zinc-950 px-4 py-4 text-white @5xl:px-5 dark:border-zinc-700 dark:bg-white dark:text-zinc-950">
-                    <p class="text-xs font-medium tracking-wide uppercase opacity-70">This return</p>
+                    <p class="text-xs font-medium tracking-wide uppercase opacity-70">{{ __('This return') }}</p>
                     <p class="mt-1 text-2xl font-semibold tabular-nums" x-text="money(total())"></p>
                 </div>
             </aside>
@@ -156,14 +156,14 @@
             <section class="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-950">
                 <header class="flex flex-col gap-3 border-b border-zinc-200 px-4 py-4 @md:flex-row @md:items-center @md:justify-between @5xl:px-5 dark:border-zinc-700">
                     <div class="min-w-0">
-                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">Products to return</h2>
-                        <p class="mt-0.5 text-sm text-zinc-500">Change the quantity, or remove a line you are keeping.</p>
+                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">{{ __('Products to return') }}</h2>
+                        <p class="mt-0.5 text-sm text-zinc-500">{{ __('Change the quantity, or remove a line you are keeping.') }}</p>
                     </div>
                     <a
                         href="{{ \App\Filament\Pages\Sales::getUrl() }}"
                         class="shrink-0 text-sm font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-950 dark:text-white dark:decoration-zinc-600 dark:hover:decoration-white"
                     >
-                        Back to sales
+                        {{ __('Back to sales') }}
                     </a>
                 </header>
 
@@ -175,7 +175,7 @@
                                     <p class="text-xs text-zinc-500 tabular-nums" x-text="index + 1"></p>
                                     <h3 class="text-base font-semibold break-words text-zinc-950 dark:text-white" x-text="line.name"></h3>
                                     <p class="mt-1 text-sm break-words text-zinc-500">
-                                        Ordered
+                                        {{ __('Ordered') }}
                                         <span class="text-zinc-700 dark:text-zinc-300" x-text="line.qtyText"></span>
                                     </p>
                                 </div>
@@ -184,7 +184,7 @@
                                     class="inline-flex min-h-11 shrink-0 items-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold tracking-wide text-amber-950 uppercase shadow-sm transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:border-amber-600 dark:hover:bg-amber-950"
                                     x-on:click="remove(index)"
                                 >
-                                    No return
+                                    {{ __('No return') }}
                                 </button>
                             </div>
 
@@ -201,7 +201,7 @@
 
                             <div class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
                                 <p class="text-zinc-500">
-                                    Unit price
+                                    {{ __('Unit price') }}
                                     <span class="font-medium text-zinc-950 tabular-nums dark:text-white" x-text="money(line.unitPrice)"></span>
                                 </p>
                                 <p class="font-semibold text-zinc-950 tabular-nums dark:text-white" x-text="money(lineAmount(line))"></p>
@@ -209,7 +209,7 @@
                         </article>
                     </template>
                     <p x-show="lines.length === 0" x-cloak class="px-4 py-10 text-center text-sm text-zinc-500">
-                        Every line was removed. Nothing will be returned.
+                        {{ __('Every line was removed. Nothing will be returned.') }}
                     </p>
                 </div>
 
@@ -217,12 +217,12 @@
                     <table class="w-full text-sm">
                         <thead class="bg-zinc-50 text-left text-xs font-medium tracking-wide text-zinc-500 uppercase dark:bg-zinc-900">
                             <tr>
-                                <th class="px-3 py-3 font-medium whitespace-normal">No.</th>
-                                <th class="px-3 py-3 font-medium whitespace-normal">Product</th>
-                                <th class="px-3 py-3 text-end font-medium whitespace-normal">Unit price</th>
-                                <th class="px-3 py-3 font-medium whitespace-normal">Ordered</th>
-                                <th class="px-3 py-3 font-medium whitespace-normal">Return</th>
-                                <th class="px-3 py-3 text-end font-medium whitespace-normal">Amount</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('No.') }}</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('Product') }}</th>
+                                <th class="px-3 py-3 text-end font-medium whitespace-normal">{{ __('Unit price') }}</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('Ordered') }}</th>
+                                <th class="px-3 py-3 font-medium whitespace-normal">{{ __('Return') }}</th>
+                                <th class="px-3 py-3 text-end font-medium whitespace-normal">{{ __('Amount') }}</th>
                                 <th class="px-3 py-3"></th>
                             </tr>
                         </thead>
@@ -252,14 +252,14 @@
                                             class="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold tracking-wide text-amber-950 uppercase shadow-sm transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:border-amber-600 dark:hover:bg-amber-950"
                                             x-on:click="remove(index)"
                                         >
-                                            No return
+                                            {{ __('No return') }}
                                         </button>
                                     </td>
                                 </tr>
                             </template>
                             <tr x-show="lines.length === 0" x-cloak>
                                 <td colspan="7" class="px-3 py-10 text-center text-sm text-zinc-500">
-                                    Every line was removed. Nothing will be returned.
+                                    {{ __('Every line was removed. Nothing will be returned.') }}
                                 </td>
                             </tr>
                         </tbody>
@@ -270,7 +270,7 @@
                     <p class="text-sm text-zinc-500" x-show="notice" x-cloak x-text="notice"></p>
                     <div class="flex w-full flex-col gap-3 @md:ms-auto @md:w-auto @md:flex-row @md:items-center">
                         <div class="flex items-baseline justify-between gap-4 @md:block @md:text-end">
-                            <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">Return total</p>
+                            <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">{{ __('Return total') }}</p>
                             <p class="text-lg font-semibold text-zinc-950 tabular-nums dark:text-white" x-text="money(total())"></p>
                         </div>
                         <button
@@ -278,7 +278,7 @@
                             class="inline-flex min-h-11 w-full items-center justify-center bg-zinc-950 px-5 text-sm font-semibold text-white @md:w-auto dark:bg-white dark:text-zinc-950"
                             x-on:click="openRefund()"
                         >
-                            Return product
+                            {{ __('Return product') }}
                         </button>
                     </div>
                 </footer>
@@ -292,17 +292,17 @@
             >
                 <div class="w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-950" x-on:click.outside="open = false">
                     <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-700">
-                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">Return the money</h2>
-                        <p class="mt-1 text-sm text-zinc-500">Paid money that is not handed back stays as customer advance.</p>
+                        <h2 class="text-base font-semibold text-zinc-950 dark:text-white">{{ __('Return the money') }}</h2>
+                        <p class="mt-1 text-sm text-zinc-500">{{ __('Paid money that is not handed back stays as customer advance.') }}</p>
                     </div>
                     <div class="space-y-4 px-5 py-4">
                         <label class="flex items-start gap-3 text-sm text-zinc-950 dark:text-white">
                             <input type="checkbox" class="mt-0.5" x-model="refundCash" x-on:change="if (refundCash && ! cashEdited) cash = money(refundable())" />
-                            <span>Do you want to return money also?</span>
+                            <span>{{ __('Do you want to return money also?') }}</span>
                         </label>
                         <div x-show="refundCash" x-cloak class="grid gap-3 sm:grid-cols-2">
                             <label class="block">
-                                <span class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase">Cash</span>
+                                <span class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase">{{ __('Cash') }}</span>
                                 <input
                                     type="number"
                                     min="0"
@@ -314,9 +314,9 @@
                                 />
                             </label>
                             <label class="block">
-                                <span class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase">Account</span>
+                                <span class="mb-1 block text-xs font-medium tracking-wide text-zinc-500 uppercase">{{ __('Account') }}</span>
                                 <select class="{{ $inputClass }} min-h-11 w-full px-3 text-start text-base" x-model="accountId">
-                                    <option value="">Select</option>
+                                    <option value="">{{ __('Select') }}</option>
                                     <template x-for="(name, id) in accounts" :key="id">
                                         <option :value="id" x-text="name"></option>
                                     </template>
@@ -324,20 +324,20 @@
                             </label>
                         </div>
                         <div class="flex items-center justify-between gap-3 text-sm">
-                            <span class="text-zinc-500">Stays as advance</span>
+                            <span class="text-zinc-500">{{ __('Stays as advance') }}</span>
                             <span class="font-semibold text-zinc-950 tabular-nums dark:text-white" x-text="money(advance())"></span>
                         </div>
                         <p class="text-sm text-red-600" x-show="$wire.returnError" x-cloak x-text="$wire.returnError"></p>
                     </div>
                     <div class="flex flex-col-reverse gap-3 border-t border-zinc-200 px-5 py-4 sm:flex-row sm:justify-end dark:border-zinc-700">
-                        <button type="button" class="min-h-11 px-4 text-sm font-semibold text-zinc-500" x-on:click="open = false">Cancel</button>
+                        <button type="button" class="min-h-11 px-4 text-sm font-semibold text-zinc-500" x-on:click="open = false">{{ __('Cancel') }}</button>
                         <button
                             type="button"
                             class="inline-flex min-h-11 items-center justify-center bg-zinc-950 px-5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950"
                             x-bind:disabled="saving"
                             x-on:click="save()"
                         >
-                            Save return
+                            {{ __('Save return') }}
                         </button>
                     </div>
                 </div>

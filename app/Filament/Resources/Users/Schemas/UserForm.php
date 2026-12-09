@@ -18,7 +18,7 @@ class UserForm
     {
         return $schema
             ->components([
-                Section::make('Staff')
+                Section::make(__('Staff'))
                     ->icon(Heroicon::OutlinedUsers)
                     ->columns(2)
                     ->schema([
@@ -27,7 +27,7 @@ class UserForm
                             ->maxLength(255)
                             ->autofocus(),
                         TextInput::make('email')
-                            ->label('Email address')
+                            ->label(__('Email address'))
                             ->email()
                             ->required()
                             ->maxLength(255)
@@ -41,10 +41,10 @@ class UserForm
                             ->required(fn (string $operation): bool => $operation === 'create')
                             ->dehydrated(fn (?string $state): bool => filled($state))
                             ->helperText(fn (string $operation): ?string => $operation === 'edit'
-                                ? 'Leave blank to keep the current password.'
+                                ? __('Leave blank to keep the current password.')
                                 : null),
                         Select::make('role_id')
-                            ->label('Role')
+                            ->label(__('Role'))
                             ->options(fn (): array => Role::query()
                                 ->where('tenant_id', Auth::user()?->tenant_id)
                                 ->where('name', '!=', Role::OWNER)
@@ -53,7 +53,7 @@ class UserForm
                                 ->all())
                             ->required()
                             ->dehydrated(false)
-                            ->helperText('The owner role stays on the shop admin.'),
+                            ->helperText(__('The owner role stays on the shop admin.')),
                     ]),
             ]);
     }

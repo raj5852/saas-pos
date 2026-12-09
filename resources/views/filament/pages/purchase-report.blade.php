@@ -19,7 +19,7 @@
                         href="{{ \App\Filament\Pages\ManagePurchases::getUrl() }}"
                         class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/5"
                     >
-                        Manage Purchases
+                        {{ __('Manage Purchases') }}
                     </a>
                 </div>
 
@@ -33,7 +33,7 @@
                             'text-xs font-medium uppercase tracking-wide',
                             'text-danger-700 dark:text-danger-300' => $hasDue,
                             'text-gray-500 dark:text-gray-400' => ! $hasDue,
-                        ])>Purchase Due</p>
+                        ])>{{ __('Purchase Due') }}</p>
                         <p @class([
                             'text-lg font-semibold tabular-nums',
                             'text-danger-700 dark:text-danger-300' => $hasDue,
@@ -41,7 +41,7 @@
                         ])>{{ $money($due) }}</p>
                     </div>
                     <button type="button" id="add-purchase-payment" @disabled(! $hasDue) wire:click="openPurchasePayment" class="inline-flex items-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:disabled:bg-white/10 dark:disabled:text-gray-500">
-                        Add payment
+                        {{ __('Add payment') }}
                     </button>
                 </div>
             </div>
@@ -49,15 +49,15 @@
 
         <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-gray-900">
             <div class="border-b border-gray-200 px-5 py-4 dark:border-white/10">
-                <h2 class="text-base font-semibold text-gray-950 dark:text-white">Payments</h2>
+                <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ __('Payments') }}</h2>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:bg-white/5 dark:text-gray-400">
                         <tr>
-                            <th class="px-5 py-3 font-medium">Date</th>
-                            <th class="px-5 py-3 text-right font-medium">Amount</th>
-                            <th class="px-5 py-3 text-right font-medium">Actions</th>
+                            <th class="px-5 py-3 font-medium">{{ __('Date') }}</th>
+                            <th class="px-5 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <th class="px-5 py-3 text-right font-medium">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -71,13 +71,13 @@
                                         wire:click="openDeletePayment('{{ $payment['kind'] }}', {{ $payment['id'] }})"
                                         class="rounded-lg px-2 py-1 text-sm font-medium text-danger-600 hover:bg-danger-50 dark:text-danger-400 dark:hover:bg-danger-500/10"
                                     >
-                                        Delete
+                                        {{ __('Delete') }}
                                     </button>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="3" class="px-5 py-6 text-center text-gray-500 dark:text-gray-400">No payments</td>
+                                <td colspan="3" class="px-5 py-6 text-center text-gray-500 dark:text-gray-400">{{ __('No payments') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -111,7 +111,7 @@
         >
             <div class="border-b border-gray-200 px-6 py-4 dark:border-white/10">
                 <h2 id="delete-purchase-payment-title" class="text-lg font-semibold text-gray-950 dark:text-white">
-                    Delete this payment?
+                    {{ __('Delete this payment?') }}
                 </h2>
             </div>
 
@@ -119,16 +119,16 @@
                 @if ($this->delete_payment_kind === 'wallet')
                     <p>
                         <span class="font-semibold tabular-nums text-gray-950 dark:text-white">{{ number_format($this->delete_payment_amount, 2) }}</span>
-                        will go back to the supplier wallet.
+                        {{ __('will go back to the supplier wallet.') }}
                     </p>
                 @else
                     <p>
                         <span class="font-semibold tabular-nums text-gray-950 dark:text-white">{{ number_format($this->delete_payment_amount, 2) }}</span>
-                        will be added to
+                        {{ __('will be added to') }}
                         <span class="font-semibold text-gray-950 dark:text-white">{{ $this->delete_payment_destination }}</span>.
                     </p>
                 @endif
-                <p>Purchase due will increase by the same amount.</p>
+                <p>{{ __('Purchase due will increase by the same amount.') }}</p>
             </div>
 
             <div class="flex flex-col-reverse gap-3 border-t border-gray-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-white/10">
@@ -137,7 +137,7 @@
                     class="inline-flex justify-center rounded-md border border-gray-300 bg-gray-100 px-5 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-200 dark:border-white/10 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
                     wire:click="closeDeletePaymentModal"
                 >
-                    Cancel
+                    {{ __('Cancel') }}
                 </button>
                 <button
                     type="button"
@@ -145,7 +145,7 @@
                     class="inline-flex justify-center rounded-md bg-danger-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-danger-500"
                     wire:click="confirmDeletePayment"
                 >
-                    Delete payment
+                    {{ __('Delete payment') }}
                 </button>
             </div>
         </div>

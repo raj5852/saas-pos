@@ -6,6 +6,7 @@ use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\PanelColor;
+use App\Enums\ShopLocale;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\PurgesPublicUpload;
 use Filament\Support\Colors\Color;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
     'low_stock_quantity',
     'currency',
     'primary_color',
+    'locale',
     'order_sms_template',
 ])]
 class Setting extends Model
@@ -34,6 +36,8 @@ class Setting extends Model
     use PurgesPublicUpload;
 
     private const CURRENCY_NAME_BINDING = 'shop.currency_name';
+
+    private const LOCALE_BINDING = 'shop.locale';
 
     /**
      * @return list<string>
@@ -52,6 +56,7 @@ class Setting extends Model
             $setting->low_stock_quantity ??= 0;
             $setting->currency ??= 'BDT';
             $setting->primary_color ??= PanelColor::Amber;
+            $setting->locale ??= ShopLocale::English;
             $setting->last_purchase_bill_no ??= 0;
             $setting->last_invoice_no ??= 0;
         });
@@ -59,6 +64,10 @@ class Setting extends Model
         static::saved(function (Setting $setting): void {
             if ($setting->wasChanged('currency')) {
                 app()->forgetInstance(self::CURRENCY_NAME_BINDING);
+            }
+
+            if ($setting->wasChanged('locale')) {
+                app()->forgetInstance(self::localeBinding($setting->tenant_id));
             }
         });
     }
@@ -79,6 +88,32 @@ class Setting extends Model
         app()->instance(self::CURRENCY_NAME_BINDING, $currency);
 
         return $currency;
+    }
+
+    public static function locale(): string
+    {
+        $binding = self::localeBinding(static::currentTenantId());
+
+        if (app()->bound($binding)) {
+            return app($binding);
+        }
+
+        $locale = ShopLocale::English->value;
+
+        if (static::currentTenantId() !== null) {
+            $stored = static::query()->toBase()->value('locale');
+            $locale = ShopLocale::tryFrom(is_string($stored) ? $stored : '')?->value
+                ?? ShopLocale::English->value;
+        }
+
+        app()->instance($binding, $locale);
+
+        return $locale;
+    }
+
+    private static function localeBinding(mixed $tenantId): string
+    {
+        return self::LOCALE_BINDING.'.'.($tenantId ?? 'guest');
     }
 
     public static function allocatePurchaseBillNo(): int
@@ -163,6 +198,7 @@ class Setting extends Model
             'barcode_type' => BarcodeType::class,
             'low_stock_quantity' => 'integer',
             'primary_color' => PanelColor::class,
+            'locale' => ShopLocale::class,
             'sms_count' => 'integer',
             'last_purchase_bill_no' => 'integer',
             'last_invoice_no' => 'integer',

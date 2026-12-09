@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Categories;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Categories\Pages\CreateCategory;
 use App\Filament\Resources\Categories\Pages\EditCategory;
 use App\Filament\Resources\Categories\Pages\ListCategories;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class CategoryResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Category::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;

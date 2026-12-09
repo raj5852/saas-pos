@@ -23,7 +23,7 @@ class ProductForm
     {
         return $schema
             ->components([
-                Section::make('Product')
+                Section::make(__('Product'))
                     ->icon(Heroicon::OutlinedCube)
                     ->columns(2)
                     ->schema([
@@ -32,7 +32,7 @@ class ProductForm
                             ->maxLength(255)
                             ->autofocus(),
                         TextInput::make('product_code')
-                            ->label('Product code')
+                            ->label(__('Product code'))
                             ->required()
                             ->length(Product::PRODUCT_CODE_LENGTH)
                             ->regex('/^\d{'.Product::PRODUCT_CODE_LENGTH.'}$/')
@@ -47,9 +47,9 @@ class ProductForm
                                 : null)
                             ->suffixAction(
                                 Action::make('generateProductCode')
-                                    ->label('Generate')
+                                    ->label(__('Generate'))
                                     ->icon(Heroicon::OutlinedArrowPath)
-                                    ->tooltip('Generate new code')
+                                    ->tooltip(__('Generate new code'))
                                     ->action(fn (Set $set): mixed => $set(
                                         'product_code',
                                         Product::generateProductCode(),
@@ -57,14 +57,14 @@ class ProductForm
                             )
                             ->scopedUnique(Product::class, ignoreRecord: true),
                         Select::make('category_id')
-                            ->label('Category')
+                            ->label(__('Category'))
                             ->relationship('category', 'name')
                             ->searchable()
                             ->preload()
                             ->columnSpanFull()
                             ->required(),
                         Select::make('brand_id')
-                            ->label('Brand')
+                            ->label(__('Brand'))
                             ->relationship('brand', 'name')
                             ->searchable()
                             ->columnSpanFull()
@@ -85,7 +85,7 @@ class ProductForm
                             ->resize(50)
                             ->columnSpanFull(),
                     ]),
-                Section::make('Units and stock')
+                Section::make(__('Units and stock'))
                     ->icon(Heroicon::OutlinedScale)
                     ->columns(2)
                     ->hiddenOn('edit')
@@ -95,7 +95,7 @@ class ProductForm
                         Hidden::make('_sub_unit_name')
                             ->dehydrated(false),
                         Select::make('unit_id')
-                            ->label('Main unit')
+                            ->label(__('Main unit'))
                             ->relationship('unit', 'unit_name')
                             ->searchable()
                             ->preload()
@@ -111,7 +111,7 @@ class ProductForm
                                 $set('second_opening_stock', null);
                             }),
                         Select::make('sub_unit')
-                            ->label('Sub unit')
+                            ->label(__('Sub unit'))
                             ->options(fn (Get $get): array => Unit::subunitOptions($get('unit_id')))
                             ->searchable()
                             ->preload()
@@ -134,7 +134,7 @@ class ProductForm
                             }),
                         TextInput::make('first_opening_stock')
                             ->label(function (Get $get): string {
-                                $label = 'opening stock';
+                                $label = __('Opening stock');
                                 $unitName = $get('_main_unit_name');
 
                                 return filled($unitName) ? "{$label} ({$unitName})" : $label;
@@ -145,7 +145,7 @@ class ProductForm
                             ->default(0),
                         TextInput::make('second_opening_stock')
                             ->label(function (Get $get): string {
-                                $label = 'Sub opening stock';
+                                $label = __('Sub opening stock');
                                 $unitName = $get('_sub_unit_name');
 
                                 return filled($unitName) ? "{$label} ({$unitName})" : $label;
@@ -156,7 +156,7 @@ class ProductForm
                             ->visible(fn (Get $get): bool => filled($get('sub_unit')))
                             ->required(fn (Get $get): bool => filled($get('sub_unit'))),
                     ]),
-                Section::make('Pricing')
+                Section::make(__('Pricing'))
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->columns(2)
                     ->schema([

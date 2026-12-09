@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
 use App\Models\CustomerLedger;
 use BackedEnum;
@@ -26,6 +27,7 @@ class CustomerLedgers extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'customer-ledger';
 
@@ -61,7 +63,7 @@ class CustomerLedgers extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Customer ledger';
+        return __('Customer ledger');
     }
 
     #[Unexposed]
@@ -70,10 +72,10 @@ class CustomerLedgers extends Page implements HasTable
         return CustomerLedgerTable::configure($table)
             ->emptyStateHeading(function (): string {
                 if (blank($this->tableFilters['customer']['value'] ?? null)) {
-                    return 'Select a customer first';
+                    return __('Select a customer first');
                 }
 
-                return 'No customer ledgers';
+                return __('No customer ledgers');
             });
     }
 

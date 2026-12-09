@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -21,6 +23,9 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = User::class;
 
     protected static ?string $slug = 'staff';

@@ -17,22 +17,22 @@ class UnitsTable
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('relatedUnit'))
             ->columns([
                 TextColumn::make('unit_name')
-                    ->label('Unit name')
+                    ->label(__('Unit name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('relatedUnit.unit_name')
-                    ->label('Related To')
+                    ->label(__('Related To'))
                     ->placeholder('—')
                     ->sortable(),
                 TextColumn::make('operator')
-                    ->label('Related Sign')
+                    ->label(__('Related Sign'))
                     ->placeholder('—'),
                 TextColumn::make('related_by_value')
-                    ->label('Related By')
+                    ->label(__('Related By'))
                     ->placeholder('—')
                     ->sortable(),
                 TextColumn::make('result')
-                    ->label('Result')
+                    ->label(__('Result'))
                     ->state(fn (Unit $record): string => $record->subunitResult() ?? '—'),
             ])
             ->defaultSort('created_at')
@@ -54,8 +54,8 @@ class UnitsTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete unit')
-                        ->body($refusal)
+                        ->title(__('Cannot delete unit'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -65,7 +65,7 @@ class UnitsTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Unit deleted')
+                    ->title(__('Unit deleted'))
                     ->success()
                     ->send();
 

@@ -35,7 +35,7 @@ class SummaryCustomerReceiptsTable extends TableWidget
         $customerMorph = (new Customer)->getMorphClass();
 
         return $table
-            ->heading('Receive from customer')
+            ->heading(__('Receive from customer'))
             ->query(function () use ($orderMorph, $customerMorph): Builder {
                 $query = Transition::query()
                     ->where('type', TransitionType::Received)
@@ -56,7 +56,7 @@ class SummaryCustomerReceiptsTable extends TableWidget
             })
             ->columns([
                 TextColumn::make('customer_name')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->state(function (Transition $record): string {
                         $related = $record->transitionable;
 
@@ -71,10 +71,10 @@ class SummaryCustomerReceiptsTable extends TableWidget
                         return '—';
                     }),
                 TextColumn::make('date')
-                    ->label('Payment date')
+                    ->label(__('Payment date'))
                     ->date(),
                 TextColumn::make('amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),

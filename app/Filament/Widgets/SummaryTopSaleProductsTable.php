@@ -28,19 +28,19 @@ class SummaryTopSaleProductsTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Top sale product')
+            ->heading(__('Top sale product'))
             ->query(fn (): Builder => SummaryReport::topSaleProductsQuery($this->rangeStart, $this->rangeEnd))
             ->columns([
                 TextColumn::make('product_name')
-                    ->label('Product name')
+                    ->label(__('Product name'))
                     ->wrap(),
                 TextColumn::make('quantity')
-                    ->label('Quantity')
+                    ->label(__('Quantity'))
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->summarize(Sum::make()->numeric(decimalPlaces: 0)),
                 TextColumn::make('sale_amount')
-                    ->label('Sale amount')
+                    ->label(__('Sale amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),

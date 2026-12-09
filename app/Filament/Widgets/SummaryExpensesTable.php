@@ -29,7 +29,7 @@ class SummaryExpensesTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Expense')
+            ->heading(__('Expense'))
             ->query(function (): Builder {
                 $query = Expense::query()
                     ->with('expenseCategory');
@@ -40,13 +40,13 @@ class SummaryExpensesTable extends TableWidget
             })
             ->columns([
                 TextColumn::make('expense_name')
-                    ->label('Expense')
+                    ->label(__('Expense'))
                     ->wrap(),
                 TextColumn::make('expenseCategory.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->placeholder('—'),
                 TextColumn::make('expense_amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),

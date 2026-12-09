@@ -4,9 +4,22 @@ use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\PanelColor;
+use App\Enums\ShopLocale;
 use App\Filament\Pages\AddPurchase;
+use App\Filament\Pages\LoginHistory;
 use App\Filament\Pages\Pos;
 use App\Filament\Pages\Settings;
+use App\Filament\Resources\Accounts\AccountResource;
+use App\Filament\Resources\Brands\BrandResource;
+use App\Filament\Resources\Categories\CategoryResource;
+use App\Filament\Resources\Customers\CustomerResource;
+use App\Filament\Resources\Damages\DamageResource;
+use App\Filament\Resources\ExpenseCategories\ExpenseCategoryResource;
+use App\Filament\Resources\Expenses\ExpenseResource;
+use App\Filament\Resources\Owners\OwnerResource;
+use App\Filament\Resources\Products\ProductResource;
+use App\Filament\Resources\Suppliers\SupplierResource;
+use App\Filament\Resources\Units\UnitResource;
 use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\User;
@@ -32,7 +45,8 @@ test('setting seeder creates one demo row for the tenant', function () {
         ->and($setting->invoice_logo_type)->toBe(InvoiceLogoType::Logo)
         ->and($setting->invoice_design)->toBe(InvoiceDesign::A4)
         ->and($setting->barcode_type)->toBe(BarcodeType::Single)
-        ->and($setting->primary_color)->toBe(PanelColor::Amber);
+        ->and($setting->primary_color)->toBe(PanelColor::Amber)
+        ->and($setting->locale)->toBe(ShopLocale::English);
 });
 
 test('each tenant receives one settings row with the default choices', function () {
@@ -54,7 +68,8 @@ test('each tenant receives one settings row with the default choices', function 
         ->and($first->invoice_logo_type)->toBe(InvoiceLogoType::Logo)
         ->and($first->invoice_design)->toBe(InvoiceDesign::A4)
         ->and($first->barcode_type)->toBe(BarcodeType::Single)
-        ->and($first->primary_color)->toBe(PanelColor::Amber);
+        ->and($first->primary_color)->toBe(PanelColor::Amber)
+        ->and($first->locale)->toBe(ShopLocale::English);
 
     $this->actingAs($secondUser);
 
@@ -166,6 +181,114 @@ test('pos and add purchase use the shop primary color', function () {
             ->assertDontSee('#40c4b4', false)
             ->assertDontSee('#e57373', false);
     }
+});
+
+test('locale defaults to english and is read once per request', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    expect(Setting::query()->count())->toBe(0)
+        ->and(Setting::locale())->toBe('en')
+        ->and(Setting::query()->count())->toBe(0);
+
+    $saved = Setting::current();
+    $saved->update(['locale' => ShopLocale::Bangla]);
+    $saved->refresh();
+
+    expect($saved->locale)->toBe(ShopLocale::Bangla)
+        ->and(Setting::locale())->toBe('bn');
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    expect(Setting::locale())->toBe('bn')
+        ->and(collect(DB::getQueryLog())->pluck('query')->join(' '))->not->toContain('settings');
+});
+
+test('an unknown locale falls back to english', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $setting = Setting::current();
+
+    DB::table('settings')->where('id', $setting->id)->update([
+        'locale' => 'fr',
+    ]);
+
+    expect(Setting::locale())->toBe('en');
+});
+
+test('locale falls back to english without a shop user', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Setting::current()->update(['locale' => ShopLocale::Bangla]);
+
+    auth()->logout();
+
+    expect(Setting::locale())->toBe('en');
+});
+
+test('a shop locale stays on that shop', function () {
+    $firstTenant = Tenant::query()->create(['name' => 'One']);
+    $secondTenant = Tenant::query()->create(['name' => 'Two']);
+    $firstUser = User::factory()->create(['tenant_id' => $firstTenant->id]);
+    $secondUser = User::factory()->create(['tenant_id' => $secondTenant->id]);
+
+    $this->actingAs($firstUser);
+
+    Setting::current()->update(['locale' => ShopLocale::Bangla]);
+
+    expect(Setting::locale())->toBe('bn');
+
+    $this->actingAs($secondUser);
+
+    expect(Setting::locale())->toBe('en')
+        ->and(Setting::current()->locale)->toBe(ShopLocale::English);
+});
+
+test('bangla plural labels do not add an english s', function () {
+    app()->setLocale('bn');
+
+    expect(AccountResource::getPluralModelLabel())->toBe('অ্যাকাউন্ট')
+        ->and(OwnerResource::getPluralModelLabel())->toBe('মালিক')
+        ->and(DamageResource::getPluralModelLabel())->toBe('ক্ষতি')
+        ->and(UnitResource::getPluralModelLabel())->toBe('একক')
+        ->and(ProductResource::getPluralModelLabel())->toBe('পণ্য')
+        ->and(CategoryResource::getPluralModelLabel())->toBe('ক্যাটাগরি')
+        ->and(BrandResource::getPluralModelLabel())->toBe('ব্র্যান্ড')
+        ->and(CustomerResource::getPluralModelLabel())->toBe('কাস্টমার')
+        ->and(SupplierResource::getPluralModelLabel())->toBe('সাপ্লায়ার')
+        ->and(ExpenseCategoryResource::getPluralModelLabel())->toBe('খরচের ক্যাটাগরি')
+        ->and(ExpenseResource::getPluralModelLabel())->toBe('খরচ')
+        ->and(ProductResource::getNavigationLabel())->toBe('পণ্য');
+
+    app()->setLocale('en');
+
+    expect(ProductResource::getNavigationLabel())->toBe('Products');
+});
+
+test('bangla locale translates the login history label', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Setting::current()->update(['locale' => ShopLocale::Bangla]);
+
+    $this->get(LoginHistory::getUrl())
+        ->assertSuccessful()
+        ->assertSee('লগইন ইতিহাস')
+        ->assertSee('সেটিং ও কাস্টমাইজ')
+        ->assertSee('ব্রাউজার')
+        ->assertSee('ডিভাইস')
+        ->assertSee('সময়');
 });
 
 test('money uses the shop currency once per request', function () {

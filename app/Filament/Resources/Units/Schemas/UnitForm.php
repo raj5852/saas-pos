@@ -24,14 +24,14 @@ class UnitForm
                     ->maxLength(255)
                     ->live(debounce: 500),
 
-                Section::make('Subunit')
-                    ->description('Fill this only when this unit is a subunit of another unit.')
+                Section::make(__('Subunit'))
+                    ->description(__('Fill this only when this unit is a subunit of another unit.'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->collapsed()
                     ->schema([
                         Select::make('related_to_unit')
-                            ->label('Related unit')
+                            ->label(__('Related unit'))
                             ->options(fn (?Model $record) => Unit::query()
                                 ->when(
                                     $record?->getKey(),
@@ -55,7 +55,7 @@ class UnitForm
                             ->live(debounce: 500)
                             ->required(fn (Get $get): bool => filled($get('related_to_unit')) || filled($get('operator'))),
                         TextEntry::make('subunit_preview')
-                            ->label('Preview')
+                            ->label(__('Preview'))
                             ->state(function (Get $get): string {
                                 $relatedUnitName = filled($get('related_to_unit'))
                                     ? Unit::query()->whereKey($get('related_to_unit'))->value('unit_name')
@@ -66,7 +66,7 @@ class UnitForm
                                     $relatedUnitName,
                                     $get('operator'),
                                     $get('related_by_value'),
-                                ) ?? 'Fill the subunit fields to see the conversion.';
+                                ) ?? __('Fill the subunit fields to see the conversion.');
                             })
                             ->columnSpanFull(),
                     ]),

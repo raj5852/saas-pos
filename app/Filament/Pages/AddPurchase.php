@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -23,15 +24,16 @@ use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
-use InvalidArgumentException;
 /**
  * @property-read Schema $form
  */
+use InvalidArgumentException;
 use UnitEnum;
 
 class AddPurchase extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     public const MAX_PURCHASE_QUANTITY = 999_999;
 
@@ -388,7 +390,7 @@ class AddPurchase extends Page
             );
         } catch (InvalidArgumentException $exception) {
             Notification::make()
-                ->title($exception->getMessage())
+                ->title(__($exception->getMessage()))
                 ->danger()
                 ->send();
 
@@ -788,7 +790,7 @@ class AddPurchase extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Add purchase';
+        return __('Add purchase');
     }
 
     #[Unexposed]

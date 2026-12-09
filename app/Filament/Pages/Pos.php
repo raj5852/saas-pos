@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Customer;
@@ -35,6 +36,7 @@ use UnitEnum;
 class Pos extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
     use WithPagination;
 
     private const PRODUCT_PAGE_SIZE = 12;
@@ -232,7 +234,7 @@ class Pos extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return __('');
+        return '';
     }
 
     public function appendProductLineByCode(string $code): void
@@ -692,7 +694,7 @@ class Pos extends Page
             );
         } catch (InvalidArgumentException|RuntimeException $exception) {
             Notification::make()
-                ->title($exception->getMessage())
+                ->title(__($exception->getMessage()))
                 ->danger()
                 ->send();
 
@@ -708,7 +710,7 @@ class Pos extends Page
             try {
                 $this->deliverOrderSms($customer, $smsBody, $gateway);
             } catch (InvalidArgumentException|RuntimeException $exception) {
-                $smsFailureMessage = $exception->getMessage();
+                $smsFailureMessage = __($exception->getMessage());
             }
         }
 
@@ -894,13 +896,13 @@ class Pos extends Page
         try {
             $gateway->ensureConfigured();
         } catch (RuntimeException $exception) {
-            return $exception->getMessage();
+            return __($exception->getMessage());
         }
 
         try {
             BulkSmsBdGateway::commaSeparatedNumbers([$phone]);
         } catch (InvalidArgumentException $exception) {
-            return $exception->getMessage();
+            return __($exception->getMessage());
         }
 
         return null;

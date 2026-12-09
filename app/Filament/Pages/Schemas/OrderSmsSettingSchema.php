@@ -20,8 +20,8 @@ class OrderSmsSettingSchema
     public static function sections(): array
     {
         return [
-            Section::make('Available placeholders')
-                ->description('Click a variable to copy it, then paste into the template below. Values are filled from each sale automatically.')
+            Section::make(__('Available placeholders'))
+                ->description(__('Click a variable to copy it, then paste into the template below. Values are filled from each sale automatically.'))
                 ->schema([
                     Grid::make([
                         'default' => 1,
@@ -30,33 +30,33 @@ class OrderSmsSettingSchema
                     ])->schema(self::placeholderEntries()),
                 ])
                 ->compact(),
-            Section::make('Message template')
-                ->description('Sent to the customer after a successful sale. Bangla and English are supported; emojis are not allowed.')
+            Section::make(__('Message template'))
+                ->description(__('Sent to the customer after a successful sale. Bangla and English are supported; emojis are not allowed.'))
                 ->schema([
                     Textarea::make('order_sms_template')
-                        ->label('Order SMS')
+                        ->label(__('Order SMS'))
                         ->rows(7)
                         ->maxLength(1000)
                         ->live(debounce: 300)
                         ->required()
-                        ->helperText('Long messages use multiple SMS credits per customer (BulkSMS BD part rules).')
+                        ->helperText(__('Long messages use multiple SMS credits per customer.'))
                         ->rules([
                             fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                                 if (! is_string($value) || ! SmsPartCounter::containsEmoji($value)) {
                                     return;
                                 }
 
-                                $fail('Emojis are not allowed in the SMS template.');
+                                $fail(__('Emojis are not allowed in the SMS template.'));
                             },
                         ])
                         ->columnSpanFull(),
                     TextEntry::make('order_sms_live_preview')
-                        ->label('Preview with sample data')
+                        ->label(__('Preview with sample data'))
                         ->state(function (Get $get): string {
                             $template = trim((string) ($get('order_sms_template') ?? ''));
 
                             if ($template === '') {
-                                return 'Your message preview will appear here.';
+                                return __('Your message preview will appear here.');
                             }
 
                             return OrderSmsTemplate::renderSample($template);
@@ -66,7 +66,7 @@ class OrderSmsSettingSchema
                     Grid::make(2)
                         ->schema([
                             TextEntry::make('order_sms_estimated_count')
-                                ->label('Estimated SMS per order')
+                                ->label(__('Estimated SMS per order'))
                                 ->badge()
                                 ->state(function (Get $get): string {
                                     $template = (string) ($get('order_sms_template') ?? '');
@@ -75,7 +75,7 @@ class OrderSmsSettingSchema
                                     return $parts === 0 ? '—' : (string) $parts;
                                 }),
                             TextEntry::make('order_sms_encoding_hint')
-                                ->label('Encoding (preview)')
+                                ->label(__('Encoding (preview)'))
                                 ->state(function (Get $get): string {
                                     $template = trim((string) ($get('order_sms_template') ?? ''));
 
@@ -86,8 +86,8 @@ class OrderSmsSettingSchema
                                     $sample = OrderSmsTemplate::renderSample($template);
 
                                     return SmsPartCounter::requiresUnicodeEncoding($sample)
-                                        ? 'Unicode — up to 70 chars per part'
-                                        : 'GSM — up to 160 chars per part';
+                                        ? __('Unicode — up to 70 chars per part')
+                                        : __('GSM — up to 160 chars per part');
                                 }),
                         ]),
                 ]),
@@ -103,11 +103,11 @@ class OrderSmsSettingSchema
 
         foreach (OrderSmsTemplate::placeholders() as $index => $placeholder) {
             $entries[] = TextEntry::make("order_sms_placeholder_{$index}")
-                ->label($placeholder['label'])
+                ->label(__($placeholder['label']))
                 ->state($placeholder['token'])
                 ->fontFamily(FontFamily::Mono)
                 ->copyable()
-                ->copyMessage('Copied')
+                ->copyMessage(__('Copied'))
                 ->copyMessageDuration(1500);
         }
 

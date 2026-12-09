@@ -58,7 +58,7 @@ class AccountHistory extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Account history';
+        return __('Account history');
     }
 
     public function getSubheading(): string|Htmlable|null

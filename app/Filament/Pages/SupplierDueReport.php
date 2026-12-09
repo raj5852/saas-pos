@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Supplier;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -27,6 +28,7 @@ class SupplierDueReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'supplier-due-report';
 
@@ -62,7 +64,7 @@ class SupplierDueReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Supplier Due Report';
+        return __('Supplier Due Report');
     }
 
     public static function dueSuppliersQuery(): Builder
@@ -85,24 +87,24 @@ class SupplierDueReport extends Page implements HasTable
             ->query(fn (): Builder => self::dueSuppliersQuery())
             ->columns([
                 TextColumn::make('name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
-                    ->label('Email')
+                    ->label(__('Email'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('phone')
-                    ->label('Phone')
+                    ->label(__('Phone'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('address')
-                    ->label('Address')
+                    ->label(__('Address'))
                     ->searchable()
                     ->limit(40)
                     ->placeholder('—'),
                 TextColumn::make('invoice_due')
-                    ->label('Invoice due')
+                    ->label(__('Invoice due'))
                     ->state(fn (Supplier $record): float => $record->purchaseDue())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
@@ -110,12 +112,12 @@ class SupplierDueReport extends Page implements HasTable
                         return $query->orderBy('purchase_due', $direction);
                     }),
                 TextColumn::make('direct_due')
-                    ->label('Direct due')
+                    ->label(__('Direct due'))
                     ->state(fn (Supplier $record): float => $record->directDue())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('total_due')
-                    ->label('Total due')
+                    ->label(__('Total due'))
                     ->state(fn (Supplier $record): float => $record->totalDue())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()

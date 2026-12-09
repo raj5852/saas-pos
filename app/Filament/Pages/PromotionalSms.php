@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Schemas\PromotionalSmsForm;
 use App\Models\Customer;
 use App\Models\Setting;
@@ -24,15 +25,16 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use RuntimeException;
 /**
  * @property-read Schema $form
  */
+use RuntimeException;
 use UnitEnum;
 
 class PromotionalSms extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     /**
      * @var array<string, mixed>|null
@@ -61,7 +63,7 @@ class PromotionalSms extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Promotional SMS';
+        return __('Promotional SMS');
     }
 
     #[Unexposed]
@@ -81,8 +83,8 @@ class PromotionalSms extends Page
 
         if ($count === 0) {
             Notification::make()
-                ->title('No customers')
-                ->body('No customers with a phone number were found.')
+                ->title(__('No customers'))
+                ->body(__('No customers with a phone number were found.'))
                 ->warning()
                 ->send();
 
@@ -90,7 +92,7 @@ class PromotionalSms extends Page
         }
 
         Notification::make()
-            ->title('All customers selected')
+            ->title(__('All customers selected'))
             ->body("{$count} recipient(s) selected.")
             ->success()
             ->send();
@@ -110,19 +112,19 @@ class PromotionalSms extends Page
 
         if (! is_array($customerIds) || $customerIds === []) {
             throw ValidationException::withMessages([
-                'data.customer_ids' => 'Please select at least one customer.',
+                'data.customer_ids' => __('Please select at least one customer.'),
             ]);
         }
 
         if ($body === '') {
             throw ValidationException::withMessages([
-                'data.body' => 'Please enter an SMS message.',
+                'data.body' => __('Please enter an SMS message.'),
             ]);
         }
 
         if (SmsPartCounter::containsEmoji($body)) {
             throw ValidationException::withMessages([
-                'data.body' => 'Emojis are not allowed in the SMS body.',
+                'data.body' => __('Emojis are not allowed in the SMS body.'),
             ]);
         }
 
@@ -136,7 +138,7 @@ class PromotionalSms extends Page
 
         if ($customers->count() !== count($customerIds)) {
             throw ValidationException::withMessages([
-                'data.customer_ids' => 'One or more selected customers are invalid or have no phone number.',
+                'data.customer_ids' => __('One or more selected customers are invalid or have no phone number.'),
             ]);
         }
 
@@ -146,7 +148,7 @@ class PromotionalSms extends Page
             );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
-                'data.customer_ids' => $exception->getMessage(),
+                'data.customer_ids' => __($exception->getMessage()),
             ]);
         }
 
@@ -157,8 +159,8 @@ class PromotionalSms extends Page
             $gateway->ensureConfigured();
         } catch (RuntimeException $exception) {
             Notification::make()
-                ->title('SMS not configured')
-                ->body($exception->getMessage())
+                ->title(__('SMS not configured'))
+                ->body(__($exception->getMessage()))
                 ->danger()
                 ->send();
 
@@ -175,7 +177,7 @@ class PromotionalSms extends Page
 
             if ((int) $setting->sms_count < $smsCreditsNeeded) {
                 throw ValidationException::withMessages([
-                    'data.customer_ids' => 'Not enough SMS balance. Reduce recipients, shorten the message, or top up your account.',
+                    'data.customer_ids' => __('Not enough SMS balance. Reduce recipients, shorten the message, or top up your account.'),
                 ]);
             }
 
@@ -183,7 +185,7 @@ class PromotionalSms extends Page
 
             if (! $gateway->successful($response)) {
                 throw ValidationException::withMessages([
-                    'data.body' => $gateway->failureMessage($response),
+                    'data.body' => __($gateway->failureMessage($response)),
                 ]);
             }
 
@@ -204,8 +206,11 @@ class PromotionalSms extends Page
         ]);
 
         Notification::make()
-            ->title('SMS sent')
-            ->body("{$recipientCount} recipient(s), {$smsCreditsNeeded} SMS credit(s) used.")
+            ->title(__('SMS sent'))
+            ->body(__(':recipients recipient(s), :credits SMS credit(s) used.', [
+                'recipients' => $recipientCount,
+                'credits' => $smsCreditsNeeded,
+            ]))
             ->success()
             ->send();
     }
@@ -221,14 +226,14 @@ class PromotionalSms extends Page
                     ->footer([
                         Actions::make([
                             Action::make('selectAllCustomers')
-                                ->label('Select all')
+                                ->label(__('Select all'))
                                 ->action('selectAllCustomers'),
                             Action::make('clearCustomers')
-                                ->label('Clear')
+                                ->label(__('Clear'))
                                 ->color('gray')
                                 ->action('clearCustomers'),
                             Action::make('send')
-                                ->label('Send SMS')
+                                ->label(__('Send SMS'))
                                 ->icon(Heroicon::OutlinedPaperAirplane)
                                 ->submit('send'),
                         ])->alignEnd(),

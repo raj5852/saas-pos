@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
@@ -17,6 +18,7 @@ use UnitEnum;
 class TodayReport extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'today-report';
 
@@ -32,7 +34,7 @@ class TodayReport extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Today Report';
+        return __('Today Report');
     }
 
     /**

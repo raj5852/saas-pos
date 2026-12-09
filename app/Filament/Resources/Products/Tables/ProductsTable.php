@@ -28,37 +28,37 @@ class ProductsTable
         return $table
             ->columns([
                 ImageColumn::make('product_image')
-                    ->label('Image')
+                    ->label(__('Image'))
                     ->disk('public')
                     ->defaultImageUrl('/images/404-product.jpg'),
                 TextColumn::make('product_code')
-                    ->label('Code')
+                    ->label(__('Code'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('product_name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->wrap()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('category.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('brand.name')
-                    ->label('Brand')
+                    ->label(__('Brand'))
                     ->placeholder('—')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('sale_price')
-                    ->label('Price')
+                    ->label(__('Price'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('purchase_cost')
-                    ->label('Cost')
+                    ->label(__('Cost'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('product_details')
-                    ->label('Details')
+                    ->label(__('Details'))
                     ->placeholder('—')
                     ->limit(40)
                     ->wrap(),
@@ -67,12 +67,12 @@ class ProductsTable
                 self::textContainsFilter('product_code', 'Product code'),
                 self::textContainsFilter('product_name', 'Product name'),
                 SelectFilter::make('category')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->relationship('category', 'name')
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('brand')
-                    ->label('Brand')
+                    ->label(__('Brand'))
                     ->relationship('brand', 'name')
                     ->searchable()
                     ->preload(),
@@ -109,8 +109,8 @@ class ProductsTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete product')
-                        ->body($refusal)
+                        ->title(__('Cannot delete product'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -120,7 +120,7 @@ class ProductsTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Product deleted')
+                    ->title(__('Product deleted'))
                     ->success()
                     ->send();
 
@@ -133,8 +133,8 @@ class ProductsTable
         return Filter::make($column)
             ->schema([
                 TextInput::make('value')
-                    ->label($label)
-                    ->placeholder($label)
+                    ->label(__($label))
+                    ->placeholder(__($label))
                     ->live(onBlur: true),
             ])
             ->query(fn (Builder $query, array $data): Builder => $query->containing($column, $data['value'] ?? null))
@@ -143,7 +143,7 @@ class ProductsTable
                     return [];
                 }
 
-                return [Indicator::make($label.': '.trim((string) $state['value']))];
+                return [Indicator::make(__($label).': '.trim((string) $state['value']))];
             });
     }
 }

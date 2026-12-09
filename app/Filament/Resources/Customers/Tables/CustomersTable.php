@@ -28,40 +28,40 @@ class CustomersTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
-                    ->label('Email')
+                    ->label(__('Email'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('phone')
-                    ->label('Phone')
+                    ->label(__('Phone'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('address')
-                    ->label('Address')
+                    ->label(__('Address'))
                     ->limit(40)
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('sale_receivable')
-                    ->label('Receivable')
+                    ->label(__('Receivable'))
                     ->state(fn (Customer $record): float => $record->saleReceivable())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('sale_paid')
-                    ->label('Paid')
+                    ->label(__('Paid'))
                     ->state(fn (Customer $record): float => $record->salePaid())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('sale_due')
-                    ->label('Sale Due')
+                    ->label(__('Sale Due'))
                     ->state(fn (Customer $record): float => $record->saleDue())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('opening_wallet')
-                    ->label('Wallet Balance')
+                    ->label(__('Wallet Balance'))
                     ->state(fn (Customer $record): string => $record->openingWalletLabel())
                     ->color(fn (Customer $record): string => $record->openingWalletColor()),
                 TextColumn::make('total_due')
-                    ->label('Total Due')
+                    ->label(__('Total Due'))
                     ->state(fn (Customer $record): string => $record->totalDueLabel())
                     ->color(fn (Customer $record): string => $record->totalDueColor()),
             ])
@@ -73,7 +73,7 @@ class CustomersTable
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('customer')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->options(fn (): array => CustomerLedgerTable::customerOptions(excludingDefault: true))
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search, excludingDefault: true))
@@ -97,7 +97,7 @@ class CustomersTable
             ->recordActions([
                 ActionGroup::make([
                     Action::make('ledger')
-                        ->label('Ledger')
+                        ->label(__('Ledger'))
                         ->icon(Heroicon::OutlinedBookOpen)
                         ->url(fn (Customer $record): string => CustomerLedgers::getUrl([
                             'filters' => [
@@ -105,14 +105,14 @@ class CustomersTable
                             ],
                         ])),
                     Action::make('manageWallet')
-                        ->label('Manage wallet')
+                        ->label(__('Manage wallet'))
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->modalHeading(fn (Customer $record): string => $record->name)
                         ->modalDescription(fn (Customer $record): string => 'এখন: '.$record->openingWalletLabel())
                         ->fillForm(fn (Customer $record): array => $record->walletPaymentForm())
                         ->schema([
                             Select::make('payment_type')
-                                ->label('Payment type')
+                                ->label(__('Payment type'))
                                 ->options([
                                     'received' => 'Cash receive — কাস্টমার দেবে',
                                     'pay' => 'Cash pay — দোকান দেবে',
@@ -120,7 +120,7 @@ class CustomersTable
                                 ->required()
                                 ->native(false),
                             TextInput::make('amount')
-                                ->label('Amount')
+                                ->label(__('Amount'))
                                 ->numeric()
                                 ->inputMode('decimal')
                                 ->minValue(0)
@@ -130,13 +130,13 @@ class CustomersTable
                                 ->live(onBlur: true)
                                 ->prefix(fn (): string => Setting::currencyName()),
                             Select::make('account_id')
-                                ->label('Account')
+                                ->label(__('Account'))
                                 ->options(fn (): array => Account::selectableOptions())
                                 ->searchable()
                                 ->native(false)
                                 ->required(),
                             Textarea::make('note')
-                                ->label('Note')
+                                ->label(__('Note'))
                                 ->rows(3)
                                 ->maxLength(65535),
                         ])
@@ -151,7 +151,7 @@ class CustomersTable
 
                             if ($account === null) {
                                 Notification::make()
-                                    ->title('Please select a transaction account')
+                                    ->title(__('Please select a transaction account'))
                                     ->danger()
                                     ->send();
 
@@ -165,13 +165,13 @@ class CustomersTable
                                 $data['note'] ?? null,
                             );
                         })
-                        ->successNotificationTitle('Wallet updated'),
+                        ->successNotificationTitle(__('Wallet updated')),
                     EditAction::make()
                         ->visible(fn (Customer $record): bool => ! $record->is_default),
                     self::makeDeleteAction(DeleteAction::make())
                         ->visible(fn (Customer $record): bool => ! $record->is_default),
                 ])
-                    ->label('Actions')
+                    ->label(__('Actions'))
                     ->button()
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
@@ -187,8 +187,8 @@ class CustomersTable
 
                 if ($refusal !== null) {
                     Notification::make()
-                        ->title('Cannot delete customer')
-                        ->body($refusal)
+                        ->title(__('Cannot delete customer'))
+                        ->body(__($refusal))
                         ->danger()
                         ->send();
 
@@ -198,7 +198,7 @@ class CustomersTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Customer deleted')
+                    ->title(__('Customer deleted'))
                     ->success()
                     ->send();
 

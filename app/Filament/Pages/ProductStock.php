@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Products\Tables\ProductStockTable;
 use App\Models\Product;
 use BackedEnum;
@@ -26,6 +27,7 @@ class ProductStock extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'stock';
 
@@ -61,7 +63,7 @@ class ProductStock extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Stock';
+        return __('Stock');
     }
 
     #[Unexposed]

@@ -40,11 +40,13 @@
                 fontSize: 10,
                 heightError: '',
                 fontError: '',
+                heightErrorMessage: @js(__('Barcode height must be a whole number from 16 to 80.')),
+                fontErrorMessage: @js(__('Font size must be a whole number from 8 to 24.')),
                 commitHeight() {
                     const value = String(this.heightInput).trim()
 
                     if (!/^\d+$/.test(value) || Number(value) < 16 || Number(value) > 80) {
-                        this.heightError = 'Barcode height must be a whole number from 16 to 80.'
+                        this.heightError = this.heightErrorMessage
                         return
                     }
 
@@ -55,7 +57,7 @@
                     const value = String(this.fontInput).trim()
 
                     if (!/^\d+$/.test(value) || Number(value) < 8 || Number(value) > 24) {
-                        this.fontError = 'Font size must be a whole number from 8 to 24.'
+                        this.fontError = this.fontErrorMessage
                         return
                     }
 
@@ -81,15 +83,15 @@
         <div class="space-y-4">
             <section class="barcode-no-print rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900">
                 <label class="block max-w-xl text-sm">
-                    <span class="mb-1 block font-medium text-gray-700 dark:text-gray-200">Paper size</span>
+                    <span class="mb-1 block font-medium text-gray-700 dark:text-gray-200">{{ __('Paper size') }}</span>
                     <select
                         wire:model.live="paper"
                         class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-gray-950"
                     >
                         @foreach ($this->paperChoices() as $group => $options)
-                            <optgroup label="{{ $group }}">
+                            <optgroup label="{{ __($group) }}">
                                 @foreach ($options as $value => $option)
-                                    <option value="{{ $value }}">{{ $option['label'] }}</option>
+                                    <option value="{{ $value }}">{{ __($option['label']) }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach
@@ -98,30 +100,30 @@
             </section>
 
             <section class="barcode-no-print rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900">
-                <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Label design</h2>
+                <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ __('Label design') }}</h2>
 
                 <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700 dark:text-gray-200">
                     <label class="inline-flex items-center gap-2">
                         <input type="checkbox" wire:model.live="showName" class="rounded border-gray-300 accent-brand">
-                        Product name
+                        {{ __('Product name') }}
                     </label>
                     <label class="inline-flex items-center gap-2">
                         <input type="checkbox" wire:model.live="showBarcode" class="rounded border-gray-300 accent-brand">
-                        Barcode
+                        {{ __('Barcode') }}
                     </label>
                     <label class="inline-flex items-center gap-2">
                         <input type="checkbox" wire:model.live="showCode" class="rounded border-gray-300 accent-brand">
-                        Barcode number
+                        {{ __('Barcode number') }}
                     </label>
                     <label class="inline-flex items-center gap-2">
                         <input type="checkbox" wire:model.live="showPrice" class="rounded border-gray-300 accent-brand">
-                        Price
+                        {{ __('Price') }}
                     </label>
                 </div>
 
                 <div class="mt-4 grid gap-3 sm:grid-cols-2" wire:ignore>
                     <label class="text-sm">
-                        <span class="mb-1 block text-gray-600 dark:text-gray-300">Barcode height</span>
+                        <span class="mb-1 block text-gray-600 dark:text-gray-300">{{ __('Barcode height') }}</span>
                         <input
                             type="number"
                             min="16"
@@ -136,7 +138,7 @@
                         <p class="mt-1 text-xs text-red-600" x-show="heightError" x-text="heightError"></p>
                     </label>
                     <label class="text-sm">
-                        <span class="mb-1 block text-gray-600 dark:text-gray-300">Font size</span>
+                        <span class="mb-1 block text-gray-600 dark:text-gray-300">{{ __('Font size') }}</span>
                         <input
                             type="number"
                             min="8"
@@ -155,12 +157,12 @@
 
             <section class="barcode-no-print relative z-20 rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900">
                 <label class="relative block text-sm">
-                    <span class="mb-1 block font-medium text-gray-700 dark:text-gray-200">Product</span>
+                    <span class="mb-1 block font-medium text-gray-700 dark:text-gray-200">{{ __('Product') }}</span>
                     <input
                         type="text"
                         wire:model.live="productSearch"
                         wire:keydown.enter.prevent="addFirstResult"
-                        placeholder="Scan or search by code or name"
+                        placeholder="{{ __('Scan or search by code or name') }}"
                         class="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-white/10 dark:bg-gray-950"
                     >
                     @if (trim($productSearch) !== '')
@@ -175,7 +177,7 @@
                                     <span class="shrink-0 font-mono text-xs text-gray-500">{{ $product->product_code }}</span>
                                 </button>
                             @empty
-                                <p class="px-3 py-2 text-sm text-gray-500">No product found</p>
+                                <p class="px-3 py-2 text-sm text-gray-500">{{ __('No product found') }}</p>
                             @endforelse
                         </div>
                     @endif
@@ -185,11 +187,11 @@
             <section class="barcode-no-print rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900">
                 <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-white/10">
                     <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-                        Selected products
+                        {{ __('Selected products') }}
                         <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs text-white">{{ count($lines) }}</span>
                     </h2>
                     <div class="flex items-center gap-2">
-                        <button type="button" wire:click="resetLines" class="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50">Reset</button>
+                        <button type="button" wire:click="resetLines" class="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50">{{ __('Reset') }}</button>
                         <button
                             type="button"
                             onclick="window.openBarcodePrint()"
@@ -198,7 +200,7 @@
                                 'rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover',
                                 'cursor-not-allowed opacity-50' => $lines === [],
                             ])
-                        >Print</button>
+                        >{{ __('Print') }}</button>
                     </div>
                 </div>
 
@@ -206,9 +208,9 @@
                     <table class="w-full text-left text-sm">
                         <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-white/5">
                             <tr>
-                                <th class="px-4 py-2 font-medium">Product name</th>
-                                <th class="px-4 py-2 font-medium">Code</th>
-                                <th class="px-4 py-2 font-medium">Quantity</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Product name') }}</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Code') }}</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Quantity') }}</th>
                                 <th class="px-4 py-2 font-medium"></th>
                             </tr>
                         </thead>
@@ -227,12 +229,12 @@
                                         >
                                     </td>
                                     <td class="px-4 py-2 text-right">
-                                        <button type="button" wire:click="removeLine({{ $index }})" class="rounded-md px-2 py-1 text-red-600 hover:bg-red-50" aria-label="Remove {{ $line['name'] }}">×</button>
+                                        <button type="button" wire:click="removeLine({{ $index }})" class="rounded-md px-2 py-1 text-red-600 hover:bg-red-50" aria-label="{{ __('Remove :name', ['name' => $line['name']]) }}">×</button>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-4 py-6 text-center text-gray-500">Search a product to add labels.</td>
+                                    <td colspan="4" class="px-4 py-6 text-center text-gray-500">{{ __('Search a product to add labels.') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -245,7 +247,7 @@
                 'barcode-sticker' => $this->isSticker(),
             ])>
                 <div class="barcode-no-print mb-3 flex items-center gap-2">
-                    <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Barcode preview</h2>
+                    <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ __('Barcode preview') }}</h2>
                     @if ($this->pageCount() > 0)
                         <span class="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
                             {{ $this->pageCount() }} {{ $this->pageCount() === 1 ? 'page' : 'pages' }}
@@ -255,7 +257,7 @@
 
                 @if ($lines === [])
                     <div class="flex min-h-40 items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-500">
-                        Labels appear here after you add a product.
+                        {{ __('Labels appear here after you add a product.') }}
                     </div>
                 @else
                     <div @class([
@@ -272,7 +274,7 @@
                     </div>
                     @if ($this->labelCount() > count($this->sheetLabels()))
                         <p class="barcode-no-print mt-3 text-center text-xs text-gray-500">
-                            Showing the first {{ count($this->sheetLabels()) }} of {{ $this->labelCount() }} labels.
+                            {{ __('Showing the first :shown of :total labels.', ['shown' => count($this->sheetLabels()), 'total' => $this->labelCount()]) }}
                         </p>
                     @endif
                 @endif
@@ -281,7 +283,7 @@
 
         <aside class="barcode-no-print sticky top-4 rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900">
             <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-white/10">
-                <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Live preview</h2>
+                <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ __('Live preview') }}</h2>
                 <div class="flex gap-1 text-xs">
                     @foreach ([100, 150, 200] as $level)
                         <button
@@ -300,7 +302,7 @@
             <div class="min-h-48 overflow-auto bg-[radial-gradient(circle,_rgba(0,0,0,0.08)_1px,_transparent_1px)] bg-[size:10px_10px] px-4 py-8 dark:bg-[radial-gradient(circle,_rgba(255,255,255,0.12)_1px,_transparent_1px)]">
                 @if ($lines === [])
                     <div class="mx-auto flex h-28 w-44 items-center justify-center rounded border border-dashed border-gray-300 bg-white text-xs text-gray-400">
-                        No label yet
+                        {{ __('No label yet') }}
                     </div>
                 @else
                     @php($preview = $this->previewMetrics())

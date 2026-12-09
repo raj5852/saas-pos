@@ -40,19 +40,19 @@ class TopSellingProductsTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Top selling products')
-            ->description('Highest quantity sold (all time)')
+            ->heading(__('Top selling products'))
+            ->description(__('Highest quantity sold (all time)'))
             ->query(fn (): Builder => self::topSellingProductsQuery())
             ->columns([
                 TextColumn::make('product_name')
-                    ->label('Product')
+                    ->label(__('Product'))
                     ->searchable(false),
                 TextColumn::make('total_qty_sold')
-                    ->label('Qty sold')
+                    ->label(__('Qty sold'))
                     ->numeric()
                     ->alignEnd(),
                 TextColumn::make('total_sales')
-                    ->label('Sales')
+                    ->label(__('Sales'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])
@@ -60,7 +60,7 @@ class TopSellingProductsTable extends TableWidget
             ->searchable(false)
             ->headerActions([
                 Action::make('viewProducts')
-                    ->label('All products')
+                    ->label(__('All products'))
                     ->icon(Heroicon::OutlinedCube)
                     ->url(ProductResource::getUrl('index')),
             ]);

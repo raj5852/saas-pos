@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Damages;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Damages\Pages\CreateDamage;
 use App\Filament\Resources\Damages\Pages\EditDamage;
 use App\Filament\Resources\Damages\Pages\ListDamages;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class DamageResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Damage::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

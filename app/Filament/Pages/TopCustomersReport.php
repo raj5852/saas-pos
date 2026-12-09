@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Customer;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -33,6 +34,7 @@ class TopCustomersReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'top-customers-report';
 
@@ -68,7 +70,7 @@ class TopCustomersReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Top Customers';
+        return __('Top Customers');
     }
 
     /**
@@ -114,7 +116,7 @@ class TopCustomersReport extends Page implements HasTable
 
         if ($end->lt($start)) {
             Notification::make()
-                ->title('End date must be on or after start date.')
+                ->title(__('End date must be on or after start date.'))
                 ->danger()
                 ->send();
 
@@ -141,24 +143,24 @@ class TopCustomersReport extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
-                    ->label('Email')
+                    ->label(__('Email'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('phone')
-                    ->label('Phone')
+                    ->label(__('Phone'))
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('address')
-                    ->label('Address')
+                    ->label(__('Address'))
                     ->searchable()
                     ->limit(40)
                     ->placeholder('—'),
                 TextColumn::make('total_sell')
-                    ->label('Total sell')
+                    ->label(__('Total sell'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
@@ -168,15 +170,15 @@ class TopCustomersReport extends Page implements HasTable
             ->defaultSort('total_sell', 'desc')
             ->filters([
                 Filter::make('period')
-                    ->label('Date range')
+                    ->label(__('Date range'))
                     ->schema([
                         DatePicker::make('start_date')
-                            ->label('Start date')
+                            ->label(__('Start date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->startOfMonth()),
                         DatePicker::make('end_date')
-                            ->label('End date')
+                            ->label(__('End date'))
                             ->native(false)
                             ->closeOnDateSelection()
                             ->default(now()->endOfMonth()),

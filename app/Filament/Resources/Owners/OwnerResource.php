@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Owners;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Owners\Pages\CreateOwner;
 use App\Filament\Resources\Owners\Pages\EditOwner;
 use App\Filament\Resources\Owners\Pages\ListOwners;
@@ -16,6 +18,9 @@ use Filament\Tables\Table;
 
 class OwnerResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Owner::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

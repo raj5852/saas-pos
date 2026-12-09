@@ -14,7 +14,7 @@
         @foreach ($boxes as $label => $amount)
             <div class="rounded-xl border border-gray-300 bg-white px-4 py-4 shadow-sm dark:border-gray-600 dark:bg-gray-900">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
-                    {{ $label }}
+                    {{ __($label) }}
                 </p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-gray-950 dark:text-white">
                     {{ $money($amount) }}

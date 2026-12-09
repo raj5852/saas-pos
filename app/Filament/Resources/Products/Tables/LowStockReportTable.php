@@ -14,35 +14,35 @@ class LowStockReportTable
         return $table
             ->columns([
                 ImageColumn::make('product_image')
-                    ->label('Image')
+                    ->label(__('Image'))
                     ->disk('public')
                     ->defaultImageUrl('/images/404-product.jpg'),
                 TextColumn::make('product_name')
-                    ->label('Product name')
+                    ->label(__('Product name'))
                     ->description(fn ($record): ?string => filled($record->product_code) ? $record->product_code : null)
                     ->searchable(['product_name', 'product_code'])
                     ->sortable(),
                 TextColumn::make('category.name')
-                    ->label('Category')
+                    ->label(__('Category'))
                     ->sortable()
                     ->searchable()
                     ->placeholder('—'),
                 TextColumn::make('sale_price')
-                    ->label('Price')
+                    ->label(__('Price'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('inventory.sold_in_text')
-                    ->label('Sale')
+                    ->label(__('Sale'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.purchased_in_text')
-                    ->label('Purchases')
+                    ->label(__('Purchases'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.available_stock_in_text')
-                    ->label('Available stock')
+                    ->label(__('Available stock'))
                     ->placeholder('—'),
                 TextColumn::make('inventory.sale_value')
-                    ->label('Sell value')
+                    ->label(__('Sell value'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->placeholder('—'),

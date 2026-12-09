@@ -20,12 +20,12 @@ class AccountTransferModalForm
     public static function forTransfer(Account $fromAccount): array
     {
         return [
-            Section::make('Transfer')
-                ->description('Move funds from this account to another account.')
+            Section::make(__('Transfer'))
+                ->description(__('Move funds from this account to another account.'))
                 ->icon(Heroicon::OutlinedArrowsRightLeft)
                 ->schema([
                     Select::make('to_account_id')
-                        ->label('To account')
+                        ->label(__('To account'))
                         ->required()
                         ->searchable()
                         ->preload()
@@ -33,7 +33,7 @@ class AccountTransferModalForm
                             ->except($fromAccount->getKey())
                             ->all()),
                     TextInput::make('amount')
-                        ->label('Amount')
+                        ->label(__('Amount'))
                         ->required()
                         ->numeric()
                         ->inputMode('decimal')
@@ -43,7 +43,7 @@ class AccountTransferModalForm
                         ->prefix(fn (): string => Setting::currencyName())
                         ->autofocus(),
                     Textarea::make('note')
-                        ->label('Note')
+                        ->label(__('Note'))
                         ->rows(3)
                         ->maxLength(65535)
                         ->columnSpanFull(),

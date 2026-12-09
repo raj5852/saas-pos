@@ -38,19 +38,19 @@ class RecentTransitionsTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Recent transactions')
-            ->description('Latest five account movements')
+            ->heading(__('Recent transactions'))
+            ->description(__('Latest five account movements'))
             ->query(fn (): Builder => self::recentTransitionsQuery())
             ->columns([
                 TextColumn::make('date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date()
                     ->sortable(false),
                 TextColumn::make('account.name')
-                    ->label('Account')
+                    ->label(__('Account'))
                     ->placeholder('—'),
                 TextColumn::make('type')
-                    ->label('Type')
+                    ->label(__('Type'))
                     ->badge()
                     ->formatStateUsing(fn (TransitionType $state): string => match ($state) {
                         TransitionType::OpeningBalance => 'Opening',
@@ -63,7 +63,7 @@ class RecentTransitionsTable extends TableWidget
                         TransitionType::OpeningBalance => 'gray',
                     }),
                 TextColumn::make('amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])
@@ -72,7 +72,7 @@ class RecentTransitionsTable extends TableWidget
             ->searchable(false)
             ->headerActions([
                 Action::make('viewAccounts')
-                    ->label('All accounts')
+                    ->label(__('All accounts'))
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->url(AccountResource::getUrl('index')),
             ]);

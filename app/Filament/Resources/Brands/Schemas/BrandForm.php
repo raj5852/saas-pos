@@ -20,7 +20,7 @@ class BrandForm
                     ->autofocus()
                     ->scopedUnique(Brand::class, ignoreRecord: true),
                 FileUpload::make('logo')
-                    ->label('Brand logo')
+                    ->label(__('Brand logo'))
                     ->image()
                     ->disk('public')
                     ->directory('brands')
@@ -30,7 +30,7 @@ class BrandForm
                     ->optimize('webp')
                     ->resize(50),
                 Textarea::make('descriptin')
-                    ->label('Description')
+                    ->label(__('Description'))
                     ->rows(4)
                     ->maxLength(2000)
                     ->columnSpanFull(),

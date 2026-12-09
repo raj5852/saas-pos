@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Suppliers;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Suppliers\Pages\CreateSupplier;
 use App\Filament\Resources\Suppliers\Pages\EditSupplier;
 use App\Filament\Resources\Suppliers\Pages\ListSuppliers;
@@ -17,6 +19,9 @@ use UnitEnum;
 
 class SupplierResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Supplier::class;
 
     protected static ?string $recordRouteKeyName = 'uuid';

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
 use App\Models\Customer;
@@ -32,6 +33,7 @@ class SmsHistory extends Page implements HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'sms-history';
 
@@ -67,7 +69,7 @@ class SmsHistory extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'SMS history';
+        return __('SMS history');
     }
 
     #[Unexposed]
@@ -76,12 +78,12 @@ class SmsHistory extends Page implements HasTable
         return $table
             ->columns([
                 TextColumn::make('created_at')
-                    ->label('Sent at')
+                    ->label(__('Sent at'))
                     ->wrapHeader()
                     ->dateTime()
                     ->sortable(),
                 TextColumn::make('customer.name')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->wrapHeader()
                     ->sortable()
                     ->color(fn (SmsRecord $record): ?string => filled($record->customer?->uuid) ? 'info' : null)
@@ -93,15 +95,15 @@ class SmsHistory extends Page implements HasTable
                         ])
                         : null),
                 TextColumn::make('customer.phone')
-                    ->label('Phone')
+                    ->label(__('Phone'))
                     ->wrapHeader()
                     ->placeholder('—'),
                 TextColumn::make('sms_parts')
-                    ->label('SMS parts')
+                    ->label(__('SMS parts'))
                     ->wrapHeader()
                     ->state(fn (SmsRecord $record): int => SmsPartCounter::partsForMessage((string) $record->body)),
                 TextColumn::make('body')
-                    ->label('Message')
+                    ->label(__('Message'))
                     ->wrapHeader()
                     ->wrap()
                     ->width('24rem'),
@@ -111,8 +113,8 @@ class SmsHistory extends Page implements HasTable
                 $this->sentDateFilter('start_date', 'Start date', '>='),
                 $this->sentDateFilter('end_date', 'End date', '<='),
                 SelectFilter::make('customer')
-                    ->label('Customer')
-                    ->placeholder('Select customer')
+                    ->label(__('Customer'))
+                    ->placeholder(__('Select customer'))
                     ->options(fn (): array => CustomerLedgerTable::customerOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
@@ -146,7 +148,7 @@ class SmsHistory extends Page implements HasTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
+                    ->label(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

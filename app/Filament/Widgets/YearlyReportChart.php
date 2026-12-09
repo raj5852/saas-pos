@@ -8,6 +8,7 @@ use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class YearlyReportChart extends ChartWidget
 {
@@ -17,7 +18,10 @@ class YearlyReportChart extends ChartWidget
 
     protected static bool $isLazy = false;
 
-    protected ?string $heading = 'Yearly Report';
+    public function getHeading(): ?string
+    {
+        return __('Yearly Report');
+    }
 
     protected ?string $maxHeight = '320px';
 
@@ -31,20 +35,9 @@ class YearlyReportChart extends ChartWidget
      */
     public static function monthLabels(): array
     {
-        return [
-            'January',
-            'February',
-            'March',
-            'April',
-            'May',
-            'June',
-            'July',
-            'August',
-            'September',
-            'October',
-            'November',
-            'December',
-        ];
+        return collect(range(1, 12))
+            ->map(fn (int $month): string => Carbon::create(month: $month, day: 1)->translatedFormat('F'))
+            ->all();
     }
 
     /**
@@ -99,14 +92,14 @@ class YearlyReportChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Purchased Amount',
+                    'label' => __('Purchased Amount'),
                     'data' => $totals['purchased'],
                     'backgroundColor' => '#6b7280',
                     'borderColor' => '#6b7280',
                     'borderWidth' => 1,
                 ],
                 [
-                    'label' => 'Sold Amount',
+                    'label' => __('Sold Amount'),
                     'data' => $totals['sold'],
                     'backgroundColor' => '#f59e0b',
                     'borderColor' => '#f59e0b',

@@ -51,25 +51,25 @@
 
             <div class="mt-4 flex items-center gap-2">
                 <div class="h-px flex-1 bg-stone-900"></div>
-                <p class="shrink-0 text-[10px] font-semibold tracking-[0.2em] text-stone-800 uppercase">Chalan</p>
+                <p class="shrink-0 text-[10px] font-semibold tracking-[0.2em] text-stone-800 uppercase">{{ __('Chalan') }}</p>
                 <div class="h-px flex-1 bg-stone-900"></div>
             </div>
 
             <div class="mt-3 rounded border border-stone-300 bg-stone-50 px-2.5 py-2">
                 <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[10.5px]">
                     <div>
-                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Bill no</p>
+                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ __('Bill no') }}</p>
                         <p class="font-semibold tabular-nums">{{ $invoiceNumber }}</p>
                     </div>
                     <div class="text-right">
-                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Date</p>
+                        <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ __('Date') }}</p>
                         <p class="font-medium">{{ $invoiceDate }}</p>
                     </div>
                 </div>
             </div>
 
             <div class="mt-3 block w-full text-left">
-                <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">Customer</p>
+                <p class="text-[9px] font-medium tracking-wide text-stone-500 uppercase">{{ __('Customer') }}</p>
                 <p class="mt-0.5 font-semibold text-stone-900">{{ $customer['name'] }}</p>
                 @if (filled($customer['address'] ?? null))
                     <p class="mt-0.5 text-[10px] text-stone-600">{{ $customer['address'] }}</p>
@@ -83,8 +83,8 @@
                 <thead>
                     <tr class="border-y border-stone-900 text-[9px] font-semibold tracking-wide text-stone-600 uppercase">
                         <th class="w-7 py-1.5 text-left font-semibold">#</th>
-                        <th class="py-1.5 text-left font-semibold">Product</th>
-                        <th class="w-[22mm] py-1.5 text-right font-semibold">Qty</th>
+                        <th class="py-1.5 text-left font-semibold">{{ __('Product') }}</th>
+                        <th class="w-[22mm] py-1.5 text-right font-semibold">{{ __('Qty') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -99,8 +99,8 @@
             </table>
 
             <div class="mt-6 grid grid-cols-2 gap-3 text-[9px] text-stone-700">
-                <div class="border-t border-stone-500 pt-1.5">Received by</div>
-                <div class="border-t border-stone-500 pt-1.5 text-right">Authorized Signature</div>
+                <div class="border-t border-stone-500 pt-1.5">{{ __('Received by') }}</div>
+                <div class="border-t border-stone-500 pt-1.5 text-right">{{ __('Authorized Signature') }}</div>
             </div>
         </article>
 
@@ -113,19 +113,19 @@
                 <svg class="size-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096 17.52 4.171M6.34 18 5.106 9.75c0-.828.672-1.5 1.5-1.5h11.788c.828 0 1.5.672 1.5 1.5L18.66 18M6.34 18h11.32M9 6h6v3H9V6Z" />
                 </svg>
-                Print
+                {{ __('Print') }}
             </button>
             <a
                 href="{{ $invoiceUrl }}"
                 class="flex items-center justify-center rounded-md border border-stone-900 bg-white px-3 py-3 text-sm font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"
             >
-                Invoice
+                {{ __('Invoice') }}
             </a>
             <a
                 href="{{ $salesUrl }}"
                 class="flex items-center justify-center rounded-md border border-stone-900 bg-stone-900 px-3 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-800"
             >
-                Sales List
+                {{ __('Sales List') }}
             </a>
         </div>
     </body>

@@ -26,12 +26,12 @@ class DamagesTable
                     ->date()
                     ->sortable(),
                 TextColumn::make('product.product_name')
-                    ->label('Product')
+                    ->label(__('Product'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('main_sub_qty_in_text')
-                    ->label('Damaged qty')
-                    ->label('Quantity')
+                    ->label(__('Damaged qty'))
+                    ->label(__('Quantity'))
                     ->searchable(),
 
                 TextColumn::make('note')
@@ -41,8 +41,8 @@ class DamagesTable
             ->defaultSort('date', 'desc')
             ->filters([
                 SelectFilter::make('product')
-                    ->label('Product')
-                    ->placeholder('Select a product')
+                    ->label(__('Product'))
+                    ->placeholder(__('Select a product'))
                     ->options(fn (): array => self::productOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => self::productOptions($search))

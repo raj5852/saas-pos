@@ -28,10 +28,10 @@ class PromotionalSmsForm
                 Section::make()
                     ->schema([
                         TextEntry::make('available_sms')
-                            ->label('Available SMS')
+                            ->label(__('Available SMS'))
                             ->state(fn (): string => self::availableSmsBalance()),
                         Select::make('customer_ids')
-                            ->label('Customers')
+                            ->label(__('Customers'))
                             ->multiple()
                             ->live()
                             ->searchable()
@@ -39,12 +39,12 @@ class PromotionalSmsForm
                             ->options(fn (): array => self::customerOptions())
                             ->getSearchResultsUsing(fn (?string $search): array => self::customerOptions($search))
                             ->getOptionLabelsUsing(fn (array $values): array => self::customerLabels($values))
-                            ->placeholder('Search customers…')
+                            ->placeholder(__('Search customers…'))
                             ->required()
                             ->columnSpanFull(),
                         Textarea::make('body')
-                            ->label('SMS body')
-                            ->placeholder('Your message…')
+                            ->label(__('SMS body'))
+                            ->placeholder(__('Your message…'))
                             ->rows(4)
                             ->maxLength(500)
                             ->live(debounce: 300)
@@ -60,7 +60,7 @@ class PromotionalSmsForm
                             ])
                             ->columnSpanFull(),
                         TextEntry::make('sms_usage_hint')
-                            ->label('SMS needed')
+                            ->label(__('SMS needed'))
                             ->state(function (Get $get): string {
                                 $body = (string) ($get('body') ?? '');
                                 $customerIds = $get('customer_ids');

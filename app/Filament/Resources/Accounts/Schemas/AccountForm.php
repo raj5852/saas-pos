@@ -12,7 +12,7 @@ class AccountForm
         return $schema
             ->components([
                 TextInput::make('name')
-                    ->label('Account Name')
+                    ->label(__('Account Name'))
                     ->required(),
                 TextInput::make('opening_balance')
                     ->hiddenOn('edit')

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Products\Tables\LowStockReportTable;
 use App\Models\Product;
 use App\Models\Setting;
@@ -27,6 +28,7 @@ class LowStockReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'low-stock-report';
 
@@ -62,7 +64,7 @@ class LowStockReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Low Stock Report';
+        return __('Low Stock Report');
     }
 
     /**

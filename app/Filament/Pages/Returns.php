@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
 use App\Models\Customer;
@@ -36,6 +37,7 @@ class Returns extends Page implements HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'returns';
 
@@ -71,7 +73,7 @@ class Returns extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Returns';
+        return __('Returns');
     }
 
     #[Unexposed]
@@ -80,11 +82,11 @@ class Returns extends Page implements HasTable
         return $table
             ->columns([
                 TextColumn::make('order.invoice_no')
-                    ->label('Bill No.')
+                    ->label(__('Bill No.'))
                     ->wrapHeader()
                     ->sortable(),
                 TextColumn::make('customer.name')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->wrapHeader()
                     ->sortable()
                     ->color(fn (ReturnList $record): ?string => filled($record->customer?->uuid) ? 'info' : null)
@@ -96,7 +98,7 @@ class Returns extends Page implements HasTable
                         ])
                         : null),
                 TextColumn::make('items')
-                    ->label('Items')
+                    ->label(__('Items'))
                     ->wrapHeader()
                     ->state(function (ReturnList $record): array {
                         return $record->products
@@ -109,17 +111,17 @@ class Returns extends Page implements HasTable
                     ->width('18rem')
                     ->placeholder('—'),
                 TextColumn::make('sale_date')
-                    ->label('Sell Date')
+                    ->label(__('Sell Date'))
                     ->wrapHeader()
                     ->date()
                     ->sortable(),
                 TextColumn::make('order.discount_amount')
-                    ->label('Discount')
+                    ->label(__('Discount'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('total')
-                    ->label('Total')
+                    ->label(__('Total'))
                     ->wrapHeader()
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
@@ -130,7 +132,7 @@ class Returns extends Page implements HasTable
                 Filter::make('invoice_no')
                     ->schema([
                         TextInput::make('invoice_no')
-                            ->label('Invoice no')
+                            ->label(__('Invoice no'))
                             ->numeric(),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -150,7 +152,7 @@ class Returns extends Page implements HasTable
                         );
                     }),
                 SelectFilter::make('customer')
-                    ->label('Customer')
+                    ->label(__('Customer'))
                     ->options(fn (): array => CustomerLedgerTable::customerOptions())
                     ->optionsLimit(30)
                     ->getSearchResultsUsing(fn (?string $search): array => CustomerLedgerTable::customerOptions($search))
@@ -197,7 +199,7 @@ class Returns extends Page implements HasTable
                         } catch (InvalidArgumentException $exception) {
                             Notification::make()
                                 ->title(__('You cannot delete this return'))
-                                ->body($exception->getMessage())
+                                ->body(__($exception->getMessage()))
                                 ->danger()
                                 ->send();
 
@@ -220,7 +222,7 @@ class Returns extends Page implements HasTable
         return Filter::make($name)
             ->schema([
                 DatePicker::make('date')
-                    ->label($label)
+                    ->label(__($label))
                     ->native(false),
             ])
             ->query(function (Builder $query, array $data) use ($operator): Builder {

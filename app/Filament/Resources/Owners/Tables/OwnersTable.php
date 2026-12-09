@@ -29,7 +29,7 @@ class OwnersTable
                 TextColumn::make('withdrawn')
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('balance')
-                    ->label('Balance')
+                    ->label(__('Balance'))
                     ->state(fn (Owner $record): float => (float) $record->invested - (float) $record->withdrawn)
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
             ])
@@ -54,8 +54,8 @@ class OwnersTable
             ->using(function (Owner $record): bool {
                 if (! $record->canDelete()) {
                     Notification::make()
-                        ->title('Cannot delete owner')
-                        ->body('This owner has invested or withdrawn funds.')
+                        ->title(__('Cannot delete owner'))
+                        ->body(__('This owner has invested or withdrawn funds.'))
                         ->danger()
                         ->send();
 
@@ -65,7 +65,7 @@ class OwnersTable
                 $record->delete();
 
                 Notification::make()
-                    ->title('Owner deleted')
+                    ->title(__('Owner deleted'))
                     ->success()
                     ->send();
 

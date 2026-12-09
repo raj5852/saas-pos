@@ -23,7 +23,7 @@ class CreateExpense extends CreateRecord
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return 'Expense recorded';
+        return __('Expense recorded');
     }
 
     /**
@@ -46,15 +46,17 @@ class CreateExpense extends CreateRecord
         $message = $exception->getMessage();
 
         Notification::make()
-            ->title($message)
+            ->title(__($message))
             ->danger()
             ->send();
 
+        $translated = __($message);
+
         $fields = match ($message) {
-            'Insufficient balance' => ['data.expense_amount' => $message],
-            'Please select a transaction account' => ['data.account_id' => $message],
-            'Enter a valid expense date' => ['data.expense_date' => $message],
-            default => ['data.expense_amount' => $message],
+            'Insufficient balance' => ['data.expense_amount' => $translated],
+            'Please select a transaction account' => ['data.account_id' => $translated],
+            'Enter a valid expense date' => ['data.expense_date' => $translated],
+            default => ['data.expense_amount' => $translated],
         };
 
         throw ValidationException::withMessages($fields);

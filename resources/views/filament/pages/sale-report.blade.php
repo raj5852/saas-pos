@@ -19,17 +19,17 @@
                     href="{{ \App\Filament\Pages\Sales::getUrl() }}"
                     class="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/5"
                 >
-                    Sales
+                    {{ __('Sales') }}
                 </a>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-3">
                 <div class="flex flex-col gap-1 rounded-lg bg-gray-50 px-4 py-3 dark:bg-white/5">
-                    <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Receivable</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Receivable') }}</p>
                     <p class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">{{ $money((float) $order->receivable) }}</p>
                 </div>
                 <div class="flex flex-col gap-1 rounded-lg bg-gray-50 px-4 py-3 dark:bg-white/5">
-                    <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Paid</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Paid') }}</p>
                     <p class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">{{ $money((float) $order->paid) }}</p>
                 </div>
                 <div @class([
@@ -42,7 +42,7 @@
                             'text-xs font-medium uppercase tracking-wide',
                             'text-danger-700 dark:text-danger-300' => $hasDue,
                             'text-gray-500 dark:text-gray-400' => ! $hasDue,
-                        ])>Sale Due</p>
+                        ])>{{ __('Sale Due') }}</p>
                         <p @class([
                             'text-lg font-semibold tabular-nums',
                             'text-danger-700 dark:text-danger-300' => $hasDue,
@@ -50,7 +50,7 @@
                         ])>{{ $money($saleDue) }}</p>
                     </div>
                     <button type="button" id="add-sale-payment" @disabled(! $hasDue) wire:click="openSalePayment" class="inline-flex items-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:disabled:bg-white/10 dark:disabled:text-gray-500">
-                        Add payment
+                        {{ __('Add payment') }}
                     </button>
                 </div>
             </div>
@@ -59,15 +59,15 @@
 
         <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-gray-900">
             <div class="border-b border-gray-200 px-5 py-4 dark:border-white/10">
-                <h2 class="text-base font-semibold text-gray-950 dark:text-white">Payment</h2>
+                <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ __('Payment') }}</h2>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:bg-white/5 dark:text-gray-400">
                         <tr>
-                            <th class="px-5 py-3 font-medium">Date</th>
-                            <th class="px-5 py-3 text-right font-medium">Amount</th>
-                            <th class="px-5 py-3 text-right font-medium">Actions</th>
+                            <th class="px-5 py-3 font-medium">{{ __('Date') }}</th>
+                            <th class="px-5 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <th class="px-5 py-3 text-right font-medium">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -82,13 +82,13 @@
                                         wire:confirm="Delete this payment?"
                                         class="rounded-lg px-2 py-1 text-sm font-medium text-danger-600 hover:bg-danger-50 dark:text-danger-400 dark:hover:bg-danger-500/10"
                                     >
-                                        Delete
+                                        {{ __('Delete') }}
                                     </button>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="3" class="px-5 py-6 text-center text-gray-500 dark:text-gray-400">No payments</td>
+                                <td colspan="3" class="px-5 py-6 text-center text-gray-500 dark:text-gray-400">{{ __('No payments') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -99,16 +99,16 @@
         @if ($this->hasReturns())
             <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-gray-900">
                 <div class="border-b border-gray-200 px-5 py-4 dark:border-white/10">
-                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Returns</h2>
+                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ __('Returns') }}</h2>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:bg-white/5 dark:text-gray-400">
                             <tr>
-                                <th class="px-5 py-3 font-medium">Product</th>
-                                <th class="px-5 py-3 font-medium">Quantity</th>
-                                <th class="px-5 py-3 text-right font-medium">Unit Price</th>
-                                <th class="px-5 py-3 text-right font-medium">Subtotal</th>
+                                <th class="px-5 py-3 font-medium">{{ __('Product') }}</th>
+                                <th class="px-5 py-3 font-medium">{{ __('Quantity') }}</th>
+                                <th class="px-5 py-3 text-right font-medium">{{ __('Unit Price') }}</th>
+                                <th class="px-5 py-3 text-right font-medium">{{ __('Subtotal') }}</th>
                             </tr>
                         </thead>
                         <tbody>

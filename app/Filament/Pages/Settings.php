@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Schemas\SettingForm;
 use App\Models\Setting;
 use App\Services\OrderSmsTemplate;
@@ -16,16 +17,17 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Enums\Width;
-use Filament\Support\Icons\Heroicon;
 /**
  * @property-read Schema $form
  */
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use UnitEnum;
 
 class Settings extends Page
 {
     use HasPageShield;
+    use TranslatesNavigation;
 
     /**
      * @var array<string, mixed>|null
@@ -57,7 +59,7 @@ class Settings extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Settings';
+        return __('Settings');
     }
 
     #[Unexposed]
@@ -72,15 +74,16 @@ class Settings extends Page
     {
         $setting = Setting::current();
         $previousColor = $setting->primary_color;
+        $previousLocale = $setting->locale;
 
         $setting->update($this->form->getState());
 
         Notification::make()
             ->success()
-            ->title('Settings saved')
+            ->title(__('Settings saved'))
             ->send();
 
-        if ($setting->primary_color !== $previousColor) {
+        if ($setting->primary_color !== $previousColor || $setting->locale !== $previousLocale) {
             $this->redirect(static::getUrl());
         }
     }
@@ -96,7 +99,7 @@ class Settings extends Page
                     ->footer([
                         Actions::make([
                             Action::make('save')
-                                ->label('Save')
+                                ->label(__('Save'))
                                 ->submit('save'),
                         ]),
                     ]),

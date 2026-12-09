@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Product;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -27,6 +28,7 @@ class TopProductsAllTimeReport extends Page implements HasTable
     use InteractsWithTable {
         makeTable as makeBaseTable;
     }
+    use TranslatesNavigation;
 
     protected static ?string $slug = 'top-products-all-time-report';
 
@@ -62,7 +64,7 @@ class TopProductsAllTimeReport extends Page implements HasTable
 
     public function getTitle(): string|Htmlable
     {
-        return 'Top Products (All Time)';
+        return __('Top Products (All Time)');
     }
 
     /**
@@ -84,16 +86,16 @@ class TopProductsAllTimeReport extends Page implements HasTable
             ->query(fn (): Builder => self::topProductsAllTimeQuery())
             ->columns([
                 TextColumn::make('product_name')
-                    ->label('Name')
+                    ->label(__('Name'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('product_code')
-                    ->label('Code')
+                    ->label(__('Code'))
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('sold_quantity')
-                    ->label('Sold quantity')
+                    ->label(__('Sold quantity'))
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {

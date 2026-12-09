@@ -13,23 +13,23 @@ class AccountTransitionHistoryTable
         return $table
             ->columns([
                 TextColumn::make('date')
-                    ->label('Date')
+                    ->label(__('Date'))
                     ->date()
                     ->sortable(),
                 TextColumn::make('amount')
-                    ->label('Amount')
+                    ->label(__('Amount'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('type')
-                    ->label('Type')
+                    ->label(__('Type'))
                     ->badge()
                     ->formatStateUsing(fn (TransitionType $state): string => match ($state) {
-                        TransitionType::OpeningBalance => 'Opening Balance',
-                        TransitionType::Received => 'Received',
-                        TransitionType::Spent => 'Spent / Withdraw',
+                        TransitionType::OpeningBalance => __('Opening Balance'),
+                        TransitionType::Received => __('Received'),
+                        TransitionType::Spent => __('Spent / Withdraw'),
                     }),
                 TextColumn::make('note')
-                    ->label('Note')
+                    ->label(__('Note'))
                     ->placeholder('—')
                     ->wrap(),
             ])

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Accounts;
 
+use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Filament\Resources\Accounts\Pages\AccountHistory;
 use App\Filament\Resources\Accounts\Pages\CreateAccount;
 use App\Filament\Resources\Accounts\Pages\EditAccount;
@@ -17,6 +19,9 @@ use Filament\Tables\Table;
 
 class AccountResource extends Resource
 {
+    use TranslatesNavigation;
+    use TranslatesResourceLabels;
+
     protected static ?string $model = Account::class;
 
     protected static ?string $recordRouteKeyName = 'uuid';
