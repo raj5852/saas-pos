@@ -18,7 +18,7 @@ class AccountTransitionHistoryTable
                     ->sortable(),
                 TextColumn::make('amount')
                     ->label('Amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('type')
                     ->label('Type')

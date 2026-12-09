@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Setting;
 use Illuminate\Support\Str;
 
 if (! function_exists('money')) {
@@ -11,7 +12,7 @@ if (! function_exists('money')) {
             return '—';
         }
 
-        return '৳'.number_format($amount, 2);
+        return number_format($amount, 2).' '.Setting::currencyName();
     }
 }
 

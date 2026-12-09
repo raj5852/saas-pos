@@ -13,7 +13,7 @@ test('a customer wallet shows due when the balance is positive', function () {
         'wallet_balance' => 1300,
     ]);
 
-    expect($customer->openingWalletLabel())->toBe('বাকি ৳1,300.00')
+    expect($customer->openingWalletLabel())->toBe('বাকি 1,300.00 BDT')
         ->and($customer->openingWalletColor())->toBe('danger');
 });
 
@@ -22,7 +22,7 @@ test('a customer wallet shows advance when the balance is negative', function ()
         'wallet_balance' => -250,
     ]);
 
-    expect($customer->openingWalletLabel())->toBe('অগ্রিম ৳250.00')
+    expect($customer->openingWalletLabel())->toBe('অগ্রিম 250.00 BDT')
         ->and($customer->openingWalletColor())->toBe('success');
 });
 
@@ -44,7 +44,7 @@ test('a supplier wallet shows due when the shop owes the supplier', function () 
         'wallet_balance' => -750,
     ]);
 
-    expect($supplier->openingWalletLabel())->toBe('বাকি ৳750.00')
+    expect($supplier->openingWalletLabel())->toBe('বাকি 750.00 BDT')
         ->and($supplier->openingWalletColor())->toBe('danger');
 });
 
@@ -87,6 +87,6 @@ test('a supplier wallet shows advance when the supplier owes the shop', function
         'wallet_balance' => 300,
     ]);
 
-    expect($supplier->openingWalletLabel())->toBe('অগ্রিম ৳300.00')
+    expect($supplier->openingWalletLabel())->toBe('অগ্রিম 300.00 BDT')
         ->and($supplier->openingWalletColor())->toBe('success');
 });

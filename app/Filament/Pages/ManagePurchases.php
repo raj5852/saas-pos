@@ -113,15 +113,15 @@ class ManagePurchases extends Page implements HasTable
                     ->placeholder('—'),
                 TextColumn::make('payable')
                     ->label('Payable')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('paid')
                     ->label('Paid')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('due')
                     ->label('Due')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
             ])
             ->filters([

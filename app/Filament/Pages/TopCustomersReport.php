@@ -159,7 +159,7 @@ class TopCustomersReport extends Page implements HasTable
                     ->placeholder('—'),
                 TextColumn::make('total_sell')
                     ->label('Total sell')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderBy('total_sell', $direction);

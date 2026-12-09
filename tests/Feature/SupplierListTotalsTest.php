@@ -31,8 +31,8 @@ test('two purchases and a supplier baki raise the total due', function () {
         ->and($supplier->purchasePaid())->toBe(900.0)
         ->and($supplier->purchaseDue())->toBe(600.0)
         ->and($supplier->totalDue())->toBe(800.0)
-        ->and($supplier->totalDueLabel())->toBe('বাকি ৳800.00')
-        ->and($supplier->openingWalletLabel())->toBe('বাকি ৳200.00');
+        ->and($supplier->totalDueLabel())->toBe('বাকি 800.00 BDT')
+        ->and($supplier->openingWalletLabel())->toBe('বাকি 200.00 BDT');
 });
 
 test('a supplier advance is left out of the total due', function () {
@@ -40,15 +40,15 @@ test('a supplier advance is left out of the total due', function () {
 
     expect($supplier->purchaseDue())->toBe(600.0)
         ->and($supplier->totalDue())->toBe(600.0)
-        ->and($supplier->totalDueLabel())->toBe('বাকি ৳600.00')
-        ->and($supplier->openingWalletLabel())->toBe('অগ্রিম ৳200.00');
+        ->and($supplier->totalDueLabel())->toBe('বাকি 600.00 BDT')
+        ->and($supplier->openingWalletLabel())->toBe('অগ্রিম 200.00 BDT');
 });
 
 test('a supplier advance larger than the purchase due is left out of the total due', function () {
     $supplier = supplierWithPurchases($this, wallet: 700);
 
     expect($supplier->totalDue())->toBe(600.0)
-        ->and($supplier->totalDueLabel())->toBe('বাকি ৳600.00')
+        ->and($supplier->totalDueLabel())->toBe('বাকি 600.00 BDT')
         ->and($supplier->totalDueColor())->toBe('danger');
 });
 

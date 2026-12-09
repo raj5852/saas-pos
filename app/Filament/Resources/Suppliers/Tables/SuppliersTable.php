@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Suppliers\Tables;
 
 use App\Filament\Pages\SupplierLedgers;
 use App\Models\Account;
+use App\Models\Setting;
 use App\Models\Supplier;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -46,15 +47,15 @@ class SuppliersTable
                 TextColumn::make('purchase_payable')
                     ->label('Payable')
                     ->state(fn (Supplier $record): float => $record->purchasePayable())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('purchase_paid')
                     ->label('Paid')
                     ->state(fn (Supplier $record): float => $record->purchasePaid())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('purchase_due')
                     ->label('Purchase Due')
                     ->state(fn (Supplier $record): float => $record->purchaseDue())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('opening_wallet')
                     ->label('Wallet Balance')
                     ->state(fn (Supplier $record): string => $record->openingWalletLabel())
@@ -126,7 +127,7 @@ class SuppliersTable
                                 ->step(0.01)
                                 ->required()
                                 ->live(onBlur: true)
-                                ->prefix('৳'),
+                                ->prefix(fn (): string => Setting::currencyName()),
                             Select::make('account_id')
                                 ->label('Account')
                                 ->options(fn (): array => Account::selectableOptions())

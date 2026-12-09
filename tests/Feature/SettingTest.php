@@ -168,6 +168,31 @@ test('pos and add purchase use the shop primary color', function () {
     }
 });
 
+test('money uses the shop currency once per request', function () {
+    $tenant = Tenant::query()->create(['name' => 'One']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    expect(Setting::query()->count())->toBe(0)
+        ->and(money(10))->toBe('10.00 BDT')
+        ->and(Setting::query()->count())->toBe(0);
+
+    Setting::current()->update(['currency' => 'Tk']);
+
+    expect(money(40))->toBe('40.00 Tk');
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    expect(money(40))->toBe('40.00 Tk')
+        ->and(collect(DB::getQueryLog())->pluck('query')->join(' '))->not->toContain('settings');
+
+    $this->get(Pos::getUrl())
+        ->assertSuccessful()
+        ->assertSee('Tk')
+        ->assertSee('50 takes 50 Tk off');
+});
+
 test('the login page keeps the amber primary color', function () {
     $this->get(route('filament.user.auth.login'))
         ->assertSuccessful()

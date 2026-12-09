@@ -34,11 +34,11 @@ class ProductStockTable
                     ->searchable(),
                 TextColumn::make('sale_price')
                     ->label('Price')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('purchase_cost')
                     ->label('Cost')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('inventory.purchased_in_text')
                     ->label('Purchased')
@@ -57,11 +57,11 @@ class ProductStockTable
                     ->placeholder('—'),
                 TextColumn::make('inventory.sale_value')
                     ->label('Sell value')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->placeholder('—'),
                 TextColumn::make('inventory.purchase_value')
                     ->label('Purchase value')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->placeholder('—'),
             ])
             ->filters([

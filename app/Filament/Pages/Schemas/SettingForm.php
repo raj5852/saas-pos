@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages\Schemas;
 
-use App\Enums\BarcodeType;
 use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\PanelColor;
@@ -84,14 +83,6 @@ class SettingForm
                     Select::make('invoice_design')
                         ->label('Invoice design')
                         ->options(InvoiceDesign::class)
-                        ->required()
-                        ->native(false),
-                ]),
-            Section::make('Barcode Settings')
-                ->schema([
-                    Select::make('barcode_type')
-                        ->label('Barcode type')
-                        ->options(BarcodeType::class)
                         ->required()
                         ->native(false),
                 ]),

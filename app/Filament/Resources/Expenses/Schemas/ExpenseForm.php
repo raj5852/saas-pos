@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Expenses\Schemas;
 
 use App\Models\Account;
+use App\Models\Setting;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -53,7 +54,7 @@ class ExpenseForm
                             ->minValue(0.01)
                             ->maxValue(9999999999.99)
                             ->step(0.01)
-                            ->prefix('৳')
+                            ->prefix(fn (): string => Setting::currencyName())
                             ->columnSpanFull(),
                     ]),
                 Section::make('Payment')

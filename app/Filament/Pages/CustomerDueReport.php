@@ -104,7 +104,7 @@ class CustomerDueReport extends Page implements HasTable
                 TextColumn::make('invoice_due')
                     ->label('Invoice due')
                     ->state(fn (Customer $record): float => $record->saleDue())
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderBy('sale_due', $direction);
@@ -112,12 +112,12 @@ class CustomerDueReport extends Page implements HasTable
                 TextColumn::make('direct_due')
                     ->label('Direct due')
                     ->state(fn (Customer $record): float => $record->directDue())
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('total_due')
                     ->label('Total due')
                     ->state(fn (Customer $record): float => $record->totalDue())
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (Customer $record): string => $record->totalDue() > 0 ? 'danger' : 'gray'),
             ])

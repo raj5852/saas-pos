@@ -211,12 +211,12 @@ class CategoryWiseReport extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('total_sales_amount')
                     ->label('Total sales amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('total_purchase_amount')
                     ->label('Total purchase amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('profit')
@@ -227,7 +227,7 @@ class CategoryWiseReport extends Page implements HasTable
 
                         return round($salesAmount - $salesCost, 2);
                     })
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (Category $record): string => $this->categoryProfit($record) >= 0 ? 'success' : 'danger'),
             ])

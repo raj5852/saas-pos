@@ -44,7 +44,7 @@ class ExpensesTable
                     ->searchable(),
                 TextColumn::make('expense_amount')
                     ->label('Amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('expense_note')
                     ->label('Note')

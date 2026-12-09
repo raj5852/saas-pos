@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Customers\Schemas;
 
+use App\Models\Setting;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -54,7 +55,7 @@ class CustomerForm
                             ->step(0.01)
                             ->default(0)
                             ->required()
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
                         TextInput::make('opening_payable')
                             ->label('Opening payable')
                             ->helperText('অগ্রিম। এই টাকা দোকান কাস্টমারকে ফেরত দেবে।')
@@ -66,7 +67,7 @@ class CustomerForm
                             ->step(0.01)
                             ->default(0)
                             ->required()
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
                     ])
                     ->hiddenOn('edit'),
             ]);

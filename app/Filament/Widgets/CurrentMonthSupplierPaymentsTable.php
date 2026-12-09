@@ -71,9 +71,9 @@ class CurrentMonthSupplierPaymentsTable extends TableWidget
                     ->date(),
                 TextColumn::make('amount')
                     ->label('Amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
-                    ->summarize(Sum::make()->money()),
+                    ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),
             ])
             ->defaultPaginationPageOption(10)
             ->paginated([10, 25, 50])

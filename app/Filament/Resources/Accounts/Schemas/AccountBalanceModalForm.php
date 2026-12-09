@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Accounts\Schemas;
 
 use App\Models\Owner;
+use App\Models\Setting;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -66,7 +67,7 @@ class AccountBalanceModalForm
                 ->minValue(0.01)
                 ->maxValue(9999999999.99)
                 ->step(0.01)
-                ->prefix('৳')
+                ->prefix(fn (): string => Setting::currencyName())
                 ->autofocus(),
             Select::make('owner_id')
                 ->label('Owner')

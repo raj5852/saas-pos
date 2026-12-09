@@ -230,27 +230,27 @@ class DailyReport extends Page implements HasTable
                     ->label('Date'),
                 TextColumn::make('sell_amount')
                     ->label('Sell amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('purchase_amount')
                     ->label('Purchase amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('expenses')
                     ->label('Expenses')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('returned')
                     ->label('Returned')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('gross_profit')
                     ->label('Sell/Gross profit')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_profit')
                     ->label('Net profit')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (array $record): string => (float) $record['net_profit'] >= 0 ? 'success' : 'danger'),
             ])

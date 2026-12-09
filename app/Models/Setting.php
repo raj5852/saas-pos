@@ -33,6 +33,8 @@ class Setting extends Model
     use BelongsToTenant;
     use PurgesPublicUpload;
 
+    private const CURRENCY_NAME_BINDING = 'shop.currency_name';
+
     /**
      * @return list<string>
      */
@@ -53,6 +55,30 @@ class Setting extends Model
             $setting->last_purchase_bill_no ??= 0;
             $setting->last_invoice_no ??= 0;
         });
+
+        static::saved(function (Setting $setting): void {
+            if ($setting->wasChanged('currency')) {
+                app()->forgetInstance(self::CURRENCY_NAME_BINDING);
+            }
+        });
+    }
+
+    public static function currencyName(): string
+    {
+        if (app()->bound(self::CURRENCY_NAME_BINDING)) {
+            return app(self::CURRENCY_NAME_BINDING);
+        }
+
+        $currency = 'BDT';
+
+        if (static::currentTenantId() !== null) {
+            $stored = static::query()->value('currency');
+            $currency = filled($stored) ? (string) $stored : 'BDT';
+        }
+
+        app()->instance(self::CURRENCY_NAME_BINDING, $currency);
+
+        return $currency;
     }
 
     public static function allocatePurchaseBillNo(): int

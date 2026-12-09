@@ -37,9 +37,9 @@ class CurrentMonthTopSaleProductsTable extends TableWidget
                     ->summarize(Sum::make()->numeric(decimalPlaces: 0)),
                 TextColumn::make('sale_amount')
                     ->label('Sale amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
-                    ->summarize(Sum::make()->money()),
+                    ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),
             ])
             ->defaultPaginationPageOption(10)
             ->paginated([10, 25, 50])

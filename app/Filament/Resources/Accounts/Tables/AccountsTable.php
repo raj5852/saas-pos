@@ -26,9 +26,9 @@ class AccountsTable
                 TextColumn::make('name')
                     ->searchable(),
                 TextColumn::make('opening_balance')
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('current_balance')
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 ToggleColumn::make('is_enabled')
                     ->label('Enabled')
                     ->disabled(fn (Account $record): bool => self::isOnlyEnabledAccount($record))
@@ -73,9 +73,9 @@ class AccountsTable
                     ->modalHeading('Add balance')
                     ->modalEyebrow('Account')
                     ->modalDescription(fn (Account $record): string => sprintf(
-                        'Add funds to %s. Current balance: ৳%s.',
+                        'Add funds to %s. Current balance: %s.',
                         $record->name,
-                        number_format((float) $record->current_balance, 2),
+                        money((float) $record->current_balance),
                     ))
                     ->modalSubmitActionLabel('Add balance')
                     ->schema(AccountBalanceModalForm::forDeposit())
@@ -101,9 +101,9 @@ class AccountsTable
                     ->modalHeading('Withdraw balance')
                     ->modalEyebrow('Account')
                     ->modalDescription(fn (Account $record): string => sprintf(
-                        'Withdraw funds from %s. Current balance: ৳%s.',
+                        'Withdraw funds from %s. Current balance: %s.',
                         $record->name,
-                        number_format((float) $record->current_balance, 2),
+                        money((float) $record->current_balance),
                     ))
                     ->modalSubmitActionLabel('Withdraw balance')
                     ->schema(AccountBalanceModalForm::forWithdraw())
@@ -140,9 +140,9 @@ class AccountsTable
                     ->modalHeading('Transfer balance')
                     ->modalEyebrow('From account')
                     ->modalDescription(fn (Account $record): string => sprintf(
-                        'Transfer funds out of %s. Current balance: ৳%s.',
+                        'Transfer funds out of %s. Current balance: %s.',
                         $record->name,
-                        number_format((float) $record->current_balance, 2),
+                        money((float) $record->current_balance),
                     ))
                     ->modalSubmitActionLabel('Transfer')
                     ->schema(fn (Account $record): array => AccountTransferModalForm::forTransfer($record))

@@ -1,4 +1,5 @@
 @php
+    $currency = \App\Models\Setting::currencyName();
     $accounts = $this->paymentAccountOptions();
     $fieldClass = 'block rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white';
     $inputClass = $fieldClass.' w-full';
@@ -157,7 +158,7 @@
                     <div class="flex items-center justify-between px-4 py-3">
                         <span class="font-semibold text-gray-700 dark:text-gray-200">{{ __('Total Payable:') }}</span>
                         <span class="text-gray-600 dark:text-gray-300">
-                            ({{ number_format($this->paymentSummary()['total_payable'], 2, '.', '') }} {{ __('Tk') }})
+                            ({{ number_format($this->paymentSummary()['total_payable'], 2, '.', '') }} {{ $currency }})
                         </span>
                     </div>
                 </div>
@@ -166,9 +167,9 @@
                     <div class="flex items-center gap-3">
                         <span
                             class="text-base font-semibold text-gray-950 tabular-nums dark:text-white"
-                            x-text="due().toFixed(2) + ' {{ __('Tk') }}'"
+                            x-text="due().toFixed(2) + ' ' + @js($currency)"
                         >
-                            {{ number_format($this->paymentDueAmount(), 2, '.', '') }} {{ __('Tk') }}
+                            {{ number_format($this->paymentDueAmount(), 2, '.', '') }} {{ $currency }}
                         </span>
                         <button
                             type="button"
@@ -261,7 +262,7 @@
 
                     <div x-cloak x-show="useWallet">
                         <p class="mt-1.5 pl-6 text-sm text-gray-600 dark:text-gray-300">
-                            {{ __('Available advance') }}: <span x-text="advance().toFixed(2)"></span> {{ __('Tk') }}
+                            {{ __('Available advance') }}: <span x-text="advance().toFixed(2)"></span> {{ $currency }}
                         </p>
 
                         <div class="mt-2 flex items-center gap-2 pl-6">

@@ -1,6 +1,9 @@
 <?php
 
 use Illuminate\Support\Str;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 test('get uuid appends the current timestamp to a uuid', function () {
     $before = time();
@@ -14,9 +17,9 @@ test('get uuid appends the current timestamp to a uuid', function () {
         ->and($timestamp)->toBeLessThanOrEqual($after);
 });
 
-test('money formats a taka amount', function () {
-    expect(money(1000))->toBe('৳1,000.00')
-        ->and(money(5.5))->toBe('৳5.50');
+test('money formats an amount with the currency name', function () {
+    expect(money(1000))->toBe('1,000.00 BDT')
+        ->and(money(5.5))->toBe('5.50 BDT');
 });
 
 test('money hides a zero amount', function () {
@@ -24,5 +27,5 @@ test('money hides a zero amount', function () {
 });
 
 test('money hides a minus sign', function () {
-    expect(money(-500))->toBe('৳500.00');
+    expect(money(-500))->toBe('500.00 BDT');
 });

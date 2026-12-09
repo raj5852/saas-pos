@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Accounts\Schemas;
 
 use App\Models\Account;
+use App\Models\Setting;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -39,7 +40,7 @@ class AccountTransferModalForm
                         ->minValue(0.01)
                         ->maxValue(9999999999.99)
                         ->step(0.01)
-                        ->prefix('৳')
+                        ->prefix(fn (): string => Setting::currencyName())
                         ->autofocus(),
                     Textarea::make('note')
                         ->label('Note')

@@ -116,12 +116,12 @@ class Returns extends Page implements HasTable
                 TextColumn::make('order.discount_amount')
                     ->label('Discount')
                     ->wrapHeader()
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('total')
                     ->label('Total')
                     ->wrapHeader()
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
             ])
             ->filters([

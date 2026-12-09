@@ -16,8 +16,8 @@ test('two sales and a positive wallet add up to the total due', function () {
         ->and($customer->salePaid())->toBe(900.0)
         ->and($customer->saleDue())->toBe(600.0)
         ->and($customer->totalDue())->toBe(800.0)
-        ->and($customer->totalDueLabel())->toBe('বাকি ৳800.00')
-        ->and($customer->openingWalletLabel())->toBe('বাকি ৳200.00');
+        ->and($customer->totalDueLabel())->toBe('বাকি 800.00 BDT')
+        ->and($customer->openingWalletLabel())->toBe('বাকি 200.00 BDT');
 });
 
 test('a customer advance is left out of the total due', function () {
@@ -25,15 +25,15 @@ test('a customer advance is left out of the total due', function () {
 
     expect($customer->saleDue())->toBe(600.0)
         ->and($customer->totalDue())->toBe(600.0)
-        ->and($customer->totalDueLabel())->toBe('বাকি ৳600.00')
-        ->and($customer->openingWalletLabel())->toBe('অগ্রিম ৳200.00');
+        ->and($customer->totalDueLabel())->toBe('বাকি 600.00 BDT')
+        ->and($customer->openingWalletLabel())->toBe('অগ্রিম 200.00 BDT');
 });
 
 test('a customer advance larger than the sale due is left out of the total due', function () {
     $customer = customerWithSales($this, wallet: -700);
 
     expect($customer->totalDue())->toBe(600.0)
-        ->and($customer->totalDueLabel())->toBe('বাকি ৳600.00')
+        ->and($customer->totalDueLabel())->toBe('বাকি 600.00 BDT')
         ->and($customer->totalDueColor())->toBe('danger');
 });
 

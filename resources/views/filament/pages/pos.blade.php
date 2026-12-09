@@ -1,4 +1,5 @@
 @php
+    $currency = \App\Models\Setting::currencyName();
     $inputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500';
     $cellInputClass = 'block w-full min-w-0 rounded-md border border-brand/70 bg-white px-2 py-1.5 text-center text-sm text-gray-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-brand/50 dark:bg-gray-950 dark:text-white';
     $headerCellClass = 'border-r border-white/25 px-2 py-2.5 text-center text-sm font-semibold text-white last:border-r-0';
@@ -432,7 +433,7 @@
                     <p class="text-sm font-medium">
                         {{ __('Total') }}:
                         <span class="text-base font-bold" x-text="cartTotal">0.00</span>
-                        {{ __('Tk') }}
+                        {{ $currency }}
                     </p>
                 </div>
             </div>
@@ -507,7 +508,7 @@
                                     {{ $card['name'] }}@if (filled($card['code'])) - {{ $card['code'] }}@endif
                                 </span>
                                 <span class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                    {{ $card['price'] }} {{ __('Tk') }}
+                                    {{ $card['price'] }} {{ $currency }}
                                 </span>
                                 <span class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
                                     {{ __('Stock') }} : {{ $card['stock'] }}
@@ -741,7 +742,7 @@
                 return Math.round((total - Math.min(total, paid)) * 100) / 100
             },
             formatMoney(amount) {
-                return '(' + Math.abs(amount).toFixed(2) + ' Tk)'
+                return '(' + Math.abs(amount).toFixed(2) + ' ' + @js($currency) + ')'
             },
             payFull() {
                 const accountId = this.rows[0]?.account_id ?? ''
@@ -838,18 +839,18 @@
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3">
                     <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Total Receivable:') }}</span>
-                    <span class="text-gray-500 dark:text-gray-300">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                    <span class="text-gray-500 dark:text-gray-300">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ $currency }})</span>
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2">
                 <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:border-r sm:border-b-0 dark:border-white/10">
                     <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('After Discount :') }}</span>
-                    <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(afterDiscount())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                    <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(afterDiscount())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ $currency }})</span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3">
                     <span class="font-semibold text-gray-500 dark:text-gray-300">{{ __('Still to pay') }}</span>
                     <div class="flex items-center gap-2">
-                        <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(due())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ __('Tk') }})</span>
+                        <span class="text-gray-500 dark:text-gray-300" x-text="formatMoney(due())">({{ number_format($this->payment_total_receivable, 2, '.', '') }} {{ $currency }})</span>
                         <button
                             type="button"
                             class="rounded bg-[#f5a524] px-2.5 py-1 text-xs font-bold tracking-wide text-white hover:bg-[#e09612]"
@@ -879,7 +880,7 @@
                         x-model="discount"
                     />
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ __('50 takes 50 Tk off. 50% takes half off.') }}
+                        {{ __('50 takes 50 :currency off. 50% takes half off.', ['currency' => $currency]) }}
                     </p>
                 </div>
                 <div>
@@ -963,7 +964,7 @@
 
                 <div x-cloak x-show="useWallet" class="space-y-2 pl-6">
                     <p class="text-sm text-gray-500 dark:text-gray-300">
-                        {{ __('Available advance') }}: <span x-text="advance().toFixed(2)"></span> {{ __('Tk') }}
+                        {{ __('Available advance') }}: <span x-text="advance().toFixed(2)"></span> {{ $currency }}
                     </p>
                     <div class="flex items-center gap-2">
                         <input

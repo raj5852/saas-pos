@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Suppliers\Schemas;
 
+use App\Models\Setting;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -54,7 +55,7 @@ class SupplierForm
                             ->step(0.01)
                             ->default(0)
                             ->required()
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
                         TextInput::make('opening_receivable')
                             ->label('Opening receivable')
                             ->helperText('অগ্রিম। দোকানদার সাপ্লায়ার এর কাছে  জমা দিয়েছে')
@@ -66,7 +67,7 @@ class SupplierForm
                             ->step(0.01)
                             ->default(0)
                             ->required()
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
 
                     ])
                     ->hiddenOn('edit'),

@@ -53,7 +53,7 @@ class TopSellingProductsTable extends TableWidget
                     ->alignEnd(),
                 TextColumn::make('total_sales')
                     ->label('Sales')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])
             ->paginated(false)

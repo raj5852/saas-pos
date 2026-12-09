@@ -145,12 +145,12 @@ test('a supplier ledger balance grows with credit and falls with debit', functio
 
     expect($opening->particulars())->toBe('Opening balance')
         ->and($opening->balance)->toBe('1000.00')
-        ->and($opening->balanceLabel())->toBe('বাকি ৳1,000.00')
+        ->and($opening->balanceLabel())->toBe('বাকি 1,000.00 BDT')
         ->and($opening->balanceColor())->toBe('danger')
         ->and($opening->debitLabel())->toBe('—')
         ->and($payment->particulars())->toBe('Paid to supplier — Old bill')
         ->and($payment->balance)->toBe('600.00')
-        ->and($payment->balanceLabel())->toBe('বাকি ৳600.00')
+        ->and($payment->balanceLabel())->toBe('বাকি 600.00 BDT')
         ->and($payment->creditLabel())->toBe('—');
 });
 

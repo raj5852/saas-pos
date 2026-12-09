@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\Unit;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -163,12 +164,12 @@ class ProductForm
                             ->required()
                             ->numeric()
                             ->minValue(0)
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
                         TextInput::make('purchase_cost')
                             ->required()
                             ->numeric()
                             ->minValue(0)
-                            ->prefix('৳'),
+                            ->prefix(fn (): string => Setting::currencyName()),
                     ]),
             ]);
     }

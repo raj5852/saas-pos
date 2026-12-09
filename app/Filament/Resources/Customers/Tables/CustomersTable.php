@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Customers\Tables;
 use App\Filament\Pages\CustomerLedgers;
 use App\Models\Account;
 use App\Models\Customer;
+use App\Models\Setting;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -46,15 +47,15 @@ class CustomersTable
                 TextColumn::make('sale_receivable')
                     ->label('Receivable')
                     ->state(fn (Customer $record): float => $record->saleReceivable())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('sale_paid')
                     ->label('Paid')
                     ->state(fn (Customer $record): float => $record->salePaid())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('sale_due')
                     ->label('Sale Due')
                     ->state(fn (Customer $record): float => $record->saleDue())
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('opening_wallet')
                     ->label('Wallet Balance')
                     ->state(fn (Customer $record): string => $record->openingWalletLabel())
@@ -127,7 +128,7 @@ class CustomersTable
                                 ->step(0.01)
                                 ->required()
                                 ->live(onBlur: true)
-                                ->prefix('৳'),
+                                ->prefix(fn (): string => Setting::currencyName()),
                             Select::make('account_id')
                                 ->label('Account')
                                 ->options(fn (): array => Account::selectableOptions())

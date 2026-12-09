@@ -29,7 +29,7 @@ class LowStockReportTable
                     ->placeholder('—'),
                 TextColumn::make('sale_price')
                     ->label('Price')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('inventory.sold_in_text')
@@ -43,7 +43,7 @@ class LowStockReportTable
                     ->placeholder('—'),
                 TextColumn::make('inventory.sale_value')
                     ->label('Sell value')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->placeholder('—'),
             ])

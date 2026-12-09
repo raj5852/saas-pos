@@ -25,13 +25,13 @@ class OwnersTable
                     ->limit(40)
                     ->searchable(),
                 TextColumn::make('invested')
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('withdrawn')
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
                 TextColumn::make('balance')
                     ->label('Balance')
                     ->state(fn (Owner $record): float => (float) $record->invested - (float) $record->withdrawn)
-                    ->money(),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
             ])
             ->filters([
                 //

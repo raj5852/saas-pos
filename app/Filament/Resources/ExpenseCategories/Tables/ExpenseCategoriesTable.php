@@ -25,10 +25,10 @@ class ExpenseCategoriesTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
-               
+
                 TextColumn::make('expenses_total_amount')
                     ->label('Total amount')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable()
                     ->placeholder('—'),
             ])

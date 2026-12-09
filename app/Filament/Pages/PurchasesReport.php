@@ -177,11 +177,11 @@ class PurchasesReport extends Page implements HasTable
                     ->label('Quantity'),
                 TextColumn::make('purchase_rate')
                     ->label('Unit price')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_purchase_rate')
                     ->label('Subtotal')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])
             ->filters([

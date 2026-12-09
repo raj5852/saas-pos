@@ -51,11 +51,11 @@ class ProductsTable
                     ->sortable(),
                 TextColumn::make('sale_price')
                     ->label('Price')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('purchase_cost')
                     ->label('Cost')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->sortable(),
                 TextColumn::make('product_details')
                     ->label('Details')

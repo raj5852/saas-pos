@@ -97,7 +97,7 @@ test('an opening customer advance is stored as ledger debit', function () {
     expect($ledger->debit)->toBe('300.00')
         ->and($ledger->credit)->toBe('0.00')
         ->and($ledger->balance)->toBe('-300.00')
-        ->and($ledger->balanceLabel())->toBe('অগ্রিম ৳300.00')
+        ->and($ledger->balanceLabel())->toBe('অগ্রিম 300.00 BDT')
         ->and($ledger->type)->toBe(CustomerLedgerType::Opening);
 });
 
@@ -147,12 +147,12 @@ test('a customer receipt lowers a stored due balance', function () {
 
     expect($opening->particulars())->toBe('Opening balance')
         ->and($opening->balance)->toBe('1000.00')
-        ->and($opening->balanceLabel())->toBe('বাকি ৳1,000.00')
+        ->and($opening->balanceLabel())->toBe('বাকি 1,000.00 BDT')
         ->and($opening->balanceColor())->toBe('danger')
         ->and($opening->debitLabel())->toBe('—')
         ->and($receipt->particulars())->toBe('Received from customer — Old bill')
         ->and($receipt->balance)->toBe('600.00')
-        ->and($receipt->balanceLabel())->toBe('বাকি ৳600.00')
+        ->and($receipt->balanceLabel())->toBe('বাকি 600.00 BDT')
         ->and($receipt->creditLabel())->toBe('—');
 });
 

@@ -192,23 +192,23 @@ class ProfitLossReport extends Page implements HasTable
                     ->label('Month'),
                 TextColumn::make('sales')
                     ->label('Sales')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('cost_of_goods_sold')
                     ->label('Cost of Goods Sold')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('gross_profit')
                     ->label('Gross Profit')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('expenses')
                     ->label('Expenses')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
                 TextColumn::make('net_profit')
                     ->label('Net Profit')
-                    ->money()
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd()
                     ->color(fn (array $record): string => (float) $record['net_profit'] >= 0 ? 'success' : 'danger'),
             ])
