@@ -7,6 +7,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Invoice {{ $invoiceNumber }}</title>
+        @include('partials.favicon')
         @fonts
         @vite(['resources/css/app.css'])
         <style>

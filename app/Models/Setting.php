@@ -37,7 +37,7 @@ class Setting extends Model
 
     private const CURRENCY_NAME_BINDING = 'shop.currency_name';
 
-    private const LOCALE_BINDING = 'shop.locale';
+    private const APPEARANCE_BINDING = 'shop.appearance';
 
     /**
      * @return list<string>
@@ -66,8 +66,8 @@ class Setting extends Model
                 app()->forgetInstance(self::CURRENCY_NAME_BINDING);
             }
 
-            if ($setting->wasChanged('locale')) {
-                app()->forgetInstance(self::localeBinding($setting->tenant_id));
+            if ($setting->wasChanged('locale') || $setting->wasChanged('primary_color')) {
+                app()->forgetInstance(self::appearanceBinding($setting->tenant_id));
             }
         });
     }
@@ -92,28 +92,56 @@ class Setting extends Model
 
     public static function locale(): string
     {
-        $binding = self::localeBinding(static::currentTenantId());
+        return static::appearance()['locale'];
+    }
+
+    public static function currentPanelColor(): PanelColor
+    {
+        if (static::currentTenantId() === null) {
+            return PanelColor::Amber;
+        }
+
+        return PanelColor::from(static::appearance()['primary_color']);
+    }
+
+    /**
+     * Locale and panel color for this shop, loaded together and reused for the rest of the request.
+     *
+     * @return array{locale: string, primary_color: string}
+     */
+    private static function appearance(): array
+    {
+        $tenantId = static::currentTenantId();
+        $binding = self::appearanceBinding($tenantId);
 
         if (app()->bound($binding)) {
             return app($binding);
         }
 
-        $locale = ShopLocale::English->value;
+        $appearance = [
+            'locale' => ShopLocale::English->value,
+            'primary_color' => PanelColor::Amber->value,
+        ];
 
-        if (static::currentTenantId() !== null) {
-            $stored = static::query()->toBase()->value('locale');
-            $locale = ShopLocale::tryFrom(is_string($stored) ? $stored : '')?->value
+        if ($tenantId !== null) {
+            $row = static::query()->toBase()->first(['locale', 'primary_color']);
+            $storedLocale = is_object($row) ? ($row->locale ?? null) : null;
+            $storedColor = is_object($row) ? ($row->primary_color ?? null) : null;
+
+            $appearance['locale'] = ShopLocale::tryFrom(is_string($storedLocale) ? $storedLocale : '')?->value
                 ?? ShopLocale::English->value;
+            $appearance['primary_color'] = PanelColor::tryFrom(is_string($storedColor) ? $storedColor : '')?->value
+                ?? PanelColor::Amber->value;
         }
 
-        app()->instance($binding, $locale);
+        app()->instance($binding, $appearance);
 
-        return $locale;
+        return $appearance;
     }
 
-    private static function localeBinding(mixed $tenantId): string
+    private static function appearanceBinding(mixed $tenantId): string
     {
-        return self::LOCALE_BINDING.'.'.($tenantId ?? 'guest');
+        return self::APPEARANCE_BINDING.'.'.($tenantId ?? 'guest');
     }
 
     public static function allocatePurchaseBillNo(): int
@@ -162,14 +190,7 @@ class Setting extends Model
      */
     public static function currentPrimaryPalette(): array
     {
-        if (static::currentTenantId() === null) {
-            return Color::Amber;
-        }
-
-        $setting = static::query()->first(['primary_color']);
-        $stored = $setting?->getRawOriginal('primary_color');
-
-        return PanelColor::tryFrom(is_string($stored) ? $stored : '')?->palette() ?? Color::Amber;
+        return static::currentPanelColor()->palette();
     }
 
     public static function current(): self

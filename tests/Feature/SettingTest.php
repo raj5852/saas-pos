@@ -322,3 +322,9 @@ test('the login page keeps the amber primary color', function () {
         ->assertSee('--primary-500:oklch(0.769 0.188 70.08)', false)
         ->assertDontSee('--primary-500:oklch(0.623 0.214 259.815)', false);
 });
+
+test('the shop login page defaults to light mode', function () {
+    $this->get(route('filament.user.auth.login'))
+        ->assertSuccessful()
+        ->assertSee('--default-theme-mode: light', false);
+});

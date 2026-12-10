@@ -119,6 +119,34 @@ class Tenant extends Model
     }
 
     /**
+     * The end date when that day is already over. Null while the shop can open the panel, including a blank end date.
+     */
+    public static function subscriptionEndedOn(int|string|null $tenantId): ?string
+    {
+        if ($tenantId === null) {
+            return null;
+        }
+
+        $endDate = static::query()->whereKey($tenantId)->value('end_date');
+
+        if ($endDate instanceof \DateTimeInterface) {
+            $endDate = $endDate->format('Y-m-d');
+        }
+
+        if (! is_string($endDate) || $endDate === '') {
+            return null;
+        }
+
+        $endDate = substr($endDate, 0, 10);
+
+        if ($endDate >= today()->toDateString()) {
+            return null;
+        }
+
+        return $endDate;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

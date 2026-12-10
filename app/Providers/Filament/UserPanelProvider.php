@@ -6,10 +6,12 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Superadmin\Pages\Dashboard as SuperadminDashboard;
 use App\Http\Middleware\ApplyTenantLocale;
 use App\Http\Middleware\ApplyTenantPrimaryColor;
+use App\Http\Middleware\RedirectIfSubscriptionExpired;
 use App\Http\Middleware\RedirectToAccessiblePage;
 use App\Models\User;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Forms\Components\Field;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -21,9 +23,11 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Filters\BaseFilter;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -47,6 +51,13 @@ class UserPanelProvider extends PanelProvider
         Field::configureUsing($translate);
         Action::configureUsing($translate);
         Entry::configureUsing($translate);
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::USER_MENU_BEFORE,
+            fn (): string => filament()->getId() === 'user'
+                ? view('filament.hooks.topbar-appearance')->render()
+                : '',
+        );
     }
 
     public function panel(Panel $panel): Panel
@@ -56,8 +67,10 @@ class UserPanelProvider extends PanelProvider
             ->id('user')
             ->path('user')
             ->viteTheme('resources/css/filament/user/theme.css')
+            ->favicon(asset('images/logo-png-for-fav.ico'))
             ->login()
             ->homeUrl(fn (): string => User::panelHomeUrl())
+            ->defaultThemeMode(ThemeMode::Light)
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -110,7 +123,11 @@ class UserPanelProvider extends PanelProvider
             ->globalSearch(false)
             ->authMiddleware([
                 Authenticate::class,
+                RedirectIfSubscriptionExpired::class,
                 RedirectToAccessiblePage::class,
+            ])
+            ->persistentMiddleware([
+                RedirectIfSubscriptionExpired::class,
             ])
             ->plugin(
                 FilamentShieldPlugin::make()

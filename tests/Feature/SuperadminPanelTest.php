@@ -13,6 +13,12 @@ test('guests are redirected to the superadmin login', function () {
         ->assertRedirect(route('filament.superadmin.auth.login'));
 });
 
+test('the superadmin login page defaults to light mode', function () {
+    $this->get(route('filament.superadmin.auth.login'))
+        ->assertOk()
+        ->assertSee('--default-theme-mode: light', false);
+});
+
 test('shop users cannot access the superadmin panel', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
