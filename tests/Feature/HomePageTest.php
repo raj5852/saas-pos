@@ -4,13 +4,45 @@ test('home page shows pricing and features', function () {
     $response = $this->get(route('home'));
 
     $response->assertOk()
+        ->assertSee('images/logo.jpg', false)
         ->assertSee('images/logo-png-for-fav.ico', false)
+        ->assertSee('https://wa.me/8801316288272', false)
         ->assertSee(__('All-in-One POS – Everything Unlimited'), false)
         ->assertSee(__('Best Value'), false)
-        ->assertSee(__('Subscribe Now'), false)
+        ->assertSee(__('Subscribe on WhatsApp'), false)
+        ->assertSee(__('Pay on WhatsApp for now (:number). You can cancel anytime. Payments are not refunded. Online payment may be added later.', ['number' => '+8801316288272']), false)
+        ->assertSee(__('There is no online payment on this website yet. Message us on WhatsApp and we collect the fee there. Online payment may be added later.'), false)
+        ->assertSee(__('Yes. You can cancel at any time. Money already paid is not refunded.'), false)
+        ->assertDontSee('Secure payment', false)
         ->assertSee(__('Unlimited Products'), false)
         ->assertSee('৳2,610', false)
-        ->assertSee(__('Frequently asked questions'), false);
+        ->assertSee(__('Frequently asked questions'), false)
+        ->assertSee(route('about'), false)
+        ->assertSee(route('privacy'), false)
+        ->assertSee('data-whatsapp-support', false)
+        ->assertSee(__('WhatsApp support'), false)
+        ->assertSee(__('Send on WhatsApp'), false);
+});
+
+test('about and privacy pages stay in english', function () {
+    $this->get(route('about'))
+        ->assertOk()
+        ->assertSee('About us', false)
+        ->assertSee('What we offer', false)
+        ->assertSee('How subscription works', false)
+        ->assertSee('There is no online checkout on this website yet.', false)
+        ->assertSee('Money already paid is not refunded.', false)
+        ->assertSee('Read our Privacy Policy', false)
+        ->assertSee(route('privacy'), false)
+        ->assertSee('+8801316288272', false)
+        ->assertSee('https://wa.me/8801316288272', false);
+
+    $this->withSession(['guest_locale' => 'bn'])
+        ->get(route('privacy'))
+        ->assertOk()
+        ->assertSee('Privacy Policy', false)
+        ->assertSee('There is no card payment on this website.', false)
+        ->assertSee('Money already paid is not refunded.', false);
 });
 
 test('guest can switch locale to bangla on the home page', function () {
@@ -23,5 +55,7 @@ test('guest can switch locale to bangla on the home page', function () {
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('সেরা মূল্য', false)
-        ->assertSee('এখনই সাবস্ক্রাইব করুন', false);
+        ->assertSee('হোয়াটসঅ্যাপে সাবস্ক্রাইব করুন', false)
+        ->assertSee('পরিশোধিত টাকা ফেরত হয় না', false)
+        ->assertSee('হোয়াটসঅ্যাপ সাপোর্ট', false);
 });

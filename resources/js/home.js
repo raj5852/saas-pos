@@ -1,4 +1,83 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const supportRoot = document.querySelector('[data-whatsapp-support]');
+
+    if (supportRoot) {
+        const number = supportRoot.dataset.whatsappNumber ?? '';
+        const panel = supportRoot.querySelector('[data-whatsapp-panel]');
+        const toggle = supportRoot.querySelector('[data-whatsapp-toggle]');
+        const close = supportRoot.querySelector('[data-whatsapp-close]');
+        const messageField = supportRoot.querySelector('[data-whatsapp-message]');
+        const sendLink = supportRoot.querySelector('[data-whatsapp-send]');
+        const topics = supportRoot.querySelectorAll('[data-whatsapp-topic]');
+
+        const buildUrl = (text) => {
+            const message = text.trim() || (supportRoot.dataset.defaultMessage ?? '');
+
+            return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+        };
+
+        const syncSendLink = () => {
+            if (sendLink && messageField) {
+                sendLink.href = buildUrl(messageField.value);
+            }
+        };
+
+        const setOpen = (open) => {
+            if (! panel || ! toggle) {
+                return;
+            }
+
+            panel.classList.toggle('hidden', ! open);
+            panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+
+        toggle?.addEventListener('click', () => {
+            const isOpen = panel?.classList.contains('hidden') === false;
+            setOpen(! isOpen);
+
+            if (! isOpen) {
+                syncSendLink();
+            }
+        });
+
+        close?.addEventListener('click', () => {
+            setOpen(false);
+        });
+
+        document.addEventListener('click', (event) => {
+            if (! panel || panel.classList.contains('hidden')) {
+                return;
+            }
+
+            if (event.target instanceof Node && ! supportRoot.contains(event.target)) {
+                setOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+            }
+        });
+
+        messageField?.addEventListener('input', syncSendLink);
+
+        topics.forEach((button) => {
+            button.addEventListener('click', () => {
+                if (!(messageField instanceof HTMLTextAreaElement)) {
+                    return;
+                }
+
+                messageField.value = button.dataset.whatsappTopic ?? '';
+                syncSendLink();
+                messageField.focus();
+            });
+        });
+
+        syncSendLink();
+    }
+
     const root = document.querySelector('[data-pricing-root]');
 
     if (! root) {

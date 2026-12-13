@@ -18,8 +18,15 @@ class ApplyTenantLocale
     {
         $user = $request->user();
 
+        $locale = null;
+
         if ($user instanceof User && $user->tenant_id !== null) {
             $locale = Setting::locale();
+        } elseif (in_array($request->session()->get('guest_locale'), ['en', 'bn'], true)) {
+            $locale = $request->session()->get('guest_locale');
+        }
+
+        if (is_string($locale)) {
             app()->setLocale($locale);
             Carbon::setLocale($locale);
         }

@@ -7,6 +7,8 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
+    private const WHATSAPP_NUMBER = '8801316288272';
+
     public function __invoke(Request $request): View
     {
         $locale = $request->session()->get('guest_locale', config('app.locale'));
@@ -18,22 +20,28 @@ class HomeController extends Controller
         app()->setLocale($locale);
 
         return view('home', [
-            'locale' => $locale,
             'durations' => $this->durations(),
             'features' => $this->features(),
             'reasons' => $this->reasons(),
             'faqs' => $this->faqs(),
+            'subscribeUrl' => $this->whatsappUrl(__('Hello, I want to subscribe.')),
+            'whatsappNumber' => '+'.self::WHATSAPP_NUMBER,
         ]);
     }
 
+    private function whatsappUrl(string $message): string
+    {
+        return 'https://wa.me/'.self::WHATSAPP_NUMBER.'?text='.rawurlencode($message);
+    }
+
     /**
-     * @return list<array{id: string, months: int, label: string, price: int, original: int, discount_label: ?string, savings: int, per_month: float, highlight: bool}>
+     * @return list<array{id: string, months: int, label: string, price: int, original: int, discount_label: ?string, savings: int, per_month: float, highlight: bool, whatsapp: string}>
      */
     private function durations(): array
     {
         $monthly = 290;
 
-        return [
+        $plans = [
             [
                 'id' => 'monthly',
                 'months' => 1,
@@ -68,6 +76,14 @@ class HomeController extends Controller
                 'highlight' => true,
             ],
         ];
+
+        foreach ($plans as $index => $plan) {
+            $plans[$index]['whatsapp'] = $this->whatsappUrl(__('Hello, I want the :plan subscription.', [
+                'plan' => $plan['label'],
+            ]));
+        }
+
+        return $plans;
     }
 
     /**
@@ -138,19 +154,19 @@ class HomeController extends Controller
             ],
             [
                 'question' => __('How do I choose monthly vs 6-month or yearly billing?'),
-                'answer' => __('Pick the duration that fits you. Longer plans are prepaid for that period and include the discount shown. Your access is the same on every option.'),
+                'answer' => __('Pick the duration that fits you, then message us on WhatsApp to pay. Longer plans include the discount shown. Your access is the same on every option.'),
             ],
             [
                 'question' => __('What happens when my subscription ends?'),
-                'answer' => __('Renew before the end date to keep using the panel without interruption. We will remind you before expiry.'),
+                'answer' => __('Renew on WhatsApp before the end date to keep the shop panel open. After that date the panel stays closed until you renew.'),
             ],
             [
-                'question' => __('Which payment methods do you accept?'),
-                'answer' => __('We support common local payment options for subscription. Contact us during checkout if you need help with payment.'),
+                'question' => __('How do I pay for a subscription?'),
+                'answer' => __('There is no online payment on this website yet. Message us on WhatsApp and we collect the fee there. Online payment may be added later.'),
             ],
             [
                 'question' => __('Can I cancel my subscription?'),
-                'answer' => __('You can choose not to renew when your term ends. Prepaid periods are non-refundable, but your shop data stays yours—reach out before expiry if you need export help.'),
+                'answer' => __('Yes. You can cancel at any time. Money already paid is not refunded.'),
             ],
         ];
     }

@@ -328,3 +328,35 @@ test('the shop login page defaults to light mode', function () {
         ->assertSuccessful()
         ->assertSee('--default-theme-mode: light', false);
 });
+
+test('the shop login page shows the brand panel and the sign-in form', function () {
+    $this->get(route('filament.user.auth.login'))
+        ->assertSuccessful()
+        ->assertSee('images/logo.jpg', false)
+        ->assertSee('shop-login-aside', false)
+        ->assertSee(__('Log in to your shop'), false)
+        ->assertSee(__('Run your entire shop from one powerful POS'), false)
+        ->assertSee(__('Unlimited Products'), false)
+        ->assertSee('type="email"', false)
+        ->assertSee('type="password"', false)
+        ->assertSee(route('guest.locale', 'bn'), false);
+});
+
+test('the shop panel shows the small brand logo', function () {
+    $tenant = Tenant::query()->create(['name' => 'Karim Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user)
+        ->get('/user')
+        ->assertOk()
+        ->assertSee('images/logo.jpg', false)
+        ->assertSee('height: 2rem', false);
+});
+
+test('the shop login page follows the guest language', function () {
+    $this->withSession(['guest_locale' => 'bn'])
+        ->get(route('filament.user.auth.login'))
+        ->assertSuccessful()
+        ->assertSee('আপনার দোকানে লগ ইন', false)
+        ->assertSee('এক শক্তিশালী POS দিয়ে পুরো দোকান চালান', false);
+});

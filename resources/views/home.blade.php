@@ -158,19 +158,23 @@
                         </ul>
 
                         <a
-                            href="{{ $loginUrl }}?plan={{ $duration['id'] }}"
+                            href="{{ $duration['whatsapp'] }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
                             @class([
                                 'mt-6 flex h-12 items-center justify-center rounded-xl text-sm font-semibold transition',
                                 'bg-brand text-white shadow-[0_8px_24px_rgba(37,99,235,0.28)] hover:bg-blue-700' => $duration['highlight'],
                                 'border-[1.5px] border-stone-300 text-ink hover:border-brand hover:text-brand' => ! $duration['highlight'],
                             ])
                         >
-                            {{ __('Subscribe Now') }}
+                            {{ __('Subscribe on WhatsApp') }}
                         </a>
                     </article>
                 @endforeach
             </div>
-            <p class="mt-8 text-center text-xs text-stone-500">{{ __('Secure payment · Cancel anytime by not renewing') }}</p>
+            <p class="mt-8 text-center text-sm text-stone-600">
+                {{ __('Pay on WhatsApp for now (:number). You can cancel anytime. Payments are not refunded. Online payment may be added later.', ['number' => $whatsappNumber]) }}
+            </p>
         </div>
     </section>
 
@@ -240,11 +244,15 @@
                 <p class="mt-2 text-sm text-slate-400">{{ __('One plan. Every feature. Grow without limits.') }}</p>
             </div>
             <a
-                href="#pricing"
+                href="{{ $subscribeUrl }}"
+                target="_blank"
+                rel="noopener noreferrer"
                 class="inline-flex h-12 items-center justify-center rounded-xl bg-brand px-6 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
-                {{ __('Subscribe Now') }}
+                {{ __('Subscribe on WhatsApp') }}
             </a>
         </div>
     </section>
+
+    @include('partials.whatsapp-support')
 @endsection

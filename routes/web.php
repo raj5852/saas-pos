@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
+Route::view('about', 'about', ['title' => 'About'])->name('about');
+
+Route::view('privacy', 'privacy', ['title' => 'Privacy Policy'])->name('privacy');
+
 Route::get('locale/{locale}', GuestLocaleController::class)
     ->whereIn('locale', ['en', 'bn'])
     ->name('guest.locale');

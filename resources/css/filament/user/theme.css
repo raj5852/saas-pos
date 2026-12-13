@@ -63,3 +63,188 @@
         border: 0;
     }
 }
+
+.fi-simple-layout:has(.shop-login-aside) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(22rem, 0.92fr);
+    align-items: stretch;
+    min-height: 100dvh;
+    background: #080d1a;
+}
+
+.shop-login-aside {
+    position: relative;
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.5rem;
+    overflow: hidden;
+    padding: 2.5rem 3rem;
+    color: #fff;
+}
+
+.shop-login-aside-glow {
+    position: absolute;
+    top: -6rem;
+    right: -4rem;
+    width: 22rem;
+    height: 22rem;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--primary-500) 45%, transparent);
+    filter: blur(48px);
+    pointer-events: none;
+}
+
+.shop-login-aside-top,
+.shop-login-aside-copy,
+.shop-login-aside-foot {
+    position: relative;
+}
+
+.shop-login-aside-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.shop-login-brand {
+    display: inline-flex;
+    text-decoration: none;
+}
+
+.shop-login-brand img {
+    display: block;
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: contain;
+    border-radius: 0.45rem;
+    background: #fff;
+}
+
+.shop-login-lang {
+    display: inline-flex;
+    padding: 0.2rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 0.7rem;
+    background: rgb(255 255 255 / 0.06);
+}
+
+.shop-login-lang a {
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.65rem;
+    color: rgb(255 255 255 / 0.72);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+}
+
+.shop-login-lang a.is-active {
+    background: #fff;
+    color: #080d1a;
+}
+
+.shop-login-kicker {
+    margin: 0;
+    color: var(--primary-300);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.shop-login-aside-copy h2 {
+    max-width: 16ch;
+    margin: 0.85rem 0 0;
+    color: #fff;
+    font-size: clamp(2rem, 3vw, 3.1rem);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+}
+
+.shop-login-aside-copy ul {
+    display: grid;
+    gap: 0.7rem;
+    margin: 1.75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shop-login-aside-copy li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: rgb(255 255 255 / 0.78);
+    font-size: 0.95rem;
+}
+
+.shop-login-aside-copy li::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--primary-400);
+}
+
+.shop-login-aside-foot {
+    margin: 0;
+    color: rgb(255 255 255 / 0.45);
+    font-size: 0.8rem;
+}
+
+.fi-simple-layout:has(.shop-login-aside) .fi-simple-main-ctn {
+    min-height: 100dvh;
+    background:
+        radial-gradient(ellipse at top, color-mix(in oklab, var(--primary-500) 16%, white), transparent 58%),
+        #f6f3ee;
+}
+
+.fi-simple-layout:has(.shop-login-aside) .fi-simple-main {
+    width: min(100% - 3rem, 28rem);
+    margin: 2rem auto;
+    border-radius: 1.35rem;
+    background: #fff;
+    padding: 2.75rem 2.25rem;
+    box-shadow: 0 30px 70px -36px rgb(8 13 26 / 0.55);
+}
+
+.fi-simple-layout:has(.shop-login-aside) .fi-simple-header-heading {
+    font-size: 1.65rem;
+    letter-spacing: -0.03em;
+}
+
+@media (max-width: 960px) {
+    .fi-simple-layout:has(.shop-login-aside) {
+        grid-template-columns: 1fr;
+    }
+
+    .shop-login-aside {
+        min-height: auto;
+        gap: 1.5rem;
+        padding: 1.5rem 1.25rem 1.25rem;
+    }
+
+    .shop-login-aside-copy h2 {
+        max-width: none;
+        font-size: 1.7rem;
+    }
+
+    .shop-login-aside-copy ul,
+    .shop-login-aside-foot {
+        display: none;
+    }
+
+    .fi-simple-layout:has(.shop-login-aside) .fi-simple-main-ctn {
+        min-height: auto;
+    }
+
+    .fi-simple-layout:has(.shop-login-aside) .fi-simple-main {
+        width: min(100% - 1.5rem, 28rem);
+        margin: 0.75rem auto 1.5rem;
+        padding: 1.75rem 1.25rem;
+    }
+}

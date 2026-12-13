@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Superadmin\Pages\Dashboard as SuperadminDashboard;
 use App\Http\Middleware\ApplyTenantLocale;
@@ -58,6 +59,12 @@ class UserPanelProvider extends PanelProvider
                 ? view('filament.hooks.topbar-appearance')->render()
                 : '',
         );
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::SIMPLE_LAYOUT_START,
+            fn (): string => view('filament.hooks.login-aside')->render(),
+            scopes: [Login::class],
+        );
     }
 
     public function panel(Panel $panel): Panel
@@ -68,7 +75,9 @@ class UserPanelProvider extends PanelProvider
             ->path('user')
             ->viteTheme('resources/css/filament/user/theme.css')
             ->favicon(asset('images/logo-png-for-fav.ico'))
-            ->login()
+            ->brandLogo(fn (): string => asset('images/logo.jpg'))
+            ->brandLogoHeight('2rem')
+            ->login(Login::class)
             ->homeUrl(fn (): string => User::panelHomeUrl())
             ->defaultThemeMode(ThemeMode::Light)
             ->colors([
