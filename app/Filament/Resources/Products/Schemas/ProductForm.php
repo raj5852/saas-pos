@@ -142,6 +142,7 @@ class ProductForm
                             ->numeric()
                             ->integer()
                             ->minValue(0)
+                            ->maxValue(999_999)
                             ->default(0),
                         TextInput::make('second_opening_stock')
                             ->label(function (Get $get): string {
@@ -153,6 +154,7 @@ class ProductForm
                             ->numeric()
                             ->integer()
                             ->minValue(0)
+                            ->maxValue(999_999)
                             ->visible(fn (Get $get): bool => filled($get('sub_unit')))
                             ->required(fn (Get $get): bool => filled($get('sub_unit'))),
                     ]),
@@ -164,11 +166,13 @@ class ProductForm
                             ->required()
                             ->numeric()
                             ->minValue(0)
+                            ->maxValue(9999999999.99)
                             ->prefix(fn (): string => Setting::currencyName()),
                         TextInput::make('purchase_cost')
                             ->required()
                             ->numeric()
                             ->minValue(0)
+                            ->maxValue(9999999999.99)
                             ->prefix(fn (): string => Setting::currencyName()),
                     ]),
             ]);

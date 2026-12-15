@@ -26,9 +26,9 @@ class AccountsTable
                 TextColumn::make('name')
                     ->searchable(),
                 TextColumn::make('opening_balance')
-                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : signedMoney((float) $state)),
                 TextColumn::make('current_balance')
-                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : signedMoney((float) $state)),
                 ToggleColumn::make('is_enabled')
                     ->label(__('Enabled'))
                     ->disabled(fn (Account $record): bool => self::isOnlyEnabledAccount($record))
@@ -54,7 +54,7 @@ class AccountsTable
                         }
 
                         Notification::make()
-                            ->title($enabled ? 'Account enabled' : 'Account disabled')
+                            ->title($enabled ? __('Account enabled') : __('Account disabled'))
                             ->success()
                             ->send();
 

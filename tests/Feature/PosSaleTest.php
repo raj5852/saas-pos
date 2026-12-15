@@ -17,6 +17,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\BulkSmsBdGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use RuntimeException;
 
 uses(RefreshDatabase::class);
@@ -65,8 +66,8 @@ test('a pos sale splits cash and customer advance and sells stock fifo', functio
         ->and((float) $detail?->price)->toBe(40.0)
         ->and((float) $detail?->net_amount)->toBe(320.0)
         ->and($detail?->purchase_detail_allocations)->toBe([
-            ['purchase_detail_id' => $older->id, 'quantity' => 6],
-            ['purchase_detail_id' => $newer->id, 'quantity' => 2],
+            ['purchase_detail_id' => $older->id, 'quantity' => 6, 'purchase_rate' => 10],
+            ['purchase_detail_id' => $newer->id, 'quantity' => 2, 'purchase_rate' => 20],
         ]);
 
     $inventory = $product->inventory()->first();
@@ -240,6 +241,119 @@ test('a sale without purchase batches costs the product purchase cost', function
 /**
  * @return array{0: Pos, 1: Product, 2: Customer, 3: Account, 4: Account, 5: PurchaseDetail, 6: PurchaseDetail}
  */
+test('the pos page limits quantity and payment amounts', function () {
+    salePage();
+
+    $this->get(Pos::getUrl())
+        ->assertOk()
+        ->assertSee('max="999999"', false)
+        ->assertSee('max="9999999999.99"', false);
+});
+
+test('a pos quantity of zero stays zero and is not sold', function () {
+    [$page] = salePage();
+
+    $page->lines[0]['qty_main'] = 0;
+
+    expect($page->syncLineTotals())->toBe('Enter a valid quantity')
+        ->and($page->lines[0]['qty_main'])->toBe(0)
+        ->and(Order::query()->count())->toBe(0);
+});
+
+test('a pos quantity above stock stays as entered and is refused', function () {
+    [$page] = salePage();
+
+    $page->lines[0]['qty_main'] = 11;
+
+    expect($page->syncLineTotals())->toBe('Sale quantity exceeds available stock.')
+        ->and($page->lines[0]['qty_main'])->toBe(11)
+        ->and(Order::query()->count())->toBe(0);
+});
+
+test('a pos rate that is not a number is refused without becoming zero', function () {
+    [$page] = salePage();
+
+    $page->lines[0]['rate'] = 'nope';
+
+    expect($page->syncLineTotals())->toBe('Enter a valid amount')
+        ->and($page->lines[0]['rate'])->toBe('nope');
+});
+
+test('a sale with an invalid price is refused as an amount', function () {
+    [$product, $customer, $account] = stockedProduct(available: 2);
+
+    expect(fn () => Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 1,
+            'qty_in_text' => '1 Pices',
+            'price' => -1,
+            'net_amount' => 15,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 15]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    ))->toThrow(InvalidArgumentException::class, 'Enter a valid amount');
+
+    expect(Order::query()->count())->toBe(0);
+});
+
+test('a sale cannot include more than 50 products', function () {
+    [$page, $product] = salePage();
+    $existing = $page->lines[0];
+    $lines = [$existing];
+
+    for ($index = 0; $index < 49; $index++) {
+        $lines[] = [
+            'product_id' => 100_000 + $index,
+            'quantity_in_sub_units' => 1,
+        ];
+    }
+
+    $page->lines = $lines;
+
+    $extra = Product::query()->create([
+        'product_name' => 'Extra soap',
+        'category_id' => $product->category_id,
+        'unit_id' => $product->unit_id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 10,
+        'purchase_cost' => 0,
+    ]);
+    $extra->inventory()->create($extra->openingInventoryAttributes(mainOpening: 5, subOpening: 0));
+
+    $page->appendProductLine($extra->id);
+
+    expect($page->lines)->toHaveCount(50);
+
+    $page->appendProductLine($product->id);
+
+    expect($page->lines[0]['qty_main'])->toBe(2);
+
+    expect(fn () => Order::record(
+        customer: Customer::query()->findOrFail($page->customer_id),
+        date: now()->toDateString(),
+        lines: array_fill(0, 51, [
+            'product_id' => $product->id,
+            'main_sub_qty' => 1,
+            'qty_in_text' => '1 Pices',
+            'price' => 40,
+            'net_amount' => 40,
+        ]),
+        payments: [],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    ))->toThrow(InvalidArgumentException::class, 'A sale can include at most 50 products.');
+});
+
 function salePage(): array
 {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);

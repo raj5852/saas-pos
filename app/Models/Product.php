@@ -106,6 +106,78 @@ class Product extends Model
     }
 
     /**
+     * @return HasMany<ReturnListProduct, $this>
+     */
+    public function returnListProducts(): HasMany
+    {
+        return $this->hasMany(ReturnListProduct::class);
+    }
+
+    /**
+     * @param  null|callable(Builder<Order>): void  $orderDateConstraint
+     */
+    public static function withSoldAndReturnSums(Builder $query, ?callable $orderDateConstraint = null): Builder
+    {
+        $orderDetailsInRange = function (Builder $detailQuery) use ($orderDateConstraint): void {
+            if ($orderDateConstraint === null) {
+                return;
+            }
+
+            $detailQuery->whereHas('order', $orderDateConstraint);
+        };
+
+        $returnsInRange = function (Builder $returnLineQuery) use ($orderDateConstraint): void {
+            if ($orderDateConstraint === null) {
+                return;
+            }
+
+            $returnLineQuery->whereHas('returnList.order', $orderDateConstraint);
+        };
+
+        return $query
+            ->withSum(['orderDetails as gross_sold_quantity' => $orderDetailsInRange], 'main_sub_qty')
+            ->withSum(['orderDetails as gross_sale_amount' => $orderDetailsInRange], 'net_amount')
+            ->withSum(['returnListProducts as returned_quantity' => $returnsInRange], 'main_sub_unit')
+            ->withSum(['returnListProducts as returned_amount' => $returnsInRange], 'amount');
+    }
+
+    public function netSoldQuantity(): float
+    {
+        return max(0, round((float) ($this->gross_sold_quantity ?? 0) - (float) ($this->returned_quantity ?? 0), 2));
+    }
+
+    public function netSaleAmount(): float
+    {
+        return max(0, round((float) ($this->gross_sale_amount ?? 0) - (float) ($this->returned_amount ?? 0), 2));
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    public static function orderByNetSoldQuantity(Builder $query, string $direction = 'desc'): Builder
+    {
+        $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+
+        return $query->orderByRaw(
+            '(COALESCE(gross_sold_quantity, 0) - COALESCE(returned_quantity, 0)) '.$direction,
+        );
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    public static function orderByNetSaleAmount(Builder $query, string $direction = 'desc'): Builder
+    {
+        $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+
+        return $query->orderByRaw(
+            '(COALESCE(gross_sale_amount, 0) - COALESCE(returned_amount, 0)) '.$direction,
+        );
+    }
+
+    /**
      * @return HasMany<PurchaseDetail, $this>
      */
     public function purchaseDetails(): HasMany
@@ -231,7 +303,7 @@ class Product extends Model
     }
 
     /**
-     * @return array{allocations: list<array{purchase_detail_id: int, quantity: int}>, cost: float}
+     * @return array{allocations: list<array{purchase_detail_id: int, quantity: int, purchase_rate: float}>, cost: float}
      */
     public function allocateSoldStock(int $quantityInSubUnits): array
     {
@@ -278,11 +350,13 @@ class Product extends Model
                 'sold_main_sub_qty' => (int) $detail->sold_main_sub_qty + $take,
             ]);
 
+            $rate = round((float) $detail->purchase_rate, 2);
             $allocations[] = [
                 'purchase_detail_id' => $detail->id,
                 'quantity' => $take,
+                'purchase_rate' => $rate,
             ];
-            $cost += $this->inventoryValueFromMainUnitPrice((float) $detail->purchase_rate, $take);
+            $cost += $this->inventoryValueFromMainUnitPrice($rate, $take);
             $remaining -= $take;
         }
 
@@ -416,7 +490,7 @@ class Product extends Model
     }
 
     /**
-     * @return array{cost: float, allocations: list<array{purchase_detail_id: int, quantity: int}>}
+     * @return array{cost: float, allocations: list<array{purchase_detail_id: int, quantity: int, purchase_rate?: float}>}
      */
     public function restoreSoldBatches(OrderDetail $detail, int $quantityInSubUnits): array
     {
@@ -433,10 +507,12 @@ class Product extends Model
         $cost = 0.0;
         $taken = [];
 
-        foreach ($allocations as $index => $slice) {
+        for ($index = count($allocations) - 1; $index >= 0; $index--) {
             if ($remaining < 1) {
                 break;
             }
+
+            $slice = $allocations[$index];
 
             $sliceQuantity = (int) ($slice['quantity'] ?? 0);
             $take = min($remaining, $sliceQuantity);
@@ -455,11 +531,18 @@ class Product extends Model
                 'sold_main_sub_qty' => max(0, (int) $purchaseDetail->sold_main_sub_qty - $take),
             ]);
 
-            $cost += $this->inventoryValueFromMainUnitPrice((float) $purchaseDetail->purchase_rate, $take);
-            $taken[] = [
+            $rate = $this->storedSliceRate($slice, (float) $purchaseDetail->purchase_rate);
+            $cost += $this->inventoryValueFromMainUnitPrice($rate, $take);
+            $takenSlice = [
                 'purchase_detail_id' => $purchaseDetail->id,
                 'quantity' => $take,
             ];
+
+            if (is_numeric($slice['purchase_rate'] ?? null)) {
+                $takenSlice['purchase_rate'] = $rate;
+            }
+
+            $taken[] = $takenSlice;
             $allocations[$index]['quantity'] = $sliceQuantity - $take;
             $remaining -= $take;
         }
@@ -484,7 +567,7 @@ class Product extends Model
     }
 
     /**
-     * @param  list<array{purchase_detail_id: int, quantity: int}>  $allocations
+     * @param  list<array{purchase_detail_id: int, quantity: int, purchase_rate?: float}>  $allocations
      */
     public function undoReturnedBatches(OrderDetail $detail, array $allocations): float
     {
@@ -511,32 +594,22 @@ class Product extends Model
                 'sold_main_sub_qty' => (int) $purchaseDetail->sold_main_sub_qty + $take,
             ]);
 
-            $cost += $this->inventoryValueFromMainUnitPrice((float) $purchaseDetail->purchase_rate, $take);
+            $cost += $this->inventoryValueFromMainUnitPrice(
+                $this->storedSliceRate($slice, (float) $purchaseDetail->purchase_rate),
+                $take,
+            );
         }
 
         $merged = [];
 
-        foreach ($detail->purchase_detail_allocations ?? [] as $slice) {
-            $id = (int) ($slice['purchase_detail_id'] ?? 0);
-
-            if ($id < 1) {
-                continue;
-            }
-
-            $merged[$id] = ($merged[$id] ?? 0) + (int) ($slice['quantity'] ?? 0);
+        foreach ([...($detail->purchase_detail_allocations ?? []), ...$allocations] as $slice) {
+            $this->absorbAllocationSlice($merged, $slice);
         }
 
-        foreach ($allocations as $slice) {
-            $id = (int) ($slice['purchase_detail_id'] ?? 0);
-
-            if ($id < 1) {
-                continue;
-            }
-
-            $merged[$id] = ($merged[$id] ?? 0) + (int) ($slice['quantity'] ?? 0);
-        }
-
-        $ids = array_keys($merged);
+        $ids = array_values(array_unique(array_map(
+            fn (array $slice): int => $slice['purchase_detail_id'],
+            $merged,
+        )));
         $orderedIds = PurchaseDetail::query()
             ->whereIn('purchase_details.id', $ids)
             ->join('purchases', 'purchases.id', '=', 'purchase_details.purchase_id')
@@ -553,26 +626,85 @@ class Product extends Model
             }
         }
 
-        $restored = [];
+        $rank = array_flip($orderedIds);
+        $position = 0;
+        $indexed = [];
 
-        foreach ($orderedIds as $id) {
-            $quantity = $merged[$id] ?? 0;
+        foreach ($merged as $slice) {
+            $indexed[] = ['slice' => $slice, 'position' => $position];
+            $position++;
+        }
 
-            if ($quantity < 1) {
-                continue;
+        usort($indexed, function (array $left, array $right) use ($rank): int {
+            $leftRank = $rank[$left['slice']['purchase_detail_id']] ?? PHP_INT_MAX;
+            $rightRank = $rank[$right['slice']['purchase_detail_id']] ?? PHP_INT_MAX;
+
+            if ($leftRank !== $rightRank) {
+                return $leftRank <=> $rightRank;
             }
 
-            $restored[] = [
-                'purchase_detail_id' => $id,
-                'quantity' => $quantity,
-            ];
-        }
+            return $left['position'] <=> $right['position'];
+        });
+
+        $restored = array_map(
+            fn (array $row): array => $row['slice'],
+            $indexed,
+        );
 
         $detail->update([
             'purchase_detail_allocations' => $restored === [] ? null : $restored,
         ]);
 
         return round($cost, 2);
+    }
+
+    /**
+     * @param  array<string, mixed>  $slice
+     */
+    private function storedSliceRate(array $slice, float $currentRate): float
+    {
+        $rate = $slice['purchase_rate'] ?? null;
+
+        if (is_numeric($rate)) {
+            return round((float) $rate, 2);
+        }
+
+        return round($currentRate, 2);
+    }
+
+    /**
+     * @param  array<string, array{purchase_detail_id: int, quantity: int, purchase_rate?: float}>  $merged
+     * @param  array<string, mixed>  $slice
+     */
+    private function absorbAllocationSlice(array &$merged, array $slice): void
+    {
+        $id = (int) ($slice['purchase_detail_id'] ?? 0);
+        $quantity = (int) ($slice['quantity'] ?? 0);
+
+        if ($id < 1 || $quantity < 1) {
+            return;
+        }
+
+        $rate = $slice['purchase_rate'] ?? null;
+        $hasRate = is_numeric($rate);
+        $key = $id.'|'.($hasRate ? number_format(round((float) $rate, 2), 2, '.', '') : '');
+
+        if (isset($merged[$key])) {
+            $merged[$key]['quantity'] += $quantity;
+
+            return;
+        }
+
+        $entry = [
+            'purchase_detail_id' => $id,
+            'quantity' => $quantity,
+        ];
+
+        if ($hasRate) {
+            $entry['purchase_rate'] = round((float) $rate, 2);
+        }
+
+        $merged[$key] = $entry;
     }
 
     public function undoReturnedStock(int $quantityInSubUnits): void

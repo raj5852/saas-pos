@@ -422,6 +422,15 @@ class Pos extends Page
             }
         }
 
+        if (count($this->lines) >= Order::MAX_SALE_LINES) {
+            Notification::make()
+                ->title(__('A sale can include at most 50 products.'))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $rate = number_format((float) $product->sale_price, 2, '.', '');
 
         $line = [
@@ -457,11 +466,27 @@ class Pos extends Page
         $this->lines = array_values($this->lines);
     }
 
-    public function syncLineTotals(): void
+    public function syncLineTotals(): ?string
     {
+        if (count($this->lines) > Order::MAX_SALE_LINES) {
+            return __('A sale can include at most 50 products.');
+        }
+
         foreach ($this->lines as $index => $line) {
+            if (! is_array($line)) {
+                return __('Please select product first');
+            }
+
+            $message = $this->lineInputError($this->lines[$index]);
+
+            if ($message !== null) {
+                return $message;
+            }
+
             $this->normalizeLineQuantities($this->lines[$index]);
         }
+
+        return null;
     }
 
     public function grandTotal(): float
@@ -483,7 +508,17 @@ class Pos extends Page
             return;
         }
 
-        $this->syncLineTotals();
+        $message = $this->syncLineTotals();
+
+        if ($message !== null) {
+            Notification::make()
+                ->title($message)
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $this->payment_item_count = count($this->lines);
         $this->payment_total_receivable = round($this->grandTotal(), 2);
         $this->payment_discount = '0';
@@ -644,7 +679,16 @@ class Pos extends Page
             return;
         }
 
-        $this->syncLineTotals();
+        $message = $this->syncLineTotals();
+
+        if ($message !== null) {
+            Notification::make()
+                ->title($message)
+                ->danger()
+                ->send();
+
+            return;
+        }
 
         if ($this->lines === []) {
             Notification::make()
@@ -980,26 +1024,63 @@ class Pos extends Page
      *     sub_total: string,
      * }  $line
      */
+    /**
+     * @param  array<string, mixed>  $line
+     */
+    private function lineInputError(array $line): ?string
+    {
+        $rate = $line['rate'] ?? null;
+
+        if (is_string($rate)) {
+            $rate = trim($rate);
+        }
+
+        if (! is_numeric($rate)) {
+            return __('Enter a valid amount');
+        }
+
+        $rate = (float) $rate;
+
+        if (! is_finite($rate) || $rate < 0 || $rate > 9999999999.99) {
+            return __('Enter a valid amount');
+        }
+
+        $hasSubUnit = (bool) ($line['has_sub_unit'] ?? false);
+        $main = max(0, (int) ($line['qty_main'] ?? 0));
+        $sub = $hasSubUnit ? max(0, (int) ($line['qty_sub'] ?? 0)) : 0;
+        $factor = max(1, (int) ($line['related_by_value'] ?? 1));
+        $quantity = $hasSubUnit ? ($main * $factor) + $sub : $main;
+
+        if ($quantity < 1 || $quantity > 999_999) {
+            return __('Enter a valid quantity');
+        }
+
+        if ($quantity > (int) ($line['available_stock'] ?? 0)) {
+            return __('Sale quantity exceeds available stock.');
+        }
+
+        $net = $hasSubUnit
+            ? ($rate * $quantity) / $factor
+            : $rate * $quantity;
+
+        if ($net > 9999999999.99) {
+            return __('Enter a valid amount');
+        }
+
+        return null;
+    }
+
     private function normalizeLineQuantities(array &$line): void
     {
         $line['rate'] = number_format(max(0, (float) ($line['rate'] ?? 0)), 2, '.', '');
 
         $converter = app(StockInTextConverter::class);
-        $availableStock = max(0, (int) ($line['available_stock'] ?? 0));
 
         if ($line['has_sub_unit']) {
             $factor = max(1, (int) ($line['related_by_value'] ?? 1));
             $main = max(0, (int) ($line['qty_main'] ?? 0));
             $sub = max(0, (int) ($line['qty_sub'] ?? 0));
             $totalInSubUnits = ($main * $factor) + $sub;
-
-            if ($availableStock > 0 && $totalInSubUnits > $availableStock) {
-                $totalInSubUnits = $availableStock;
-            }
-
-            if ($totalInSubUnits < 1 && $availableStock > 0) {
-                $totalInSubUnits = 1;
-            }
 
             $line['qty_main'] = intdiv($totalInSubUnits, $factor);
             $line['qty_sub'] = $totalInSubUnits % $factor;
@@ -1013,10 +1094,6 @@ class Pos extends Page
             );
         } else {
             $quantity = max(0, (int) ($line['qty_main'] ?? 0));
-
-            if ($availableStock > 0) {
-                $quantity = min(max(1, $quantity), $availableStock);
-            }
 
             $line['qty_main'] = $quantity;
             $line['qty_sub'] = 0;

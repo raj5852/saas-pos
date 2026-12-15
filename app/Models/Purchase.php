@@ -25,6 +25,8 @@ use RuntimeException;
 ])]
 class Purchase extends Model
 {
+    public const MAX_PURCHASE_LINES = 50;
+
     use BelongsToTenant;
 
     public function getRouteKeyName(): string
@@ -126,8 +128,16 @@ class Purchase extends Model
             $walletPaid = round(max(0, $walletPaid), 2);
             $advance = round(max(0, (float) $supplier->wallet_balance), 2);
 
-            if ($lines === [] || $payable <= 0) {
+            if ($lines === []) {
                 throw new InvalidArgumentException('Please select product first');
+            }
+
+            if (count($lines) > self::MAX_PURCHASE_LINES) {
+                throw new InvalidArgumentException('A purchase can include at most 50 products.');
+            }
+
+            if ($payable <= 0) {
+                throw new InvalidArgumentException('Enter a valid amount');
             }
 
             if ($walletPaid > $advance) {
@@ -486,7 +496,7 @@ class Purchase extends Model
         )), 2);
 
         if ($payable <= 0) {
-            throw new InvalidArgumentException('Please select product first');
+            throw new InvalidArgumentException('Enter a valid amount');
         }
 
         $oldPayable = round((float) $this->payable, 2);
@@ -534,6 +544,10 @@ class Purchase extends Model
     {
         if ($lines === []) {
             throw new InvalidArgumentException('Please select product first');
+        }
+
+        if (count($lines) > self::MAX_PURCHASE_LINES) {
+            throw new InvalidArgumentException('A purchase can include at most 50 products.');
         }
 
         $prepared = [];
@@ -819,6 +833,20 @@ class Purchase extends Model
                 ->where('type', TransitionType::Spent)
                 ->lockForUpdate()
                 ->get();
+            $receivedTransitions = Transition::query()
+                ->where('transitionable_type', $this->getMorphClass())
+                ->where('transitionable_id', $this->id)
+                ->where('type', TransitionType::Received)
+                ->lockForUpdate()
+                ->get();
+            $spentTotal = round((float) $spentTransitions->sum('amount'), 2);
+            $receivedTotal = round((float) $receivedTransitions->sum('amount'), 2);
+            $walletDebits = round((float) $supplier->ledgers()
+                ->where('type', SupplierLedgerType::Wallet)
+                ->where('ledgerable_type', $this->getMorphClass())
+                ->where('ledgerable_id', $this->id)
+                ->sum('debit'), 2);
+            $walletStill = round(min($walletDebits, max(0, (float) $this->paid - $spentTotal + $receivedTotal)), 2);
 
             foreach ($spentTransitions as $transition) {
                 $amount = round((float) $transition->amount, 2);
@@ -847,6 +875,27 @@ class Purchase extends Model
                 ->where('ledgerable_id', $this->id)
                 ->get();
 
+            foreach ($receivedTransitions as $transition) {
+                $amount = round((float) $transition->amount, 2);
+
+                if ($amount > 0) {
+                    $account = $transition->account()->lockForUpdate()->firstOrFail();
+                    $account->decrement('current_balance', $amount);
+
+                    $supplier->ledgers()->create([
+                        'date' => $voidDate,
+                        'type' => SupplierLedgerType::Payment,
+                        'debit' => $amount,
+                        'credit' => 0,
+                        'note' => $voidNote.' — '.$billLabel,
+                        'ledgerable_type' => $this->getMorphClass(),
+                        'ledgerable_id' => $this->id,
+                    ]);
+                }
+
+                $transition->delete();
+            }
+
             foreach ($paymentsOnPurchase as $payment) {
                 $amount = round((float) $payment->debit, 2);
 
@@ -865,15 +914,9 @@ class Purchase extends Model
                 ]);
             }
 
-            $walletUsed = round((float) $supplier->ledgers()
-                ->where('type', SupplierLedgerType::Wallet)
-                ->where('ledgerable_type', $this->getMorphClass())
-                ->where('ledgerable_id', $this->id)
-                ->sum('debit'), 2);
-
-            if ($walletUsed > 0) {
+            if ($walletStill > 0) {
                 $supplier->update([
-                    'wallet_balance' => round((float) $supplier->wallet_balance + $walletUsed, 2),
+                    'wallet_balance' => round((float) $supplier->wallet_balance + $walletStill, 2),
                 ]);
 
                 $supplier->ledgers()->create([
@@ -881,7 +924,7 @@ class Purchase extends Model
                     'type' => SupplierLedgerType::Wallet,
                     'debit' => 0,
                     'credit' => 0,
-                    'note' => $voidNote.' — wallet '.money($walletUsed).' restored for '.$billLabel,
+                    'note' => $voidNote.' — wallet '.money($walletStill).' restored for '.$billLabel,
                     'ledgerable_type' => $this->getMorphClass(),
                     'ledgerable_id' => $this->id,
                 ]);

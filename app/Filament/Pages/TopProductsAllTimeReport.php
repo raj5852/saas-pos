@@ -72,10 +72,12 @@ class TopProductsAllTimeReport extends Page implements HasTable
      */
     public static function topProductsAllTimeQuery(): Builder
     {
-        return Product::query()
-            ->whereHas('orderDetails')
-            ->withSum('orderDetails as sold_quantity', 'main_sub_qty')
-            ->orderByDesc('sold_quantity')
+        $query = Product::query()
+            ->whereHas('orderDetails');
+
+        Product::withSoldAndReturnSums($query);
+
+        return Product::orderByNetSoldQuantity($query)
             ->orderBy('product_name');
     }
 
@@ -96,10 +98,11 @@ class TopProductsAllTimeReport extends Page implements HasTable
                     ->placeholder('—'),
                 TextColumn::make('sold_quantity')
                     ->label(__('Sold quantity'))
+                    ->state(fn (Product $record): float => $record->netSoldQuantity())
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderBy('sold_quantity', $direction);
+                        return Product::orderByNetSoldQuantity($query, $direction);
                     }),
             ])
             ->defaultSort('sold_quantity', 'desc')

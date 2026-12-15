@@ -46,7 +46,7 @@ class YearlyReportChart extends ChartWidget
     public static function monthlyTotals(int $year): array
     {
         $purchasedByMonth = self::sumByMonth(Purchase::query(), 'payable', $year);
-        $soldByMonth = self::sumByMonth(Order::query(), 'receivable', $year);
+        $soldByMonth = self::sumByMonth(Order::query(), 'receivable - product_returned', $year);
 
         $purchased = [];
         $sold = [];

@@ -60,27 +60,38 @@ class TodayReport extends Page
      */
     public static function summaryForDate(string $date): array
     {
-        $orders = Order::query()->whereDate('date', $date);
+        $orders = Order::query()
+            ->whereBetween('date', [$date, $date.' 23:59:59'])
+            ->toBase()
+            ->selectRaw('SUM(receivable - product_returned) as sale_amount')
+            ->selectRaw('SUM(purchase_cost) as purchase_cost')
+            ->selectRaw('SUM(profit) as sell_profit')
+            ->first();
 
         return [
-            'sale_amount' => round((float) $orders->clone()->sum('receivable'), 2),
-            'purchase_cost' => round((float) $orders->clone()->sum('purchase_cost'), 2),
-            'expense' => round((float) Expense::query()->whereDate('expense_date', $date)->sum('expense_amount'), 2),
-            'sell_profit' => round((float) $orders->clone()->sum('profit'), 2),
+            'sale_amount' => round((float) ($orders->sale_amount ?? 0), 2),
+            'purchase_cost' => round((float) ($orders->purchase_cost ?? 0), 2),
+            'expense' => round((float) Expense::query()
+                ->whereBetween('expense_date', [$date, $date.' 23:59:59'])
+                ->sum('expense_amount'), 2),
+            'sell_profit' => round((float) ($orders->sell_profit ?? 0), 2),
         ];
     }
 
     public static function topSaleProductsQuery(string $date): Builder
     {
-        $orderDetailsOnDate = function (Builder $query) use ($date): void {
-            $query->whereHas('order', fn (Builder $orderQuery): Builder => $orderQuery->whereDate('date', $date));
+        $ordersOnDate = function (Builder $orderQuery) use ($date): void {
+            $orderQuery->whereBetween('date', [$date, $date.' 23:59:59']);
         };
 
-        return Product::query()
-            ->whereHas('orderDetails', $orderDetailsOnDate)
-            ->withSum(['orderDetails as quantity' => $orderDetailsOnDate], 'main_sub_qty')
-            ->withSum(['orderDetails as sale_amount' => $orderDetailsOnDate], 'net_amount')
-            ->orderByDesc('sale_amount');
+        $query = Product::query()
+            ->whereHas('orderDetails', function (Builder $detailQuery) use ($ordersOnDate): void {
+                $detailQuery->whereHas('order', $ordersOnDate);
+            });
+
+        Product::withSoldAndReturnSums($query, $ordersOnDate);
+
+        return Product::orderByNetSaleAmount($query);
     }
 
     /**
@@ -92,8 +103,8 @@ class TodayReport extends Page
             ->get()
             ->map(fn (Product $product): array => [
                 'product_name' => $product->product_name,
-                'quantity' => round((float) $product->quantity, 2),
-                'sale_amount' => round((float) $product->sale_amount, 2),
+                'quantity' => $product->netSoldQuantity(),
+                'sale_amount' => $product->netSaleAmount(),
             ]);
     }
 }

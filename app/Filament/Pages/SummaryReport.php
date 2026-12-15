@@ -179,30 +179,37 @@ class SummaryReport extends Page
         $orders = Order::query();
         self::whereBetweenDates($orders, 'date', $rangeStart, $rangeEnd);
 
+        $totals = $orders->toBase()
+            ->selectRaw('SUM(receivable - product_returned) as sale_amount')
+            ->selectRaw('SUM(purchase_cost) as purchase_cost')
+            ->selectRaw('SUM(profit) as sell_profit')
+            ->first();
+
         $expenses = Expense::query();
         self::whereBetweenDates($expenses, 'expense_date', $rangeStart, $rangeEnd);
 
         return [
-            'sale_amount' => round((float) $orders->clone()->sum('receivable'), 2),
-            'purchase_cost' => round((float) $orders->clone()->sum('purchase_cost'), 2),
+            'sale_amount' => round((float) ($totals->sale_amount ?? 0), 2),
+            'purchase_cost' => round((float) ($totals->purchase_cost ?? 0), 2),
             'expense' => round((float) $expenses->sum('expense_amount'), 2),
-            'sell_profit' => round((float) $orders->clone()->sum('profit'), 2),
+            'sell_profit' => round((float) ($totals->sell_profit ?? 0), 2),
         ];
     }
 
     public static function topSaleProductsQuery(string $rangeStart, string $rangeEnd): Builder
     {
-        $orderDetailsInRange = function (Builder $query) use ($rangeStart, $rangeEnd): void {
-            $query->whereHas('order', function (Builder $orderQuery) use ($rangeStart, $rangeEnd): void {
-                self::whereBetweenDates($orderQuery, 'date', $rangeStart, $rangeEnd);
-            });
+        $ordersInRange = function (Builder $orderQuery) use ($rangeStart, $rangeEnd): void {
+            self::whereBetweenDates($orderQuery, 'date', $rangeStart, $rangeEnd);
         };
 
-        return Product::query()
-            ->whereHas('orderDetails', $orderDetailsInRange)
-            ->withSum(['orderDetails as quantity' => $orderDetailsInRange], 'main_sub_qty')
-            ->withSum(['orderDetails as sale_amount' => $orderDetailsInRange], 'net_amount')
-            ->orderByDesc('sale_amount');
+        $query = Product::query()
+            ->whereHas('orderDetails', function (Builder $detailQuery) use ($ordersInRange): void {
+                $detailQuery->whereHas('order', $ordersInRange);
+            });
+
+        Product::withSoldAndReturnSums($query, $ordersInRange);
+
+        return Product::orderByNetSaleAmount($query);
     }
 
     /**
@@ -214,14 +221,14 @@ class SummaryReport extends Page
             ->get()
             ->map(fn (Product $product): array => [
                 'product_name' => $product->product_name,
-                'quantity' => round((float) $product->quantity, 2),
-                'sale_amount' => round((float) $product->sale_amount, 2),
+                'quantity' => $product->netSoldQuantity(),
+                'sale_amount' => $product->netSaleAmount(),
             ]);
     }
 
     public static function whereBetweenDates(Builder $query, string $column, string $rangeStart, string $rangeEnd): Builder
     {
-        return $query->whereBetween($column, [$rangeStart, $rangeEnd]);
+        return $query->whereBetween($column, [$rangeStart, $rangeEnd.' 23:59:59']);
     }
 
     public static function normalizeMonthInput(?string $value): ?string

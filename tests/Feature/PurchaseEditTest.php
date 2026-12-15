@@ -34,7 +34,10 @@ test('the edit page shows the purchase and its rate', function () {
         ->assertSee('Are you sure?')
         ->assertSee('Pay')
         ->assertSee('Refund')
-        ->assertSee('Add account');
+        ->assertSee('Add account')
+        ->assertSee('max="999999"', false)
+        ->assertSee('max="9999999999.99"', false)
+        ->assertSee('A purchase can include at most 50 products.', false);
 });
 
 test('a guest is sent to the panel login from the purchase edit page', function () {
@@ -138,6 +141,25 @@ test('a default supplier purchase cannot be edited', function () {
     expect($purchase->fresh()->payable)->toBe('1000.00')
         ->and($account->fresh()->current_balance)->toBe('4000.00')
         ->and($product->inventory?->fresh()?->available_stock)->toBe(10);
+});
+
+test('a revised purchase with more than 50 lines is refused', function () {
+    ['purchase' => $purchase, 'product' => $product] = purchaseEditFixture($this, 1000);
+    $line = purchaseEditLine($purchase, $product, 10, 100);
+
+    expect(fn () => $purchase->revise(array_fill(0, 51, $line)))
+        ->toThrow(InvalidArgumentException::class, 'A purchase can include at most 50 products.');
+
+    expect($purchase->fresh()->payable)->toBe('1000.00');
+});
+
+test('a revised bill whose total is zero is refused', function () {
+    ['purchase' => $purchase, 'product' => $product] = purchaseEditFixture($this, 1000);
+
+    expect(fn () => $purchase->revise([purchaseEditLine($purchase, $product, 10, 0)]))
+        ->toThrow(InvalidArgumentException::class, 'Enter a valid amount');
+
+    expect($purchase->fresh()->payable)->toBe('1000.00');
 });
 
 test('a line whose stock has been sold cannot be reduced below that quantity', function () {

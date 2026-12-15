@@ -27,13 +27,13 @@ class TopSellingProductsTable extends TableWidget
 
     public static function topSellingProductsQuery(): Builder
     {
-        return Product::query()
-            ->select('products.*')
-            ->selectRaw('COALESCE(SUM(order_details.main_sub_qty), 0) as total_qty_sold')
-            ->selectRaw('COALESCE(SUM(order_details.net_amount), 0) as total_sales')
-            ->join('order_details', 'order_details.product_id', '=', 'products.id')
-            ->groupBy('products.id')
-            ->orderByDesc('total_qty_sold')
+        $query = Product::query()
+            ->whereHas('orderDetails');
+
+        Product::withSoldAndReturnSums($query);
+
+        return Product::orderByNetSoldQuantity($query)
+            ->orderBy('product_name')
             ->limit(5);
     }
 
@@ -49,10 +49,12 @@ class TopSellingProductsTable extends TableWidget
                     ->searchable(false),
                 TextColumn::make('total_qty_sold')
                     ->label(__('Qty sold'))
+                    ->state(fn (Product $record): float => $record->netSoldQuantity())
                     ->numeric()
                     ->alignEnd(),
                 TextColumn::make('total_sales')
                     ->label(__('Sales'))
+                    ->state(fn (Product $record): float => $record->netSaleAmount())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
                     ->alignEnd(),
             ])

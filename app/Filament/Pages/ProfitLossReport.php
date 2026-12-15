@@ -23,7 +23,6 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -87,31 +86,39 @@ class ProfitLossReport extends Page implements HasTable
     {
         $rangeStart = $start->copy()->startOfMonth();
         $rangeEnd = $end->copy()->endOfMonth();
+        $rangeStartDate = $rangeStart->toDateString();
+        $rangeEndDate = $rangeEnd->toDateString().' 23:59:59';
+        $driver = Order::query()->getConnection()->getDriverName();
+        $orderMonth = self::yearMonthSql($driver, 'date');
+        $expenseMonth = self::yearMonthSql($driver, 'expense_date');
 
         $salesByMonth = Order::query()
-            ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
-            ->get(['date', 'receivable', 'purchase_cost'])
-            ->groupBy(fn (Order $order): string => $order->date->format('Y-m'))
-            ->map(fn (Collection $orders): array => [
-                'sales' => round((float) $orders->sum('receivable'), 2),
-                'cost_of_goods_sold' => round((float) $orders->sum('purchase_cost'), 2),
-            ]);
+            ->whereBetween('date', [$rangeStartDate, $rangeEndDate])
+            ->selectRaw("{$orderMonth} as month_key")
+            ->selectRaw('SUM(receivable - product_returned) as sales')
+            ->selectRaw('SUM(purchase_cost) as cost_of_goods_sold')
+            ->selectRaw('SUM(profit) as gross_profit')
+            ->groupByRaw($orderMonth)
+            ->get()
+            ->keyBy('month_key');
 
         $expensesByMonth = Expense::query()
-            ->whereBetween('expense_date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
-            ->get(['expense_date', 'expense_amount'])
-            ->groupBy(fn (Expense $expense): string => $expense->expense_date->format('Y-m'))
-            ->map(fn (Collection $expenses): float => round((float) $expenses->sum('expense_amount'), 2));
+            ->whereBetween('expense_date', [$rangeStartDate, $rangeEndDate])
+            ->selectRaw("{$expenseMonth} as month_key")
+            ->selectRaw('SUM(expense_amount) as total')
+            ->groupByRaw($expenseMonth)
+            ->pluck('total', 'month_key');
 
         $rows = [];
         $cursor = $rangeStart->copy();
 
         while ($cursor->lte($rangeEnd->copy()->startOfMonth())) {
             $key = $cursor->format('Y-m');
-            $sales = (float) ($salesByMonth[$key]['sales'] ?? 0);
-            $costOfGoodsSold = (float) ($salesByMonth[$key]['cost_of_goods_sold'] ?? 0);
-            $grossProfit = round($sales - $costOfGoodsSold, 2);
-            $expenseTotal = (float) ($expensesByMonth[$key] ?? 0);
+            $sale = $salesByMonth->get($key);
+            $sales = round((float) ($sale->sales ?? 0), 2);
+            $costOfGoodsSold = round((float) ($sale->cost_of_goods_sold ?? 0), 2);
+            $grossProfit = round((float) ($sale->gross_profit ?? 0), 2);
+            $expenseTotal = round((float) ($expensesByMonth[$key] ?? 0), 2);
             $netProfit = round($grossProfit - $expenseTotal, 2);
 
             $rows[] = [
@@ -127,6 +134,15 @@ class ProfitLossReport extends Page implements HasTable
         }
 
         return $rows;
+    }
+
+    private static function yearMonthSql(string $driver, string $column): string
+    {
+        return match ($driver) {
+            'sqlite' => "strftime('%Y-%m', {$column})",
+            'pgsql' => "to_char({$column}, 'YYYY-MM')",
+            default => "DATE_FORMAT({$column}, '%Y-%m')",
+        };
     }
 
     /**

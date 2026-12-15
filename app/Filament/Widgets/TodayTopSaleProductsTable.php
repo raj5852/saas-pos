@@ -4,7 +4,6 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Pages\TodayReport;
 use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
-use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Table;
@@ -32,14 +31,14 @@ class TodayTopSaleProductsTable extends TableWidget
                     ->wrap(),
                 TextColumn::make('quantity')
                     ->label(__('Quantity'))
+                    ->state(fn ($record): float => $record->netSoldQuantity())
                     ->numeric(decimalPlaces: 0)
-                    ->alignEnd()
-                    ->summarize(Sum::make()->numeric(decimalPlaces: 0)),
+                    ->alignEnd(),
                 TextColumn::make('sale_amount')
                     ->label(__('Sale amount'))
+                    ->state(fn ($record): float => $record->netSaleAmount())
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->alignEnd()
-                    ->summarize(Sum::make()->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))),
+                    ->alignEnd(),
             ])
             ->defaultPaginationPageOption(10)
             ->paginated([10, 25, 50])

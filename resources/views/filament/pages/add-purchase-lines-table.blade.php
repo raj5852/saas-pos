@@ -26,7 +26,7 @@
                                 return (main * factor) + sub
                             }
 
-                            return Math.max(1, main)
+                            return main
                         },
                         lineSubTotal(line) {
                             const rate = parseFloat(String(line?.rate ?? '')) || 0
@@ -79,10 +79,6 @@
                                 let sub = this.clampQuantity(line.qty_sub)
                                 let total = (main * factor) + sub
 
-                                if (total < 1) {
-                                    total = 1
-                                }
-
                                 if (total > 999999) {
                                     total = 999999
                                 }
@@ -90,7 +86,7 @@
                                 line.qty_main = Math.floor(total / factor)
                                 line.qty_sub = total % factor
                             } else {
-                                line.qty_main = Math.max(1, this.clampQuantity(line.qty_main))
+                                line.qty_main = this.clampQuantity(line.qty_main)
                                 line.qty_sub = 0
                             }
 

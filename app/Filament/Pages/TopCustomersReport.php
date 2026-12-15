@@ -24,6 +24,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -79,20 +80,18 @@ class TopCustomersReport extends Page implements HasTable
     public static function topCustomersQuery(CarbonInterface $start, CarbonInterface $end): Builder
     {
         $rangeStart = $start->copy()->startOfDay()->toDateString();
-        $rangeEnd = $end->copy()->startOfDay()->toDateString();
+        $rangeEnd = $end->copy()->startOfDay()->toDateString().' 23:59:59';
+
+        $ordersInRange = function (Builder $query) use ($rangeStart, $rangeEnd): void {
+            $query->whereBetween('date', [$rangeStart, $rangeEnd]);
+        };
 
         return Customer::query()
             ->excludingDefault()
-            ->whereHas('orders', function (Builder $query) use ($rangeStart, $rangeEnd): void {
-                $query->whereDate('date', '>=', $rangeStart)
-                    ->whereDate('date', '<=', $rangeEnd);
-            })
+            ->whereHas('orders', $ordersInRange)
             ->withSum([
-                'orders as total_sell' => function (Builder $query) use ($rangeStart, $rangeEnd): void {
-                    $query->whereDate('date', '>=', $rangeStart)
-                        ->whereDate('date', '<=', $rangeEnd);
-                },
-            ], 'receivable')
+                'orders as total_sell' => $ordersInRange,
+            ], DB::raw('receivable - product_returned'))
             ->orderByDesc('total_sell')
             ->orderBy('name');
     }

@@ -111,7 +111,7 @@ test('zero stock blocks the product and shows no line', function () {
     expect($page->lines)->toBe([]);
 });
 
-test('quantity above available stock is capped at stock', function () {
+test('quantity above available stock stays as entered and is refused', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
     $category = Category::query()->create(['name' => 'Grocery', 'tenant_id' => $tenant->id]);
@@ -137,11 +137,9 @@ test('quantity above available stock is capped at stock', function () {
     $page = new Pos;
     $page->appendProductLine($product->id);
     $page->lines[0]['qty_main'] = 6;
-    $page->syncLineTotals();
 
-    expect($page->lines[0]['qty_main'])->toBe(5)
-        ->and($page->lines[0]['quantity_in_sub_units'])->toBe(5)
-        ->and($page->lines[0]['sub_total'])->toBe('100.00');
+    expect($page->syncLineTotals())->toBe('Sale quantity exceeds available stock.')
+        ->and($page->lines[0]['qty_main'])->toBe(6);
 });
 
 test('pos selects the default customer and lists every customer', function () {

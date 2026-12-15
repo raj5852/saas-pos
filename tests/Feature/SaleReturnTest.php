@@ -472,6 +472,222 @@ function subUnitSale(object $test): array
 /**
  * @return array{0: Order, 1: Customer, 2: Account, 3: Product}
  */
+test('a partial return restores the newest purchase slice and its cost', function () {
+    [$order, $account, $product, $older, $newer] = twoRateReturnSale($this);
+    $detail = $order->details()->firstOrFail();
+
+    $returnList = $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 2],
+    ], true, 200, $account->id);
+
+    $order->refresh();
+    $detail->refresh();
+
+    expect($detail->purchase_detail_allocations)->toBe([
+        ['purchase_detail_id' => $older->id, 'quantity' => 6, 'purchase_rate' => 10],
+    ])
+        ->and($returnList->products()->first()?->purchase_detail_allocations)->toBe([
+            ['purchase_detail_id' => $newer->id, 'quantity' => 2, 'purchase_rate' => 20],
+        ])
+        ->and((int) $newer->fresh()->available_main_sub_qty)->toBe(4)
+        ->and((int) $newer->fresh()->sold_main_sub_qty)->toBe(0)
+        ->and((int) $older->fresh()->available_main_sub_qty)->toBe(0)
+        ->and((int) $older->fresh()->sold_main_sub_qty)->toBe(6)
+        ->and((int) $product->inventory()->value('available_stock'))->toBe(4)
+        ->and((int) $product->inventory()->value('sold'))->toBe(6)
+        ->and($order->purchase_cost)->toBe('60.00');
+
+    $returnList->void();
+
+    $order->refresh();
+    $detail->refresh();
+
+    expect($detail->purchase_detail_allocations)->toBe([
+        ['purchase_detail_id' => $older->id, 'quantity' => 6, 'purchase_rate' => 10],
+        ['purchase_detail_id' => $newer->id, 'quantity' => 2, 'purchase_rate' => 20],
+    ])
+        ->and((int) $newer->fresh()->available_main_sub_qty)->toBe(2)
+        ->and((int) $newer->fresh()->sold_main_sub_qty)->toBe(2)
+        ->and((int) $older->fresh()->available_main_sub_qty)->toBe(0)
+        ->and((int) $older->fresh()->sold_main_sub_qty)->toBe(6)
+        ->and((int) $product->inventory()->value('available_stock'))->toBe(2)
+        ->and((int) $product->inventory()->value('sold'))->toBe(8)
+        ->and($order->purchase_cost)->toBe('100.00');
+});
+
+test('a return after a purchase rate edit keeps the original sale cost', function () {
+    [$order, $account, $product, $purchase, $batch] = originalRateSale($this);
+    $detail = $order->details()->firstOrFail();
+
+    $purchase->revise([[
+        'purchase_detail_id' => $batch->id,
+        'product_id' => $product->id,
+        'qty_main' => 4,
+        'qty_sub' => 0,
+        'rate' => 25,
+    ]]);
+
+    $returnList = $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 2],
+    ], true, 200, $account->id);
+
+    $order->refresh();
+
+    expect($order->purchase_cost)->toBe('20.00')
+        ->and($batch->fresh()->purchase_rate)->toBe('25.00')
+        ->and($detail->fresh()->purchase_detail_allocations)->toBe([
+            ['purchase_detail_id' => $batch->id, 'quantity' => 2, 'purchase_rate' => 10],
+        ]);
+
+    $returnList->void();
+
+    expect($order->fresh()->purchase_cost)->toBe('40.00')
+        ->and($detail->fresh()->purchase_detail_allocations)->toBe([
+            ['purchase_detail_id' => $batch->id, 'quantity' => 4, 'purchase_rate' => 10],
+        ]);
+});
+
+/**
+ * @return array{0: Order, 1: Account, 2: Product, 3: Purchase, 4: PurchaseDetail}
+ */
+function originalRateSale(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $supplier = Supplier::query()->create(['name' => 'Fresh Supply', 'is_default' => false]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 10,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(4, 0));
+    $purchase = Purchase::query()->create([
+        'date' => now()->toDateString(),
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 40,
+        'paid' => 40,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $batch = PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 4,
+        'qty_in_text' => '4 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 40,
+    ]);
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 4,
+            'qty_in_text' => '4 Pices',
+            'price' => 100,
+            'net_amount' => 400,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 400]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    return [$order, $account, $product, $purchase, $batch];
+}
+
+/**
+ * @return array{0: Order, 1: Account, 2: Product, 3: PurchaseDetail, 4: PurchaseDetail}
+ */
+function twoRateReturnSale(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(10, 0));
+    $supplier = Supplier::query()->create(['name' => 'Default Supplier']);
+    $olderPurchase = Purchase::query()->create([
+        'date' => '2026-11-01',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 60,
+        'paid' => 60,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $newerPurchase = Purchase::query()->create([
+        'date' => '2026-11-20',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 2,
+        'payable' => 80,
+        'paid' => 80,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $older = PurchaseDetail::query()->create([
+        'purchase_id' => $olderPurchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 6,
+        'qty_in_text' => '6 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 60,
+    ]);
+    $newer = PurchaseDetail::query()->create([
+        'purchase_id' => $newerPurchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 4,
+        'qty_in_text' => '4 Pices',
+        'purchase_rate' => 20,
+        'net_purchase_rate' => 80,
+    ]);
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 8,
+            'qty_in_text' => '8 Pices',
+            'price' => 100,
+            'net_amount' => 800,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 800]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    return [$order, $account, $product, $older, $newer];
+}
+
 function paidSale(object $test, float $cash, bool $walkIn = false, bool $withBatch = false): array
 {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);

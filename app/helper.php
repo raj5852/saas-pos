@@ -16,6 +16,21 @@ if (! function_exists('money')) {
     }
 }
 
+if (! function_exists('signedMoney')) {
+    function signedMoney(float $amount): string
+    {
+        $amount = round($amount, 2);
+
+        if ($amount === 0.0) {
+            return '—';
+        }
+
+        $prefix = $amount < 0 ? '-' : '';
+
+        return $prefix.number_format(abs($amount), 2).' '.Setting::currencyName();
+    }
+}
+
 if (! function_exists('get_uuid')) {
     function get_uuid(): string
     {

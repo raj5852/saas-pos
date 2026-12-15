@@ -8,6 +8,8 @@ use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
+use App\Models\ReturnList;
+use App\Models\ReturnListProduct;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
@@ -119,4 +121,78 @@ test('category wise report aggregates sales and purchases per category', functio
         ->assertSee('Profit')
         ->assertSee('Grocery')
         ->assertSee('Snacks');
+});
+
+test('category wise report subtracts returned quantity and amount from sales', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $grocery = Category::query()->create(['name' => 'Grocery']);
+
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $grocery->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 12,
+        'purchase_cost' => 10,
+    ]);
+
+    $order = Order::query()->create([
+        'date' => '2026-12-10',
+        'customer_id' => $customer->id,
+        'invoice_no' => 1,
+        'discount_amount' => 0,
+        'receivable' => 120,
+        'paid' => 120,
+        'product_returned' => 48,
+        'due' => 0,
+        'purchase_cost' => 60,
+        'profit' => 12,
+        'is_paid' => true,
+    ]);
+
+    $detail = OrderDetail::query()->create([
+        'order_id' => $order->id,
+        'product_id' => $rice->id,
+        'main_sub_qty' => 10,
+        'qty_in_text' => '10 Pices',
+        'price' => 12,
+        'net_amount' => 120,
+    ]);
+
+    $returnList = ReturnList::query()->create([
+        'order_id' => $order->id,
+        'customer_id' => $customer->id,
+        'sale_date' => '2026-12-10',
+        'discount' => 0,
+        'total' => 48,
+        'cash_refunded' => 48,
+        'wallet_amount' => 0,
+    ]);
+
+    ReturnListProduct::query()->create([
+        'return_list_id' => $returnList->id,
+        'product_id' => $rice->id,
+        'order_detail_id' => $detail->id,
+        'main_sub_unit' => 4,
+        'total_in_text' => '4 Pices',
+        'amount' => 48,
+        'purchase_detail_allocations' => [],
+    ]);
+
+    $groceryRow = CategoryWiseReport::categoryWiseQuery()
+        ->whereKey($grocery->id)
+        ->first();
+
+    expect((float) $groceryRow->total_sales_quantity)->toBe(6.0)
+        ->and((float) $groceryRow->total_sales_amount)->toBe(72.0);
+
+    $salesCosts = CategoryWiseReport::salesPurchaseCostByCategoryId();
+    $groceryProfit = 72.0 - ($salesCosts[$grocery->id] ?? 0);
+
+    expect($groceryProfit)->toBe(12.0);
 });

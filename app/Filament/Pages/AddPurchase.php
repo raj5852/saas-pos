@@ -112,6 +112,15 @@ class AddPurchase extends Page
             }
         }
 
+        if (count($this->lines) >= Purchase::MAX_PURCHASE_LINES) {
+            Notification::make()
+                ->title(__('A purchase can include at most 50 products.'))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $rate = number_format((float) $product->purchase_cost, 2, '.', '');
 
         $line = [
@@ -376,7 +385,7 @@ class AddPurchase extends Page
         try {
             $purchase = Purchase::record(
                 supplier: $supplier,
-                date: filled($this->purchase_date) ? $this->purchase_date : now()->toDateString(),
+                date: $this->normalizedPurchaseDate() ?? now()->toDateString(),
                 lines: array_map(fn (array $line): array => [
                     'product_id' => (int) $line['product_id'],
                     'quantity_in_sub_units' => (int) $line['quantity_in_sub_units'],
@@ -500,6 +509,10 @@ class AddPurchase extends Page
 
     public function syncLineTotals(): ?string
     {
+        if (count($this->lines) > Purchase::MAX_PURCHASE_LINES) {
+            return __('A purchase can include at most 50 products.');
+        }
+
         foreach ($this->lines as $index => $line) {
             if (! is_array($line)) {
                 return __('Please select product first');
@@ -516,8 +529,12 @@ class AddPurchase extends Page
             $quantity = (int) $this->lines[$index]['quantity_in_sub_units'];
             $subTotal = (float) $this->lines[$index]['sub_total'];
 
-            if ($quantity > self::MAX_PURCHASE_QUANTITY || $subTotal > self::MAX_PURCHASE_MONEY) {
+            if ($quantity < 1 || $quantity > self::MAX_PURCHASE_QUANTITY) {
                 return __('Enter a valid quantity');
+            }
+
+            if ($subTotal > self::MAX_PURCHASE_MONEY) {
+                return __('Enter a valid amount');
             }
         }
 
@@ -526,10 +543,30 @@ class AddPurchase extends Page
 
     public function purchaseDateError(): ?string
     {
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $this->purchase_date);
+        $date = $this->normalizedPurchaseDate();
 
-        if ($date === false || $date->format('Y-m-d') !== $this->purchase_date) {
+        if ($date === null) {
             return __('Enter a valid purchase date');
+        }
+
+        $this->purchase_date = $date;
+
+        return null;
+    }
+
+    private function normalizedPurchaseDate(): ?string
+    {
+        $value = trim($this->purchase_date);
+
+        foreach (['Y-m-d', 'Y-m-d H:i:s'] as $format) {
+            $parsed = DateTimeImmutable::createFromFormat('!'.$format, $value);
+            $errors = DateTimeImmutable::getLastErrors();
+
+            if ($parsed === false || (is_array($errors) && (($errors['warning_count'] ?? 0) > 0 || ($errors['error_count'] ?? 0) > 0))) {
+                continue;
+            }
+
+            return $parsed->format('Y-m-d');
         }
 
         return null;
@@ -685,10 +722,6 @@ class AddPurchase extends Page
             $sub = max(0, (int) ($line['qty_sub'] ?? 0));
             $totalInSubUnits = ($main * $factor) + $sub;
 
-            if ($totalInSubUnits < 1) {
-                $totalInSubUnits = 1;
-            }
-
             $line['qty_main'] = intdiv($totalInSubUnits, $factor);
             $line['qty_sub'] = $totalInSubUnits % $factor;
             $line['quantity_in_sub_units'] = $totalInSubUnits;
@@ -700,7 +733,7 @@ class AddPurchase extends Page
                 (string) $line['sub_unit_name'],
             );
         } else {
-            $line['qty_main'] = max(1, (int) ($line['qty_main'] ?? 0));
+            $line['qty_main'] = max(0, (int) ($line['qty_main'] ?? 0));
             $line['qty_sub'] = 0;
             $line['quantity_in_sub_units'] = $line['qty_main'];
             $line['qty_in_text'] = $converter->fromMainUnitOnly(

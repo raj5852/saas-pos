@@ -40,6 +40,38 @@ test('receiving funds creates a received transition and updates owner invested',
         ->and($transition?->transitionable?->is($owner))->toBeTrue();
 });
 
+test('withdrawing more than the current balance is refused', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $owner = Owner::query()->create(['name' => 'Karim', 'invested' => 0, 'withdrawn' => 0]);
+
+    $account = Account::query()->create([
+        'name' => 'Cash',
+        'opening_balance' => 100,
+    ]);
+
+    expect(fn () => $account->withdrawFunds(150, null, $owner))
+        ->toThrow(InvalidArgumentException::class, 'Insufficient balance.');
+
+    expect($account->fresh()->current_balance)->toBe('100.00')
+        ->and($owner->fresh()->withdrawn)->toBe('0.00');
+});
+
+test('creating an account with a negative opening balance is refused', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    expect(fn () => Account::query()->create([
+        'name' => 'Cash',
+        'opening_balance' => -50,
+    ]))->toThrow(InvalidArgumentException::class, 'Opening balance cannot be negative.');
+});
+
 test('withdrawing funds creates a spent transition and updates owner withdrawn', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);

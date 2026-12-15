@@ -110,6 +110,65 @@ test('append product line with sub unit stores dual qty fields', function () {
         ->and($page->lines[0]['sub_total'])->toBe('40.00');
 });
 
+test('a purchase accepts 50 products and refuses the next new one', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $onBill = Product::query()->create([
+        'product_name' => 'On bill',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 10,
+        'purchase_cost' => 8,
+    ]);
+    $extra = Product::query()->create([
+        'product_name' => 'Extra',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 10,
+        'purchase_cost' => 8,
+    ]);
+
+    $lines = [[
+        'product_id' => $onBill->id,
+        'product_name' => 'On bill',
+        'rate' => '8.00',
+        'has_sub_unit' => false,
+        'main_unit_name' => 'Pices',
+        'sub_unit_name' => null,
+        'related_by_value' => null,
+        'qty_main' => 1,
+        'qty_sub' => 0,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'sub_total' => '8.00',
+    ]];
+
+    for ($offset = 1; $offset <= 49; $offset++) {
+        $lines[] = [
+            'product_id' => $onBill->id + $extra->id + $offset,
+            'qty_main' => 1,
+        ];
+    }
+
+    $page = new AddPurchase;
+    $page->lines = $lines;
+    $page->appendProductLine($extra->id);
+
+    expect($page->lines)->toHaveCount(50);
+
+    $page->appendProductLine($onBill->id);
+
+    expect($page->lines)->toHaveCount(50)
+        ->and($page->lines[0]['qty_main'])->toBe(2);
+});
+
 test('remove line drops row and recalculates grand total', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
@@ -330,6 +389,80 @@ test('payment validation passes when supplier and lines are present', function (
     ];
 
     expect($page->paymentValidationMessage())->toBeNull();
+});
+
+test('sync line totals rejects a zero quantity without raising it to one', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 10,
+        'purchase_cost' => 8,
+    ]);
+
+    $page = new AddPurchase;
+    $page->lines = [[
+        'product_id' => $product->id,
+        'product_name' => 'Rice',
+        'rate' => '10.00',
+        'has_sub_unit' => false,
+        'main_unit_name' => 'Pices',
+        'sub_unit_name' => null,
+        'related_by_value' => null,
+        'qty_main' => 0,
+        'qty_sub' => 0,
+        'quantity_in_sub_units' => 0,
+        'qty_in_text' => '',
+        'sub_total' => '0.00',
+    ]];
+
+    expect($page->syncLineTotals())->toBe('Enter a valid quantity')
+        ->and($page->lines[0]['qty_main'])->toBe(0)
+        ->and($page->lines[0]['quantity_in_sub_units'])->toBe(0);
+});
+
+test('sync line totals names money when the line total is too high', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 10,
+        'purchase_cost' => 8,
+    ]);
+
+    $page = new AddPurchase;
+    $page->lines = [[
+        'product_id' => $product->id,
+        'product_name' => 'Rice',
+        'rate' => '9999999999.99',
+        'has_sub_unit' => false,
+        'main_unit_name' => 'Pices',
+        'sub_unit_name' => null,
+        'related_by_value' => null,
+        'qty_main' => 2,
+        'qty_sub' => 0,
+        'quantity_in_sub_units' => 2,
+        'qty_in_text' => '2 Pices',
+        'sub_total' => '0.00',
+    ]];
+
+    expect($page->syncLineTotals())->toBe('Enter a valid amount');
 });
 
 test('sync line totals normalizes single unit qty rate and sub totals', function () {

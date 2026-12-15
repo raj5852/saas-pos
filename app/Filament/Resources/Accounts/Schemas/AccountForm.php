@@ -17,7 +17,10 @@ class AccountForm
                 TextInput::make('opening_balance')
                     ->hiddenOn('edit')
                     ->required()
-                    ->numeric(),
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(9999999999.99)
+                    ->default(0),
 
             ]);
     }

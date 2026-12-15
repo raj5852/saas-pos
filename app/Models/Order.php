@@ -33,6 +33,8 @@ class Order extends Model
 {
     use BelongsToTenant;
 
+    public const MAX_SALE_LINES = 50;
+
     public function getRouteKeyName(): string
     {
         return 'uuid';
@@ -127,8 +129,12 @@ class Order extends Model
                 $price = (float) ($line['price'] ?? -1);
                 $net = (float) ($line['net_amount'] ?? -1);
 
-                if ($quantity < 1 || $quantity > 999_999 || ! is_finite($price) || $price < 0 || $price > 9999999999.99 || ! is_finite($net) || $net < 0 || $net > 9999999999.99) {
+                if ($quantity < 1 || $quantity > 999_999) {
                     throw new InvalidArgumentException('Enter a valid quantity');
+                }
+
+                if (! is_finite($price) || $price < 0 || $price > 9999999999.99 || ! is_finite($net) || $net < 0 || $net > 9999999999.99) {
+                    throw new InvalidArgumentException('Enter a valid amount');
                 }
             }
 
@@ -155,6 +161,10 @@ class Order extends Model
 
             if ($lines === []) {
                 throw new InvalidArgumentException('Please select product first');
+            }
+
+            if (count($lines) > self::MAX_SALE_LINES) {
+                throw new InvalidArgumentException('A sale can include at most 50 products.');
             }
 
             $gross = round(array_sum(array_map(
@@ -766,6 +776,10 @@ class Order extends Model
             throw new InvalidArgumentException('Please select product first');
         }
 
+        if (count($lines) > self::MAX_SALE_LINES) {
+            throw new InvalidArgumentException('A sale can include at most 50 products.');
+        }
+
         $prepared = [];
         $seenDetails = [];
         $converter = app(StockInTextConverter::class);
@@ -1073,6 +1087,15 @@ class Order extends Model
                 ->where('type', TransitionType::Received)
                 ->lockForUpdate()
                 ->get();
+            $spentTransitions = Transition::query()
+                ->where('transitionable_type', $this->getMorphClass())
+                ->where('transitionable_id', $this->id)
+                ->where('type', TransitionType::Spent)
+                ->lockForUpdate()
+                ->get();
+            $receivedTotal = round((float) $receivedTransitions->sum('amount'), 2);
+            $spentTotal = round((float) $spentTransitions->sum('amount'), 2);
+            $walletStill = round(max(0, (float) $this->paid - $receivedTotal + $spentTotal), 2);
 
             foreach ($receivedTransitions as $transition) {
                 $amount = round((float) $transition->amount, 2);
@@ -1095,15 +1118,30 @@ class Order extends Model
                 $transition->delete();
             }
 
-            $walletUsed = round((float) $customer->ledgers()
-                ->where('type', CustomerLedgerType::Wallet)
-                ->where('ledgerable_type', $this->getMorphClass())
-                ->where('ledgerable_id', $this->id)
-                ->sum('debit'), 2);
+            foreach ($spentTransitions as $transition) {
+                $amount = round((float) $transition->amount, 2);
 
-            if ($walletUsed > 0) {
+                if ($amount > 0) {
+                    $account = $transition->account()->lockForUpdate()->firstOrFail();
+                    $account->increment('current_balance', $amount);
+
+                    $customer->ledgers()->create([
+                        'date' => $voidDate,
+                        'type' => CustomerLedgerType::Receipt,
+                        'debit' => $amount,
+                        'credit' => 0,
+                        'note' => $voidNote.' — '.$billLabel,
+                        'ledgerable_type' => $this->getMorphClass(),
+                        'ledgerable_id' => $this->id,
+                    ]);
+                }
+
+                $transition->delete();
+            }
+
+            if ($walletStill > 0) {
                 $customer->update([
-                    'wallet_balance' => round((float) $customer->wallet_balance - $walletUsed, 2),
+                    'wallet_balance' => round((float) $customer->wallet_balance - $walletStill, 2),
                 ]);
 
                 $customer->ledgers()->create([
@@ -1111,7 +1149,7 @@ class Order extends Model
                     'type' => CustomerLedgerType::Wallet,
                     'debit' => 0,
                     'credit' => 0,
-                    'note' => $voidNote.' — wallet '.money($walletUsed).' restored for '.$billLabel,
+                    'note' => $voidNote.' — wallet '.money($walletStill).' restored for '.$billLabel,
                     'ledgerable_type' => $this->getMorphClass(),
                     'ledgerable_id' => $this->id,
                 ]);

@@ -169,3 +169,86 @@ test('voiding an opening stock purchase returns the supplier ledger balance to z
         ->and($supplier->ledgers()->orderByDesc('id')->value('balance'))->toBe('0.00')
         ->and(Transition::query()->count())->toBe(0);
 });
+
+test('deleting a purchase after a cash refund returns the account to its opening balance', function () {
+    [$purchase, $supplier, $account, $product] = voidablePurchase($this, cash: 1000, walletBalance: 0, walletPaid: 0);
+
+    $purchase->revise([[
+        'purchase_detail_id' => $purchase->details()->firstOrFail()->id,
+        'product_id' => $product->id,
+        'qty_main' => 6,
+        'qty_sub' => 0,
+        'rate' => 100,
+    ]], [], $account->id);
+
+    $purchase->void();
+
+    expect(Purchase::query()->count())->toBe(0)
+        ->and($account->fresh()->current_balance)->toBe('5000.00')
+        ->and($supplier->ledgers()->orderByDesc('id')->value('balance'))->toBe('0.00');
+});
+
+test('deleting a purchase does not restore advance that the edit already returned', function () {
+    [$purchase, $supplier, $account, $product] = voidablePurchase($this, cash: 800, walletBalance: 200, walletPaid: 200);
+
+    $purchase->revise([[
+        'purchase_detail_id' => $purchase->details()->firstOrFail()->id,
+        'product_id' => $product->id,
+        'qty_main' => 10,
+        'qty_sub' => 0,
+        'rate' => 70,
+    ]], [], $account->id);
+
+    expect($supplier->fresh()->wallet_balance)->toBe('200.00');
+
+    $purchase->void();
+
+    expect($supplier->fresh()->wallet_balance)->toBe('200.00')
+        ->and($account->fresh()->current_balance)->toBe('5000.00')
+        ->and($supplier->ledgers()->orderByDesc('id')->value('balance'))->toBe('0.00');
+});
+
+/**
+ * @return array{0: Purchase, 1: Supplier, 2: Account, 3: Product}
+ */
+function voidablePurchase(object $test, float $cash, float $walletBalance, float $walletPaid): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $supplier = Supplier::query()->create([
+        'name' => 'Rahim Store',
+        'is_default' => false,
+        'wallet_balance' => $walletBalance,
+    ]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 5000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 120,
+        'purchase_cost' => 100,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(0, 0));
+
+    $purchase = Purchase::record(
+        supplier: $supplier,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 10,
+            'qty_in_text' => '10 Pices',
+            'purchase_rate' => 100,
+            'net_purchase_rate' => 1000,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => $cash]],
+        walletPaid: $walletPaid,
+        note: null,
+    );
+
+    return [$purchase, $supplier, $account, $product];
+}

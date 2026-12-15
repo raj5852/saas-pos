@@ -84,6 +84,12 @@
                     })
                 },
                 addProduct(product) {
+                    if (this.lines.length >= {{ \App\Models\Purchase::MAX_PURCHASE_LINES }}) {
+                        this.notice = @js(__('A purchase can include at most 50 products.'))
+
+                        return
+                    }
+
                     this.nextKey += 1
                     this.lines.push({
                         id: 'new-' + this.nextKey,
@@ -264,16 +270,16 @@
                             <div class="grid gap-3" :class="line.hasSubUnit ? 'grid-cols-2' : 'max-w-36'">
                                 <label class="block min-w-0">
                                     <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
-                                    <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtyMain" />
+                                    <input type="number" min="0" max="999999" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtyMain" />
                                 </label>
                                 <label class="block min-w-0" x-show="line.hasSubUnit" x-cloak>
                                     <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.subUnitName"></span>
-                                    <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtySub" />
+                                    <input type="number" min="0" max="999999" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtySub" />
                                 </label>
                             </div>
                             <label class="block max-w-40">
                                 <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">{{ __('Purchase rate') }}</span>
-                                <input type="number" min="0" step="0.01" inputmode="decimal" class="{{ $inputClass }} min-h-11 w-full px-3 text-base" x-model="line.rate" />
+                                <input type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" class="{{ $inputClass }} min-h-11 w-full px-3 text-base" x-model="line.rate" />
                             </label>
                             <div class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
                                 <p class="text-zinc-500">{{ __('Amount') }}</p>
@@ -307,16 +313,16 @@
                                         <div class="flex items-end gap-2">
                                             <label class="block">
                                                 <span class="mb-1 block text-[10px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
-                                                <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtyMain" />
+                                                <input type="number" min="0" max="999999" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtyMain" />
                                             </label>
                                             <label class="block" x-show="line.hasSubUnit" x-cloak>
                                                 <span class="mb-1 block text-[10px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.subUnitName"></span>
-                                                <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtySub" />
+                                                <input type="number" min="0" max="999999" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtySub" />
                                             </label>
                                         </div>
                                     </td>
                                     <td class="px-3 py-3 align-middle">
-                                        <input type="number" min="0" step="0.01" inputmode="decimal" class="{{ $inputClass }} ms-auto block w-28 px-2 py-1.5 text-sm" x-model="line.rate" aria-label="{{ __('Purchase rate') }}" />
+                                        <input type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" class="{{ $inputClass }} ms-auto block w-28 px-2 py-1.5 text-sm" x-model="line.rate" aria-label="{{ __('Purchase rate') }}" />
                                     </td>
                                     <td class="px-3 py-3 text-end align-middle font-medium text-zinc-950 tabular-nums dark:text-white" x-text="money(lineAmount(line))"></td>
                                     <td class="px-3 py-3 text-end align-middle">
@@ -397,7 +403,7 @@
                                             <option :value="id" x-text="name"></option>
                                         </template>
                                     </select>
-                                    <input type="number" min="0" step="0.01" inputmode="decimal" class="{{ $inputClass }} min-h-11 w-full px-2 text-sm" x-model="row.amount" aria-label="{{ __('Amount') }}" />
+                                    <input type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" class="{{ $inputClass }} min-h-11 w-full px-2 text-sm" x-model="row.amount" aria-label="{{ __('Amount') }}" />
                                 </div>
                             </template>
                             <button type="button" class="text-sm font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4 dark:text-white dark:decoration-zinc-600" x-on:click="addPayRow()">{{ __('Add account') }}</button>

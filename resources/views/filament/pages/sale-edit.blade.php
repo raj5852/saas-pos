@@ -88,6 +88,12 @@
                     })
                 },
                 addProduct(product) {
+                    if (this.lines.length >= {{ \App\Models\Order::MAX_SALE_LINES }}) {
+                        this.notice = @js(__('A sale can include at most 50 products.'))
+
+                        return
+                    }
+
                     this.nextKey += 1
                     this.lines.push({
                         id: 'new-' + this.nextKey,

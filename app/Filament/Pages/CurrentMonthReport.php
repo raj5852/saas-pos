@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Carbon\Carbon;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -63,30 +64,39 @@ class CurrentMonthReport extends Page
         $orders = Order::query();
         self::whereMonth($orders, 'date', $year, $month);
 
+        $totals = $orders->toBase()
+            ->selectRaw('SUM(receivable - product_returned) as sale_amount')
+            ->selectRaw('SUM(purchase_cost) as purchase_cost')
+            ->selectRaw('SUM(profit) as sell_profit')
+            ->first();
+
         $expenses = Expense::query();
         self::whereMonth($expenses, 'expense_date', $year, $month);
 
         return [
-            'sale_amount' => round((float) $orders->clone()->sum('receivable'), 2),
-            'purchase_cost' => round((float) $orders->clone()->sum('purchase_cost'), 2),
+            'sale_amount' => round((float) ($totals->sale_amount ?? 0), 2),
+            'purchase_cost' => round((float) ($totals->purchase_cost ?? 0), 2),
             'expense' => round((float) $expenses->sum('expense_amount'), 2),
-            'sell_profit' => round((float) $orders->clone()->sum('profit'), 2),
+            'sell_profit' => round((float) ($totals->sell_profit ?? 0), 2),
         ];
     }
 
     public static function topSaleProductsQuery(int $year, int $month): Builder
     {
-        $orderDetailsInMonth = function (Builder $query) use ($year, $month): void {
-            $query->whereHas('order', function (Builder $orderQuery) use ($year, $month): void {
-                self::whereMonth($orderQuery, 'date', $year, $month);
-            });
+        $ordersInMonth = function (Builder $orderQuery) use ($year, $month): void {
+            self::whereMonth($orderQuery, 'date', $year, $month);
         };
 
-        return Product::query()
-            ->whereHas('orderDetails', $orderDetailsInMonth)
-            ->withSum(['orderDetails as quantity' => $orderDetailsInMonth], 'main_sub_qty')
-            ->withSum(['orderDetails as sale_amount' => $orderDetailsInMonth], 'net_amount')
-            ->orderByDesc('sale_amount');
+        $orderDetailsInMonth = function (Builder $query) use ($ordersInMonth): void {
+            $query->whereHas('order', $ordersInMonth);
+        };
+
+        $query = Product::query()
+            ->whereHas('orderDetails', $orderDetailsInMonth);
+
+        Product::withSoldAndReturnSums($query, $ordersInMonth);
+
+        return Product::orderByNetSaleAmount($query);
     }
 
     public static function topSaleProductsQueryForCurrentMonth(): Builder
@@ -103,8 +113,8 @@ class CurrentMonthReport extends Page
             ->get()
             ->map(fn (Product $product): array => [
                 'product_name' => $product->product_name,
-                'quantity' => round((float) $product->quantity, 2),
-                'sale_amount' => round((float) $product->sale_amount, 2),
+                'quantity' => $product->netSoldQuantity(),
+                'sale_amount' => $product->netSaleAmount(),
             ]);
     }
 
@@ -112,9 +122,11 @@ class CurrentMonthReport extends Page
     {
         $year ??= now()->year;
         $month ??= now()->month;
+        $start = Carbon::create($year, $month, 1)->startOfDay();
 
-        return $query
-            ->whereYear($column, $year)
-            ->whereMonth($column, $month);
+        return $query->whereBetween($column, [
+            $start->toDateString(),
+            $start->copy()->endOfMonth()->toDateString().' 23:59:59',
+        ]);
     }
 }

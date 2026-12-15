@@ -75,7 +75,8 @@ test('the edit page shows the sale and its price', function () {
         ->assertSee('Are you sure?')
         ->assertSee('Receive')
         ->assertSee('Refund')
-        ->assertSee('Add account');
+        ->assertSee('Add account')
+        ->assertSee('A sale can include at most 50 products.');
 });
 
 test('a guest is sent to the panel login from the edit page', function () {
@@ -297,6 +298,202 @@ test('a quantity above the stock on hand is refused and the draft stays', functi
         ->and($product->inventory?->fresh()?->available_stock)->toBe(2)
         ->and($account->fresh()->current_balance)->toBe('2000.00');
 });
+
+test('editing a sale cannot include more than 50 products', function () {
+    ['order' => $order, 'product' => $product] = saleEditFixture($this, 1000);
+
+    $lines = array_fill(0, 51, saleEditLine($order, $product, 1, 100));
+
+    expect(fn () => $order->revise($lines))->toThrow(
+        InvalidArgumentException::class,
+        'A sale can include at most 50 products.',
+    );
+
+    expect($order->fresh()->receivable)->toBe('1000.00');
+});
+
+test('lowering a sale quantity restores the newest purchase slice and its cost', function () {
+    [$order, $account, $product, $older, $newer] = twoRateEditSale($this);
+
+    $order->revise([saleEditLine($order, $product, 6, 100)], [], $account->id);
+
+    $order->refresh();
+    $detail = $order->details()->firstOrFail();
+
+    expect($detail->purchase_detail_allocations)->toBe([
+        ['purchase_detail_id' => $older->id, 'quantity' => 6, 'purchase_rate' => 10],
+    ])
+        ->and((int) $newer->fresh()->available_main_sub_qty)->toBe(4)
+        ->and((int) $newer->fresh()->sold_main_sub_qty)->toBe(0)
+        ->and((int) $older->fresh()->available_main_sub_qty)->toBe(0)
+        ->and((int) $older->fresh()->sold_main_sub_qty)->toBe(6)
+        ->and((int) $product->inventory()->value('available_stock'))->toBe(4)
+        ->and((int) $product->inventory()->value('sold'))->toBe(6)
+        ->and($order->purchase_cost)->toBe('60.00');
+});
+
+test('lowering a sale quantity after a purchase rate edit keeps the original sale cost', function () {
+    [$order, $account, $product, $purchase, $batch] = originalRateEditSale($this);
+
+    $purchase->revise([[
+        'purchase_detail_id' => $batch->id,
+        'product_id' => $product->id,
+        'qty_main' => 4,
+        'qty_sub' => 0,
+        'rate' => 25,
+    ]]);
+
+    $order->revise([saleEditLine($order, $product, 2, 100)], [], $account->id);
+
+    $order->refresh();
+
+    expect($order->purchase_cost)->toBe('20.00')
+        ->and($batch->fresh()->purchase_rate)->toBe('25.00')
+        ->and($order->details()->firstOrFail()->purchase_detail_allocations)->toBe([
+            ['purchase_detail_id' => $batch->id, 'quantity' => 2, 'purchase_rate' => 10],
+        ]);
+});
+
+/**
+ * @return array{0: Order, 1: Account, 2: Product, 3: Purchase, 4: PurchaseDetail}
+ */
+function originalRateEditSale(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $supplier = Supplier::query()->create(['name' => 'Fresh Supply', 'is_default' => false]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 10,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(4, 0));
+    $purchase = Purchase::query()->create([
+        'date' => now()->toDateString(),
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 40,
+        'paid' => 40,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $batch = PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 4,
+        'qty_in_text' => '4 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 40,
+    ]);
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 4,
+            'qty_in_text' => '4 Pices',
+            'price' => 100,
+            'net_amount' => 400,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 400]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    return [$order, $account, $product, $purchase, $batch];
+}
+
+/**
+ * @return array{0: Order, 1: Account, 2: Product, 3: PurchaseDetail, 4: PurchaseDetail}
+ */
+function twoRateEditSale(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(10, 0));
+    $supplier = Supplier::query()->create(['name' => 'Default Supplier']);
+    $olderPurchase = Purchase::query()->create([
+        'date' => '2026-11-01',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 60,
+        'paid' => 60,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $newerPurchase = Purchase::query()->create([
+        'date' => '2026-11-20',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 2,
+        'payable' => 80,
+        'paid' => 80,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $older = PurchaseDetail::query()->create([
+        'purchase_id' => $olderPurchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 6,
+        'qty_in_text' => '6 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 60,
+    ]);
+    $newer = PurchaseDetail::query()->create([
+        'purchase_id' => $newerPurchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 4,
+        'qty_in_text' => '4 Pices',
+        'purchase_rate' => 20,
+        'net_purchase_rate' => 80,
+    ]);
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 8,
+            'qty_in_text' => '8 Pices',
+            'price' => 100,
+            'net_amount' => 800,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 800]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    return [$order, $account, $product, $older, $newer];
+}
 
 /**
  * @return array{order: Order, product: Product, account: Account, customer: Customer}

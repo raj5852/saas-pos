@@ -123,12 +123,14 @@ class ExpensesTable
             return null;
         }
 
-        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        foreach (['Y-m-d', 'Y-m-d H:i:s'] as $format) {
+            $parsed = \DateTimeImmutable::createFromFormat('!'.$format, $value);
 
-        if ($parsed === false || $parsed->format('Y-m-d') !== $value) {
-            return null;
+            if ($parsed !== false && $parsed->format($format) === $value) {
+                return $parsed->format('Y-m-d');
+            }
         }
 
-        return $value;
+        return null;
     }
 }

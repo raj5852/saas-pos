@@ -18,8 +18,7 @@
         },
         syncCartTotal() {
             if (Array.isArray(this.lines)) {
-                this.lines.forEach((line, index) => {
-                    this.clampLineQuantity(index)
+                this.lines.forEach((line) => {
                     const next = this.lineSubTotal(line)
 
                     if (line.sub_total !== next) {
@@ -45,7 +44,7 @@
                 return ((rate * totalSub) / factor).toFixed(2)
             }
 
-            return (rate * Math.max(1, main)).toFixed(2)
+            return (rate * main).toFixed(2)
         },
         grandTotalFormatted() {
             if (! Array.isArray(this.lines) || this.lines.length === 0) {
@@ -63,7 +62,11 @@
                 return
             }
 
-            line.rate = Math.max(0, parseFloat(String(line.rate)) || 0).toFixed(2)
+            const rate = parseFloat(String(line.rate))
+
+            if (Number.isFinite(rate) && rate >= 0 && rate <= 9999999999.99) {
+                line.rate = rate.toFixed(2)
+            }
 
             if (line.has_sub_unit) {
                 const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
@@ -71,14 +74,10 @@
                 let sub = parseInt(String(line.qty_sub), 10) || 0
                 let total = (main * factor) + sub
 
-                if (total < 1) {
-                    total = 1
-                }
-
                 line.qty_main = Math.floor(total / factor)
                 line.qty_sub = total % factor
             } else {
-                line.qty_main = Math.max(1, parseInt(String(line.qty_main), 10) || 1)
+                line.qty_main = parseInt(String(line.qty_main), 10) || 0
                 line.qty_sub = 0
             }
 
@@ -87,7 +86,6 @@
             $wire.syncLineTotals()
         },
         refreshLineMoney(index) {
-            this.clampLineQuantity(index)
             const line = this.lines[index]
 
             if (! line) {
@@ -98,41 +96,6 @@
 
             line.sub_total = this.lineSubTotal(line)
             this.syncCartTotal()
-        },
-        clampLineQuantity(index) {
-            const line = this.lines[index]
-
-            if (! line) {
-                return
-            }
-
-            const max = parseInt(String(line.available_stock ?? ''), 10)
-
-            if (! Number.isFinite(max) || max < 1) {
-                return
-            }
-
-            if (line.has_sub_unit) {
-                const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
-                const main = parseInt(String(line.qty_main), 10) || 0
-                const sub = parseInt(String(line.qty_sub), 10) || 0
-                const total = (main * factor) + sub
-
-                if (total <= max) {
-                    return
-                }
-
-                line.qty_main = Math.floor(max / factor)
-                line.qty_sub = max % factor
-
-                return
-            }
-
-            const quantity = parseInt(String(line.qty_main), 10) || 0
-
-            if (quantity > max) {
-                line.qty_main = max
-            }
         },
         submitBarcode() {
             const code = (this.barcode ?? '').trim()
@@ -334,18 +297,18 @@
                                     <div class="col-span-2 grid grid-cols-2 gap-2">
                                         <label class="block">
                                             <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
-                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                            <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                         </label>
                                         <label class="block">
                                             <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
-                                            <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                            <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                         </label>
                                     </div>
                                 </template>
                                 <template x-if="! line.has_sub_unit">
                                     <label class="col-span-2 block">
                                         <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
-                                        <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                        <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                     </label>
                                 </template>
                                 <label class="block">
@@ -395,18 +358,18 @@
                                             <div class="flex flex-nowrap items-end justify-center gap-1.5">
                                                 <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
                                                     <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
-                                                    <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                                    <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                                 </label>
                                                 <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
                                                     <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.sub_unit_name"></span>
-                                                    <input type="number" min="0" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                                    <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_sub" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                                 </label>
                                             </div>
                                         </template>
                                         <template x-if="! line.has_sub_unit">
                                             <label class="mx-auto flex w-16 flex-col items-center gap-0.5">
                                                 <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
-                                                <input type="number" min="1" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
+                                                <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
                                             </label>
                                         </template>
                                     </td>
@@ -624,7 +587,7 @@
                     <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_opening_receivable">
                         {{ __('Opening receivable') }}
                     </label>
-                    <input id="new_customer_opening_receivable" type="number" min="0" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_receivable" />
+                    <input id="new_customer_opening_receivable" type="number" min="0" max="9999999999.99" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_receivable" />
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">আগের বাকি। এই টাকা কাস্টমার দোকানকে দেবে।</p>
                     @error('new_customer_opening_receivable')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -634,7 +597,7 @@
                     <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_opening_payable">
                         {{ __('Opening payable') }}
                     </label>
-                    <input id="new_customer_opening_payable" type="number" min="0" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_payable" />
+                    <input id="new_customer_opening_payable" type="number" min="0" max="9999999999.99" step="0.01" class="{{ $modalInputClass }}" wire:model="new_customer_opening_payable" />
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">অগ্রিম। এই টাকা দোকান কাস্টমারকে ফেরত দেবে।</p>
                     @error('new_customer_opening_payable')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -916,6 +879,7 @@
                         <input
                             type="number"
                             min="0"
+                            max="9999999999.99"
                             step="0.01"
                             class="{{ $amountFieldClass }}"
                             placeholder="0.00"
@@ -971,6 +935,7 @@
                             id="pos_wallet_pay_amount"
                             type="number"
                             min="0"
+                            max="9999999999.99"
                             step="0.01"
                             class="{{ $amountFieldClass }}"
                             placeholder="0.00"

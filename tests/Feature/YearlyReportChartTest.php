@@ -123,3 +123,29 @@ test('yearly report monthly totals ignore other tenants', function () {
     expect($totals['sold'][2])->toBe(500.0)
         ->and($totals['purchased'][2])->toBe(0.0);
 });
+
+test('yearly report sold amount subtracts returns', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+
+    Order::query()->create([
+        'date' => '2026-08-12',
+        'customer_id' => $customer->id,
+        'invoice_no' => 1,
+        'discount_amount' => 0,
+        'receivable' => 1000,
+        'paid' => 1000,
+        'product_returned' => 80,
+        'due' => 0,
+        'purchase_cost' => 600,
+        'profit' => 320,
+        'is_paid' => true,
+    ]);
+
+    $totals = YearlyReportChart::monthlyTotals(2026);
+
+    expect($totals['sold'][7])->toBe(920.0);
+});

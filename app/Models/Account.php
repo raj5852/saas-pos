@@ -130,6 +130,14 @@ class Account extends Model
 
     public function withdrawFunds(float $amount, ?string $note, Owner $owner): void
     {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('Amount must be greater than zero.');
+        }
+
+        if (! $this->hasSufficientBalance($amount)) {
+            throw new InvalidArgumentException('Insufficient balance.');
+        }
+
         DB::transaction(function () use ($amount, $note, $owner): void {
             $this->createTransition(
                 type: TransitionType::Spent,
@@ -254,6 +262,10 @@ class Account extends Model
     protected static function booted(): void
     {
         static::creating(function (Account $account): void {
+            if ((float) ($account->opening_balance ?? 0) < 0) {
+                throw new InvalidArgumentException('Opening balance cannot be negative.');
+            }
+
             if ($account->is_enabled === null) {
                 $account->is_enabled = true;
             }

@@ -203,3 +203,106 @@ test('a sale that already has a return cannot be voided', function () {
         ->and($account->fresh()->current_balance)->toBe('1800.00')
         ->and((int) $batch->fresh()->available_main_sub_qty)->toBe(3);
 });
+
+test('deleting a sale after a cash refund returns the account to its opening balance', function () {
+    [$order, $customer, $account] = voidableSale($this, cash: 1000, walletBalance: 0, walletPaid: 0);
+
+    $order->revise([[
+        'order_detail_id' => $order->details()->firstOrFail()->id,
+        'product_id' => $order->details()->firstOrFail()->product_id,
+        'qty_main' => 6,
+        'qty_sub' => 0,
+        'price' => 100,
+    ]], [], $account->id);
+
+    $order->void();
+
+    expect(Order::query()->count())->toBe(0)
+        ->and($account->fresh()->current_balance)->toBe('1000.00')
+        ->and((float) $customer->ledgers()->latest('id')->value('balance'))->toBe(0.0);
+});
+
+test('deleting a sale does not restore advance that the edit already returned', function () {
+    [$order, $customer, $account] = voidableSale($this, cash: 800, walletBalance: -200, walletPaid: 200);
+
+    $order->revise([[
+        'order_detail_id' => $order->details()->firstOrFail()->id,
+        'product_id' => $order->details()->firstOrFail()->product_id,
+        'qty_main' => 10,
+        'qty_sub' => 0,
+        'price' => 70,
+    ]], [], $account->id);
+
+    expect($customer->fresh()->wallet_balance)->toBe('-200.00');
+
+    $order->void();
+
+    expect($customer->fresh()->wallet_balance)->toBe('-200.00')
+        ->and($account->fresh()->current_balance)->toBe('1000.00')
+        ->and((float) $customer->ledgers()->latest('id')->value('balance'))->toBe(0.0);
+});
+
+/**
+ * @return array{0: Order, 1: Customer, 2: Account}
+ */
+function voidableSale(object $test, float $cash, float $walletBalance, float $walletPaid): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $customer = Customer::query()->create([
+        'name' => 'Karim Mia',
+        'wallet_balance' => $walletBalance,
+    ]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 1000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $product = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(10, 0));
+    $supplier = Supplier::query()->create(['name' => 'Fresh Supply', 'is_default' => false]);
+    $purchase = Purchase::query()->create([
+        'date' => now()->toDateString(),
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 800,
+        'paid' => 800,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 10,
+        'qty_in_text' => '10 Pices',
+        'purchase_rate' => 80,
+        'net_purchase_rate' => 800,
+    ]);
+
+    $order = Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 10,
+            'qty_in_text' => '10 Pices',
+            'price' => 100,
+            'net_amount' => 1000,
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => $cash]],
+        walletPaid: $walletPaid,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    return [$order, $customer, $account];
+}

@@ -213,6 +213,7 @@
                         <input
                             type="number"
                             min="0"
+                            max="9999999999.99"
                             step="0.01"
                             class="{{ $numberClass }}"
                             placeholder="0.00"
@@ -270,6 +271,7 @@
                                 id="wallet_pay_amount"
                                 type="number"
                                 min="0"
+                                max="9999999999.99"
                                 step="0.01"
                                 class="{{ $numberClass }}"
                                 placeholder="0.00"

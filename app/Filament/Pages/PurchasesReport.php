@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\TranslatesNavigation;
-use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -80,26 +79,15 @@ class PurchasesReport extends Page implements HasTable
     public static function purchaseLinesQuery(CarbonInterface $start, CarbonInterface $end): Builder
     {
         $rangeStart = $start->copy()->startOfDay()->toDateString();
-        $rangeEnd = $end->copy()->startOfDay()->toDateString();
+        $rangeEnd = $end->copy()->startOfDay()->toDateString().' 23:59:59';
 
         return PurchaseDetail::query()
+            ->select('purchase_details.*')
+            ->join('purchases', 'purchases.id', '=', 'purchase_details.purchase_id')
             ->with(['purchase', 'product'])
-            ->whereHas('purchase', function (Builder $query) use ($rangeStart, $rangeEnd): void {
-                $query->whereDate('date', '>=', $rangeStart)
-                    ->whereDate('date', '<=', $rangeEnd);
-            })
-            ->orderByDesc(
-                Purchase::query()
-                    ->select('date')
-                    ->whereColumn('purchases.id', 'purchase_details.purchase_id')
-                    ->limit(1),
-            )
-            ->orderByDesc(
-                Purchase::query()
-                    ->select('bill_no')
-                    ->whereColumn('purchases.id', 'purchase_details.purchase_id')
-                    ->limit(1),
-            )
+            ->whereBetween('purchases.date', [$rangeStart, $rangeEnd])
+            ->orderByDesc('purchases.date')
+            ->orderByDesc('purchases.bill_no')
             ->orderBy('purchase_details.id');
     }
 
@@ -152,24 +140,12 @@ class PurchasesReport extends Page implements HasTable
                     ->label(__('Date'))
                     ->date()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderBy(
-                            Purchase::query()
-                                ->select('date')
-                                ->whereColumn('purchases.id', 'purchase_details.purchase_id')
-                                ->limit(1),
-                            $direction,
-                        );
+                        return $query->orderBy('purchases.date', $direction);
                     }),
                 TextColumn::make('purchase.bill_no')
                     ->label(__('Purchase no'))
                     ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderBy(
-                            Purchase::query()
-                                ->select('bill_no')
-                                ->whereColumn('purchases.id', 'purchase_details.purchase_id')
-                                ->limit(1),
-                            $direction,
-                        );
+                        return $query->orderBy('purchases.bill_no', $direction);
                     }),
                 TextColumn::make('product.product_name')
                     ->label(__('Product name'))

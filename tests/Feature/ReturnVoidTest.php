@@ -110,6 +110,22 @@ test('selling the returned quantity blocks deleting the return', function () {
         ->and($customer->fresh()->wallet_balance)->toBe('-400.00');
 });
 
+test('deleting a sale after a voided cash return returns the account to its opening balance', function () {
+    [$order, $customer, $account] = returnVoidSale($this);
+    $detail = $order->details()->firstOrFail();
+
+    $returnList = $order->recordReturn([
+        ['order_detail_id' => $detail->id, 'main_sub_qty' => 4],
+    ], true, 100, $account->id);
+
+    $returnList->void();
+    $order->void();
+
+    expect(Order::query()->count())->toBe(0)
+        ->and($account->fresh()->current_balance)->toBe('1000.00')
+        ->and((float) $customer->ledgers()->latest('id')->value('balance'))->toBe(0.0);
+});
+
 /**
  * @return array{0: Order, 1: Customer, 2: Account, 3: Product, 4: PurchaseDetail}
  */

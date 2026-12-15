@@ -11,6 +11,8 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\ReturnList;
+use App\Models\ReturnListProduct;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transition;
@@ -137,4 +139,70 @@ test('summary report aggregates between start and end month inclusive', function
         ->assertSee('Top sale product')
         ->assertSee('Rahim Traders')
         ->assertSee('Karim Mia');
+});
+
+test('summary report top products subtract returned quantity and amount', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $productCategory = Category::query()->create(['name' => 'Grocery']);
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $productCategory->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 12,
+        'purchase_cost' => 10,
+    ]);
+
+    $order = Order::query()->create([
+        'date' => '2026-06-15',
+        'customer_id' => $customer->id,
+        'invoice_no' => 1,
+        'discount_amount' => 0,
+        'receivable' => 120,
+        'paid' => 120,
+        'product_returned' => 48,
+        'due' => 0,
+        'purchase_cost' => 70,
+        'profit' => 2,
+        'is_paid' => true,
+    ]);
+
+    $detail = OrderDetail::query()->create([
+        'order_id' => $order->id,
+        'product_id' => $rice->id,
+        'main_sub_qty' => 10,
+        'qty_in_text' => '10 Pices',
+        'price' => 12,
+        'net_amount' => 120,
+    ]);
+
+    $returnList = ReturnList::query()->create([
+        'order_id' => $order->id,
+        'customer_id' => $customer->id,
+        'sale_date' => '2026-06-15',
+        'discount' => 0,
+        'total' => 48,
+        'cash_refunded' => 48,
+        'wallet_amount' => 0,
+    ]);
+
+    ReturnListProduct::query()->create([
+        'return_list_id' => $returnList->id,
+        'product_id' => $rice->id,
+        'order_detail_id' => $detail->id,
+        'main_sub_unit' => 4,
+        'total_in_text' => '4 Pices',
+        'amount' => 48,
+    ]);
+
+    $product = SummaryReport::topSaleProducts('2026-01-01', '2026-12-31')->first();
+
+    expect($product['product_name'])->toBe('Rice')
+        ->and($product['quantity'])->toBe(6.0)
+        ->and($product['sale_amount'])->toBe(72.0);
 });

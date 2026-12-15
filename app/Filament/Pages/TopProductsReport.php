@@ -79,19 +79,22 @@ class TopProductsReport extends Page implements HasTable
     public static function topProductsQuery(CarbonInterface $start, CarbonInterface $end): Builder
     {
         $rangeStart = $start->copy()->startOfDay()->toDateString();
-        $rangeEnd = $end->copy()->startOfDay()->toDateString();
+        $rangeEnd = $end->copy()->startOfDay()->toDateString().' 23:59:59';
 
-        $orderDetailsInRange = function (Builder $query) use ($rangeStart, $rangeEnd): void {
-            $query->whereHas('order', function (Builder $orderQuery) use ($rangeStart, $rangeEnd): void {
-                $orderQuery->whereDate('date', '>=', $rangeStart)
-                    ->whereDate('date', '<=', $rangeEnd);
-            });
+        $ordersInRange = function (Builder $orderQuery) use ($rangeStart, $rangeEnd): void {
+            $orderQuery->whereBetween('date', [$rangeStart, $rangeEnd]);
         };
 
-        return Product::query()
-            ->whereHas('orderDetails', $orderDetailsInRange)
-            ->withSum(['orderDetails as sold_quantity' => $orderDetailsInRange], 'main_sub_qty')
-            ->orderByDesc('sold_quantity')
+        $orderDetailsInRange = function (Builder $query) use ($ordersInRange): void {
+            $query->whereHas('order', $ordersInRange);
+        };
+
+        $query = Product::query()
+            ->whereHas('orderDetails', $orderDetailsInRange);
+
+        Product::withSoldAndReturnSums($query, $ordersInRange);
+
+        return Product::orderByNetSoldQuantity($query)
             ->orderBy('product_name');
     }
 
@@ -151,10 +154,11 @@ class TopProductsReport extends Page implements HasTable
                     ->placeholder('—'),
                 TextColumn::make('sold_quantity')
                     ->label(__('Sold quantity'))
+                    ->state(fn (Product $record): float => $record->netSoldQuantity())
                     ->numeric(decimalPlaces: 0)
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderBy('sold_quantity', $direction);
+                        return Product::orderByNetSoldQuantity($query, $direction);
                     }),
             ])
             ->defaultSort('sold_quantity', 'desc')

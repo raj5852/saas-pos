@@ -41,10 +41,10 @@ test('daily report lists per-day totals for the selected date range', function (
         'discount_amount' => 0,
         'receivable' => 1000,
         'paid' => 1000,
-        'product_returned' => 0,
+        'product_returned' => 80,
         'due' => 0,
         'purchase_cost' => 600,
-        'profit' => 400,
+        'profit' => 320,
         'is_paid' => true,
     ]);
 
@@ -76,8 +76,8 @@ test('daily report lists per-day totals for the selected date range', function (
         'wallet_amount' => 0,
     ]);
 
-    $returnList->created_at = Carbon::parse($saleDay.' 14:00:00');
-    $returnList->updated_at = Carbon::parse($saleDay.' 14:00:00');
+    $returnList->created_at = Carbon::parse('2026-12-20 14:00:00');
+    $returnList->updated_at = Carbon::parse('2026-12-20 14:00:00');
     $returnList->saveQuietly();
 
     $rows = DailyReport::dailyRows(
@@ -86,13 +86,15 @@ test('daily report lists per-day totals for the selected date range', function (
     );
 
     $saleRow = collect($rows)->firstWhere('date', $saleDayLabel);
+    $laterRow = collect($rows)->firstWhere('date', '20 Dec 2026');
 
     expect($saleRow)->not->toBeNull()
-        ->and($saleRow['sell_amount'])->toBe(1000.0)
+        ->and($laterRow)->toBeNull()
+        ->and($saleRow['sell_amount'])->toBe(920.0)
         ->and($saleRow['purchase_amount'])->toBe(300.0)
         ->and($saleRow['expenses'])->toBe(50.0)
         ->and($saleRow['returned'])->toBe(80.0)
-        ->and($saleRow['gross_profit'])->toBe(400.0)
+        ->and($saleRow['gross_profit'])->toBe(320.0)
         ->and($saleRow['net_profit'])->toBe(270.0);
 
     config(['app.env' => 'local']);

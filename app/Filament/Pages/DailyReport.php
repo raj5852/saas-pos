@@ -26,7 +26,6 @@ use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -93,52 +92,54 @@ class DailyReport extends Page implements HasTable
         $rangeEnd = $end->copy()->startOfDay();
         $rangeStartDate = $rangeStart->toDateString();
         $rangeEndDate = $rangeEnd->toDateString();
+        $rangeEndBound = $rangeEndDate.' 23:59:59';
+        $driver = Order::query()->getConnection()->getDriverName();
+        $orderDay = self::daySql($driver, 'date');
+        $expenseDay = self::daySql($driver, 'expense_date');
+        $returnDay = self::daySql($driver, 'sale_date');
 
         $salesByDay = Order::query()
-            ->whereDate('date', '>=', $rangeStartDate)
-            ->whereDate('date', '<=', $rangeEndDate)
-            ->get(['date', 'receivable', 'profit'])
-            ->groupBy(fn (Order $order): string => $order->date->format('Y-m-d'))
-            ->map(fn (Collection $orders): array => [
-                'sell_amount' => round((float) $orders->sum('receivable'), 2),
-                'gross_profit' => round((float) $orders->sum('profit'), 2),
-            ]);
+            ->whereBetween('date', [$rangeStartDate, $rangeEndBound])
+            ->selectRaw("{$orderDay} as day_key")
+            ->selectRaw('SUM(receivable - product_returned) as sell_amount')
+            ->selectRaw('SUM(profit) as gross_profit')
+            ->groupByRaw($orderDay)
+            ->get()
+            ->keyBy('day_key');
 
         $purchasesByDay = Purchase::query()
-            ->whereDate('date', '>=', $rangeStartDate)
-            ->whereDate('date', '<=', $rangeEndDate)
-            ->get(['date', 'payable'])
-            ->groupBy(fn (Purchase $purchase): string => $purchase->date->format('Y-m-d'))
-            ->map(fn (Collection $purchases): float => round((float) $purchases->sum('payable'), 2));
+            ->whereBetween('date', [$rangeStartDate, $rangeEndBound])
+            ->selectRaw("{$orderDay} as day_key")
+            ->selectRaw('SUM(payable) as total')
+            ->groupByRaw($orderDay)
+            ->pluck('total', 'day_key');
 
         $expensesByDay = Expense::query()
-            ->whereDate('expense_date', '>=', $rangeStartDate)
-            ->whereDate('expense_date', '<=', $rangeEndDate)
-            ->get(['expense_date', 'expense_amount'])
-            ->groupBy(fn (Expense $expense): string => $expense->expense_date->format('Y-m-d'))
-            ->map(fn (Collection $expenses): float => round((float) $expenses->sum('expense_amount'), 2));
+            ->whereBetween('expense_date', [$rangeStartDate, $rangeEndBound])
+            ->selectRaw("{$expenseDay} as day_key")
+            ->selectRaw('SUM(expense_amount) as total')
+            ->groupByRaw($expenseDay)
+            ->pluck('total', 'day_key');
 
         $returnsByDay = ReturnList::query()
-            ->whereBetween('created_at', [
-                $rangeStart,
-                $rangeEnd->copy()->endOfDay(),
-            ])
-            ->get(['created_at', 'total'])
-            ->groupBy(fn (ReturnList $return): string => $return->created_at->format('Y-m-d'))
-            ->map(fn (Collection $returns): float => round((float) $returns->sum('total'), 2));
+            ->whereBetween('sale_date', [$rangeStartDate, $rangeEndBound])
+            ->selectRaw("{$returnDay} as day_key")
+            ->selectRaw('SUM(total) as total')
+            ->groupByRaw($returnDay)
+            ->pluck('total', 'day_key');
 
         $rows = [];
         $cursor = $rangeStart->copy();
 
         while ($cursor->lte($rangeEnd)) {
             $key = $cursor->toDateString();
-            $sales = $salesByDay[$key] ?? ['sell_amount' => 0.0, 'gross_profit' => 0.0];
-            $sellAmount = (float) $sales['sell_amount'];
-            $grossProfit = (float) $sales['gross_profit'];
-            $purchaseAmount = (float) ($purchasesByDay[$key] ?? 0);
-            $expenseTotal = (float) ($expensesByDay[$key] ?? 0);
-            $returned = (float) ($returnsByDay[$key] ?? 0);
-            $netProfit = round($grossProfit - $expenseTotal - $returned, 2);
+            $sale = $salesByDay->get($key);
+            $sellAmount = round((float) ($sale->sell_amount ?? 0), 2);
+            $grossProfit = round((float) ($sale->gross_profit ?? 0), 2);
+            $purchaseAmount = round((float) ($purchasesByDay[$key] ?? 0), 2);
+            $expenseTotal = round((float) ($expensesByDay[$key] ?? 0), 2);
+            $returned = round((float) ($returnsByDay[$key] ?? 0), 2);
+            $netProfit = round($grossProfit - $expenseTotal, 2);
 
             $rows[] = [
                 'date' => $cursor->format('d M Y'),
@@ -161,6 +162,15 @@ class DailyReport extends Page implements HasTable
 
             return $row;
         }, $rows);
+    }
+
+    private static function daySql(string $driver, string $column): string
+    {
+        return match ($driver) {
+            'sqlite' => "strftime('%Y-%m-%d', {$column})",
+            'pgsql' => "to_char({$column}, 'YYYY-MM-DD')",
+            default => "DATE_FORMAT({$column}, '%Y-%m-%d')",
+        };
     }
 
     /**

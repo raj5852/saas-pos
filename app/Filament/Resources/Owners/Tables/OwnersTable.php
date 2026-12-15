@@ -31,7 +31,7 @@ class OwnersTable
                 TextColumn::make('balance')
                     ->label(__('Balance'))
                     ->state(fn (Owner $record): float => (float) $record->invested - (float) $record->withdrawn)
-                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state)),
+                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : signedMoney((float) $state)),
             ])
             ->filters([
                 //

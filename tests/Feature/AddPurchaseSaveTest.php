@@ -13,6 +13,7 @@ use App\Models\Transition;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 
 uses(RefreshDatabase::class);
 
@@ -113,6 +114,69 @@ test('a supplier wallet payment above the advance does not save the purchase', f
     expect(Purchase::query()->count())->toBe(0);
 });
 
+test('a purchase of 50 lines saves and a 51st line is refused', function () {
+    [, $product, $supplier, $account] = purchasePage($this, wallet: 0);
+    $line = [
+        'product_id' => $product->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 10,
+    ];
+
+    Purchase::record(
+        supplier: $supplier,
+        date: '2026-11-29',
+        lines: array_fill(0, 50, $line),
+        payments: [['account_id' => $account->id, 'amount' => 500]],
+        walletPaid: 0,
+        note: null,
+    );
+
+    expect(Purchase::query()->count())->toBe(1)
+        ->and($product->inventory()->first()?->available_stock)->toBe(50);
+
+    expect(fn () => Purchase::record(
+        supplier: $supplier,
+        date: '2026-11-29',
+        lines: array_fill(0, 51, $line),
+        payments: [],
+        walletPaid: 0,
+        note: null,
+    ))->toThrow(InvalidArgumentException::class, 'A purchase can include at most 50 products.');
+
+    expect(Purchase::query()->count())->toBe(1);
+});
+
+test('a zero quantity or a zero bill total does not save the purchase', function () {
+    [$page] = purchasePage($this, wallet: 0);
+    $page->lines[0]['qty_main'] = 0;
+    $page->submitPurchase();
+
+    expect(Purchase::query()->count())->toBe(0)
+        ->and($page->lines[0]['qty_main'])->toBe(0);
+
+    [$page, $product, $supplier, $account] = purchasePage($this, wallet: 0);
+
+    expect(fn () => Purchase::record(
+        supplier: $supplier,
+        date: '2026-11-29',
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 1,
+            'qty_in_text' => '1 Pices',
+            'purchase_rate' => 0,
+            'net_purchase_rate' => 0,
+        ]],
+        payments: [],
+        walletPaid: 0,
+        note: null,
+    ))->toThrow(InvalidArgumentException::class, 'Enter a valid amount');
+
+    expect(Purchase::query()->count())->toBe(0)
+        ->and($account->fresh()->current_balance)->toBe('1000.00');
+});
+
 test('a purchase with an impossible quantity rate note or date is not saved', function () {
     [$page] = purchasePage($this, wallet: 0);
     $page->lines[0]['qty_main'] = 1_000_000;
@@ -145,6 +209,22 @@ test('a purchase with an impossible quantity rate note or date is not saved', fu
     $page->submitPurchase();
 
     expect(Purchase::query()->count())->toBe(0);
+});
+
+test('a purchase date from the date picker is saved as that calendar day', function () {
+    [$page, , , $bkash] = purchasePage($this, wallet: 0);
+    $page->purchase_date = '2026-11-29 00:00:00';
+    $page->payment_rows = [
+        ['account_id' => $bkash->id, 'amount' => '500'],
+    ];
+
+    $page->submitPurchase();
+
+    $purchase = Purchase::query()->first();
+
+    expect($purchase)->not->toBeNull()
+        ->and($purchase->date->toDateString())->toBe('2026-11-29')
+        ->and($page->purchase_date)->toBe('2026-11-29');
 });
 
 test('an unpaid purchase keeps the due and leaves the supplier wallet unchanged', function () {

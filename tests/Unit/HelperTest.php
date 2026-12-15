@@ -29,3 +29,9 @@ test('money hides a zero amount', function () {
 test('money hides a minus sign', function () {
     expect(money(-500))->toBe('500.00 BDT');
 });
+
+test('signed money keeps a minus sign on negative amounts', function () {
+    expect(signedMoney(-500))->toBe('-500.00 BDT')
+        ->and(signedMoney(500))->toBe('500.00 BDT')
+        ->and(signedMoney(0))->toBe('—');
+});

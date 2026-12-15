@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CustomerLedgerType;
+use App\Enums\TransitionType;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -170,6 +171,15 @@ class ReturnList extends Model
                     'wallet_balance' => round((float) $customer->wallet_balance + $walletAmount, 2),
                 ]);
             }
+
+            Transition::query()
+                ->where('transitionable_type', $this->getMorphClass())
+                ->where('transitionable_id', $this->id)
+                ->where('type', TransitionType::Spent)
+                ->update([
+                    'transitionable_type' => $order->getMorphClass(),
+                    'transitionable_id' => $order->id,
+                ]);
 
             $this->delete();
         });
