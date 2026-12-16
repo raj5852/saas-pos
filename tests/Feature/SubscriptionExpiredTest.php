@@ -33,6 +33,34 @@ test('an expired shop is sent to the renew page', function () {
         ->assertSee('Log out', false);
 });
 
+test('the shop dashboard warns when the subscription ends within seven days', function (?string $endDate, ?string $message) {
+    $this->travelTo('2026-12-11');
+
+    $tenant = Tenant::query()->create([
+        'name' => 'Karim Store',
+        'end_date' => $endDate,
+    ]);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $response = $this->actingAs($user)->get('/user')->assertOk();
+
+    if ($message === null) {
+        $response->assertDontSee('Your subscription ends', false);
+
+        return;
+    }
+
+    $response->assertSee($message, false)
+        ->assertSee('Renew on WhatsApp', false)
+        ->assertSee('https://wa.me/8801316288272', false);
+})->with([
+    'no end date' => [null, null],
+    'ends in eight days' => ['2026-12-19', null],
+    'ends in seven days' => ['2026-12-18', 'Your subscription ends in 7 days, on 18 December 2026.'],
+    'ends tomorrow' => ['2026-12-12', 'Your subscription ends tomorrow, 12 December 2026.'],
+    'ends today' => ['2026-12-11', 'Your subscription ends today, 11 December 2026.'],
+]);
+
 test('a shop can open the panel through the end date', function (?string $endDate) {
     $this->travelTo('2026-12-11');
 

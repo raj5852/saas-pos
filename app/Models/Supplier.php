@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 #[Fillable([
@@ -130,6 +132,16 @@ class Supplier extends Model
         $baki = max(0, -1 * (float) $this->wallet_balance);
 
         return round($this->purchaseDue() + $baki, 2);
+    }
+
+    /**
+     * Sum Total Due for a suppliers-list summary query that already selects `purchase_due`.
+     */
+    public static function sumListedTotalDue(QueryBuilder $listed): float
+    {
+        return round((float) $listed->sum(DB::raw(
+            'COALESCE(purchase_due, 0) + CASE WHEN wallet_balance < 0 THEN -wallet_balance ELSE 0 END',
+        )), 2);
     }
 
     public function totalDueLabel(): string

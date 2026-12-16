@@ -23,6 +23,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -116,15 +117,18 @@ class ManagePurchases extends Page implements HasTable
                 TextColumn::make('payable')
                     ->label(__('Payable'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize($this->moneySum('Total Payable')),
                 TextColumn::make('paid')
                     ->label(__('Paid'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize($this->moneySum('Total Paid')),
                 TextColumn::make('due')
                     ->label(__('Due'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize($this->moneySum('Total Due')),
             ])
             ->filters([
                 Filter::make('bill_no')
@@ -264,6 +268,15 @@ class ManagePurchases extends Page implements HasTable
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    private function moneySum(string $label): Sum
+    {
+        return Sum::make()
+            ->label(__($label))
+            ->formatStateUsing(
+                fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state),
+            );
     }
 
     private function purchaseDateFilter(string $name, string $label, string $operator): Filter

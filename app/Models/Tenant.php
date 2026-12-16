@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable(['name', 'end_date'])]
 class Tenant extends Model
 {
+    public const SUBSCRIPTION_NOTICE_DAYS = 7;
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
@@ -144,6 +147,40 @@ class Tenant extends Model
         }
 
         return $endDate;
+    }
+
+    /**
+     * Shown on the shop dashboard while the end date is today or within the next 7 days.
+     *
+     * @return array{days: int, end_date: string}|null
+     */
+    public static function subscriptionEndingNotice(int|string|null $tenantId): ?array
+    {
+        if ($tenantId === null) {
+            return null;
+        }
+
+        $endDate = static::query()->whereKey($tenantId)->value('end_date');
+
+        if ($endDate instanceof \DateTimeInterface) {
+            $endDate = $endDate->format('Y-m-d');
+        }
+
+        if (! is_string($endDate) || $endDate === '') {
+            return null;
+        }
+
+        $endDate = substr($endDate, 0, 10);
+        $days = (int) today()->diffInDays(Carbon::parse($endDate)->startOfDay(), absolute: false);
+
+        if ($days < 0 || $days > self::SUBSCRIPTION_NOTICE_DAYS) {
+            return null;
+        }
+
+        return [
+            'days' => $days,
+            'end_date' => $endDate,
+        ];
     }
 
     /**

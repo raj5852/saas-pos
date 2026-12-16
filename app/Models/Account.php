@@ -156,48 +156,160 @@ class Account extends Model
     {
         $signedAmount = Customer::walletBalanceFromPayment($paymentType, $amount);
 
-        $this->settlePartyWallet(
-            $customer,
-            $signedAmount,
-            $note,
-            function (Transition $transition) use ($customer, $signedAmount): void {
-                $amount = abs($signedAmount);
+        if ($paymentType !== 'received' || $signedAmount <= 0) {
+            $this->settlePartyWallet(
+                $customer,
+                $signedAmount,
+                $note,
+                $this->customerWalletLedger($customer, $signedAmount),
+            );
 
-                $customer->ledgers()->create([
-                    'date' => $transition->date,
-                    'type' => $signedAmount > 0 ? CustomerLedgerType::Receipt : CustomerLedgerType::Payment,
-                    'debit' => $signedAmount > 0 ? $amount : 0,
-                    'credit' => $signedAmount < 0 ? $amount : 0,
-                    'note' => $transition->note,
-                    'ledgerable_type' => $transition->getMorphClass(),
-                    'ledgerable_id' => $transition->id,
-                ]);
-            },
-        );
+            return;
+        }
+
+        $note = blank($note) ? null : $note;
+
+        DB::transaction(function () use ($customer, $signedAmount, $note): void {
+            $remaining = round($signedAmount, 2);
+
+            $orders = $customer->orders()
+                ->where('due', '>', 0)
+                ->orderBy('date')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($orders as $order) {
+                if ($remaining <= 0) {
+                    break;
+                }
+
+                $slice = round(min($remaining, round((float) $order->due, 2)), 2);
+
+                if ($slice <= 0) {
+                    continue;
+                }
+
+                $order->payDue(
+                    [['account_id' => $this->id, 'amount' => $slice]],
+                    0,
+                    now()->toDateString(),
+                    $note,
+                );
+
+                $remaining = round($remaining - $slice, 2);
+            }
+
+            if ($remaining <= 0) {
+                return;
+            }
+
+            $customer->refresh();
+
+            $this->settlePartyWallet(
+                $customer,
+                $remaining,
+                $note,
+                $this->customerWalletLedger($customer, $remaining),
+            );
+        });
+    }
+
+    private function customerWalletLedger(Customer $customer, float $signedAmount): callable
+    {
+        return function (Transition $transition) use ($customer, $signedAmount): void {
+            $amount = abs($signedAmount);
+
+            $customer->ledgers()->create([
+                'date' => $transition->date,
+                'type' => $signedAmount > 0 ? CustomerLedgerType::Receipt : CustomerLedgerType::Payment,
+                'debit' => $signedAmount > 0 ? $amount : 0,
+                'credit' => $signedAmount < 0 ? $amount : 0,
+                'note' => $transition->note,
+                'ledgerable_type' => $transition->getMorphClass(),
+                'ledgerable_id' => $transition->id,
+            ]);
+        };
     }
 
     public function settleSupplierWallet(Supplier $supplier, string $paymentType, float $amount, ?string $note = null): void
     {
         $signedAmount = Supplier::walletBalanceFromPayment($paymentType, $amount);
 
-        $this->settlePartyWallet(
-            $supplier,
-            $signedAmount,
-            $note,
-            function (Transition $transition) use ($supplier, $signedAmount): void {
-                $amount = abs($signedAmount);
+        if ($paymentType !== 'pay' || $signedAmount >= 0) {
+            $this->settlePartyWallet(
+                $supplier,
+                $signedAmount,
+                $note,
+                $this->supplierWalletLedger($supplier, $signedAmount),
+            );
 
-                $supplier->ledgers()->create([
-                    'date' => $transition->date,
-                    'type' => $signedAmount > 0 ? SupplierLedgerType::Receipt : SupplierLedgerType::Payment,
-                    'debit' => $signedAmount < 0 ? $amount : 0,
-                    'credit' => $signedAmount > 0 ? $amount : 0,
-                    'note' => $transition->note,
-                    'ledgerable_type' => $transition->getMorphClass(),
-                    'ledgerable_id' => $transition->id,
-                ]);
-            },
-        );
+            return;
+        }
+
+        $note = blank($note) ? null : $note;
+
+        DB::transaction(function () use ($supplier, $signedAmount, $note): void {
+            $remaining = round(abs($signedAmount), 2);
+
+            $purchases = $supplier->purchases()
+                ->where('due', '>', 0)
+                ->orderBy('date')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($purchases as $purchase) {
+                if ($remaining <= 0) {
+                    break;
+                }
+
+                $slice = round(min($remaining, round((float) $purchase->due, 2)), 2);
+
+                if ($slice <= 0) {
+                    continue;
+                }
+
+                $purchase->payDue(
+                    [['account_id' => $this->id, 'amount' => $slice]],
+                    0,
+                    now()->toDateString(),
+                    $note,
+                );
+
+                $remaining = round($remaining - $slice, 2);
+            }
+
+            if ($remaining <= 0) {
+                return;
+            }
+
+            $supplier->refresh();
+
+            $this->settlePartyWallet(
+                $supplier,
+                -$remaining,
+                $note,
+                $this->supplierWalletLedger($supplier, -$remaining),
+            );
+        });
+    }
+
+    private function supplierWalletLedger(Supplier $supplier, float $signedAmount): callable
+    {
+        return function (Transition $transition) use ($supplier, $signedAmount): void {
+            $amount = abs($signedAmount);
+
+            $supplier->ledgers()->create([
+                'date' => $transition->date,
+                'type' => $signedAmount > 0 ? SupplierLedgerType::Receipt : SupplierLedgerType::Payment,
+                'debit' => $signedAmount < 0 ? $amount : 0,
+                'credit' => $signedAmount > 0 ? $amount : 0,
+                'note' => $transition->note,
+                'ledgerable_type' => $transition->getMorphClass(),
+                'ledgerable_id' => $transition->id,
+            ]);
+        };
     }
 
     protected function settlePartyWallet(Customer|Supplier $party, float $signedAmount, ?string $note, ?callable $afterTransition = null): void

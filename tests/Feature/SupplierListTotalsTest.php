@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\Tenant;
@@ -92,3 +93,80 @@ function supplierWithPurchases(object $test, float $wallet): Supplier
         ->withSum('purchases as purchase_due', 'due')
         ->findOrFail($supplier->id);
 }
+
+test('the suppliers table sums total due and leaves out advances the default supplier and other shops', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $rahim = Supplier::query()->create([
+        'name' => 'Rahim Store',
+        'wallet_balance' => -200,
+    ]);
+    Purchase::query()->create([
+        'supplier_id' => $rahim->id,
+        'bill_no' => 1,
+        'date' => now()->toDateString(),
+        'payable' => 1000,
+        'paid' => 400,
+        'due' => 600,
+        'is_opening' => false,
+    ]);
+
+    $karim = Supplier::query()->create([
+        'name' => 'Karim Traders',
+        'wallet_balance' => 50,
+    ]);
+    Purchase::query()->create([
+        'supplier_id' => $karim->id,
+        'bill_no' => 2,
+        'date' => now()->toDateString(),
+        'payable' => 100,
+        'paid' => 0,
+        'due' => 100,
+        'is_opening' => false,
+    ]);
+
+    Supplier::query()->create([
+        'name' => 'Default Supplier',
+        'is_default' => true,
+        'wallet_balance' => -5000,
+    ]);
+
+    $otherTenant = Tenant::query()->create(['name' => 'Other Store']);
+    $otherUser = User::factory()->create(['tenant_id' => $otherTenant->id]);
+
+    $this->actingAs($otherUser);
+
+    Supplier::query()->create([
+        'name' => 'Hidden Supplier',
+        'wallet_balance' => -7000,
+    ]);
+
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(SupplierResource::getUrl('index'))
+        ->assertOk()
+        ->assertSee('Rahim Store')
+        ->assertSee('Karim Traders')
+        ->assertSee('Total due')
+        ->assertSee('900.00')
+        ->assertDontSee('Default Supplier')
+        ->assertDontSee('5,000.00')
+        ->assertDontSee('5,900.00')
+        ->assertDontSee('Hidden Supplier')
+        ->assertDontSee('7,000.00');
+
+    $this->get(SupplierResource::getUrl('index', [
+        'filters' => [
+            'supplier' => ['value' => $rahim->uuid],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Rahim Store')
+        ->assertDontSee('Karim Traders')
+        ->assertDontSee('900.00');
+});

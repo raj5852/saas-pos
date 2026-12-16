@@ -232,6 +232,77 @@ test('manage purchases filters keep the matching bill date supplier and product'
         ->assertDontSee('Rahim Traders');
 });
 
+test('manage purchases sums payable paid and due for the filtered shop bills', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = Supplier::query()->create(['name' => 'Rahim Traders']);
+
+    Purchase::query()->create([
+        'date' => '2026-11-29',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 12,
+        'payable' => 500,
+        'paid' => 450,
+        'due' => 50,
+        'is_opening' => false,
+    ]);
+    Purchase::query()->create([
+        'date' => '2026-11-28',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 11,
+        'payable' => 300,
+        'paid' => 100,
+        'due' => 200,
+        'is_opening' => false,
+    ]);
+
+    $otherTenant = Tenant::query()->create(['name' => 'Other Store']);
+    $otherUser = User::factory()->create(['tenant_id' => $otherTenant->id]);
+
+    $this->actingAs($otherUser);
+
+    Purchase::query()->create([
+        'date' => '2026-11-28',
+        'supplier_id' => Supplier::query()->create(['name' => 'Hidden Supplier'])->id,
+        'bill_no' => 99,
+        'payable' => 9000,
+        'paid' => 9000,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(ManagePurchases::getUrl())
+        ->assertOk()
+        ->assertSee('Total Payable')
+        ->assertSee('Total Paid')
+        ->assertSee('Total Due')
+        ->assertSee('800.00')
+        ->assertSee('550.00')
+        ->assertSee('250.00')
+        ->assertDontSee('9,000.00')
+        ->assertDontSee('9,800.00');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'bill_no' => ['bill_no' => '12'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('500.00')
+        ->assertSee('450.00')
+        ->assertSee('50.00')
+        ->assertDontSee('800.00')
+        ->assertDontSee('550.00')
+        ->assertDontSee('250.00');
+});
+
 test('a guest is sent to the panel login from manage purchases', function () {
     $this->get(ManagePurchases::getUrl())
         ->assertRedirect(route('filament.user.auth.login'));

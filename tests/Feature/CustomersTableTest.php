@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Models\Customer;
+use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,6 +38,87 @@ test('the customer filter above the table shows only that customer', function ()
         ->assertSee('Karim Mia')
         ->assertDontSee('Rahim Store')
         ->assertDontSee('Hidden Customer');
+});
+
+test('the customers table sums total due and leaves out advances the walk-in and other shops', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $karim = Customer::query()->create([
+        'name' => 'Karim Mia',
+        'wallet_balance' => 200,
+    ]);
+    Order::query()->create([
+        'customer_id' => $karim->id,
+        'invoice_no' => 1,
+        'date' => now()->toDateString(),
+        'receivable' => 1000,
+        'paid' => 400,
+        'due' => 600,
+        'purchase_cost' => 0,
+        'profit' => 0,
+        'is_paid' => false,
+    ]);
+
+    $rahim = Customer::query()->create([
+        'name' => 'Rahim Store',
+        'wallet_balance' => -50,
+    ]);
+    Order::query()->create([
+        'customer_id' => $rahim->id,
+        'invoice_no' => 2,
+        'date' => now()->toDateString(),
+        'receivable' => 100,
+        'paid' => 0,
+        'due' => 100,
+        'purchase_cost' => 0,
+        'profit' => 0,
+        'is_paid' => false,
+    ]);
+
+    Customer::query()->create([
+        'name' => 'Walk-in',
+        'is_default' => true,
+        'wallet_balance' => 5000,
+    ]);
+
+    $otherTenant = Tenant::query()->create(['name' => 'Other Store']);
+    $otherUser = User::factory()->create(['tenant_id' => $otherTenant->id]);
+
+    $this->actingAs($otherUser);
+
+    Customer::query()->create([
+        'name' => 'Hidden Customer',
+        'wallet_balance' => 7000,
+    ]);
+
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(CustomerResource::getUrl('index'))
+        ->assertOk()
+        ->assertSee('Karim Mia')
+        ->assertSee('Rahim Store')
+        ->assertSee('Total due')
+        ->assertSee('900.00')
+        ->assertDontSee('Walk-in')
+        ->assertDontSee('5,000.00')
+        ->assertDontSee('5,900.00')
+        ->assertDontSee('Hidden Customer')
+        ->assertDontSee('7,000.00');
+
+    $this->get(CustomerResource::getUrl('index', [
+        'filters' => [
+            'customer' => ['value' => $karim->uuid],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Karim Mia')
+        ->assertDontSee('Rahim Store')
+        ->assertDontSee('900.00');
 });
 
 test('the customers table lists every customer in the shop when no customer is selected', function () {

@@ -15,11 +15,13 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class CustomersTable
 {
@@ -63,7 +65,8 @@ class CustomersTable
                 TextColumn::make('total_due')
                     ->label(__('Total Due'))
                     ->state(fn (Customer $record): string => $record->totalDueLabel())
-                    ->color(fn (Customer $record): string => $record->totalDueColor()),
+                    ->color(fn (Customer $record): string => $record->totalDueColor())
+                    ->summarize(self::totalDueSummary()),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->excludingDefault()
@@ -176,6 +179,14 @@ class CustomersTable
                     ->size('sm')
                     ->icon(Heroicon::OutlinedCog6Tooth),
             ]);
+    }
+
+    private static function totalDueSummary(): Summarizer
+    {
+        return Summarizer::make()
+            ->label(__('Total due'))
+            ->using(fn (QueryBuilder $query): float => Customer::sumListedTotalDue($query))
+            ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state));
     }
 
     public static function makeDeleteAction(DeleteAction $action): DeleteAction
