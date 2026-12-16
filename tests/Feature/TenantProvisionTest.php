@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\InvoiceLogoType;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\Scopes\TenantScope;
@@ -13,6 +14,7 @@ use Database\Seeders\TenantDefaultsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use InvalidArgumentException;
 
 uses(RefreshDatabase::class);
 
@@ -35,6 +37,8 @@ test('provisioning a tenant creates the shop user and settings', function () {
         'admin_password' => 'secret-password',
         'address' => 'Station Road, Dhaka',
         'phone' => '01700000000',
+        'whatsapp_number' => '+880 1316-288272',
+        'note' => 'Call after 5',
     ]);
 
     expect($tenant->name)->toBe('Karim Store')
@@ -55,7 +59,9 @@ test('provisioning a tenant creates the shop user and settings', function () {
         ->and($setting->email)->toBe('karim@shop.test')
         ->and($setting->address)->toBe('Station Road, Dhaka')
         ->and($setting->phone)->toBe('01700000000')
-        ->and($setting->order_sms_template)->toBe(OrderSmsTemplate::defaultTemplate());
+        ->and($setting->invoice_logo_type)->toBe(InvoiceLogoType::Both)
+        ->and($setting->order_sms_template)->toBe(OrderSmsTemplate::defaultTemplate())
+        ->and($setting->sms_count)->toBe(0);
 
     $userPanel = Filament::getPanel('user');
 
@@ -78,6 +84,12 @@ test('provisioning a tenant creates the shop user and settings', function () {
         ->and($units)->toHaveCount(1)
         ->and($units->first()?->unit_name)->toBe('Pices')
         ->and($units->first()?->is_default)->toBeTrue();
+
+    $info = $tenant->tenantInfo;
+
+    expect($info?->whatsapp_number)->toBe('+880 1316-288272')
+        ->and($info?->note)->toBe('Call after 5')
+        ->and($info?->whatsappUrl())->toBe('https://wa.me/8801316288272');
 });
 
 test('syncing shop details updates tenant user and settings', function () {
@@ -95,6 +107,8 @@ test('syncing shop details updates tenant user and settings', function () {
         'admin_email' => 'new@shop.test',
         'address' => 'New address',
         'phone' => '01722222222',
+        'whatsapp_number' => '8801711111111',
+        'note' => 'Updated note',
     ]);
 
     $tenant->refresh();
@@ -107,5 +121,57 @@ test('syncing shop details updates tenant user and settings', function () {
         ->and($setting?->company_name)->toBe('New Name')
         ->and($setting?->address)->toBe('New address')
         ->and($setting?->phone)->toBe('01722222222')
+        ->and($tenant->tenantInfo?->whatsapp_number)->toBe('8801711111111')
+        ->and($tenant->tenantInfo?->note)->toBe('Updated note')
         ->and(Hash::check('old-password', $user->password))->toBeTrue();
+});
+
+test('a blank whatsapp number stores no link', function () {
+    $tenant = Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+        'whatsapp_number' => '   ',
+        'note' => '   ',
+    ]);
+
+    expect($tenant->tenantInfo?->whatsapp_number)->toBeNull()
+        ->and($tenant->tenantInfo?->note)->toBeNull()
+        ->and($tenant->tenantInfo?->whatsappUrl())->toBeNull();
+});
+
+test('provisioning a tenant stores the sms count on settings', function () {
+    $tenant = Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+        'sms_count' => 250,
+    ]);
+
+    $setting = Setting::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+
+    expect($setting?->sms_count)->toBe(250);
+
+    $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'sms_count' => 40,
+    ]);
+
+    expect($setting?->fresh()->sms_count)->toBe(40);
+
+    $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+    ]);
+
+    expect($setting?->fresh()->sms_count)->toBe(40);
+
+    expect(fn () => $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'sms_count' => -1,
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect($setting?->fresh()->sms_count)->toBe(40);
 });

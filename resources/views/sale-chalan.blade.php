@@ -14,9 +14,9 @@
             }
         </style>
     </head>
-    <body class="bg-[#eceae6] text-[#1c1917] antialiased print:bg-white">
-        <article class="mx-auto mb-10 flex min-h-[297mm] w-[210mm] flex-col bg-white px-10 py-9 text-[13px] shadow-[0_18px_40px_-28px_rgba(28,25,23,0.55)] print:mb-0 print:shadow-none">
-            <header class="flex items-start justify-between gap-8">
+    <body class="bg-[#eceae6] px-3 text-[#1c1917] antialiased sm:px-0 print:bg-white print:px-0">
+        <article class="mx-auto mb-6 flex w-full max-w-[210mm] flex-col bg-white px-4 py-6 text-[13px] shadow-[0_18px_40px_-28px_rgba(28,25,23,0.55)] sm:mb-10 sm:min-h-[297mm] sm:px-10 sm:py-9 print:mb-0 print:min-h-[297mm] print:w-[210mm] print:max-w-none print:px-10 print:py-9 print:shadow-none">
+            <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8 print:flex-row print:items-start print:justify-between print:gap-8">
                 <div class="min-w-0">
                     @if ($showLogo)
                         <img src="{{ $logoUrl }}" alt="{{ $companyName }}" class="h-16 w-auto max-w-[220px] object-contain object-left">
@@ -27,7 +27,7 @@
                         </h1>
                     @endif
                 </div>
-                <div class="max-w-[85mm] text-right leading-6 text-stone-800">
+                <div class="max-w-none text-left leading-6 text-stone-800 sm:max-w-[85mm] sm:text-right print:max-w-[85mm] print:text-right">
                     @if (filled($address))
                         <p class="whitespace-pre-line"><span class="text-stone-500">{{ __('Address:') }}</span> {{ $address }}</p>
                     @endif
@@ -83,7 +83,8 @@
                 </tbody>
             </table>
 
-            <table class="mt-4 w-full border-collapse">
+            <div class="mt-4 overflow-x-auto print:overflow-visible">
+            <table class="w-full min-w-[28rem] border-collapse print:min-w-0">
                 <thead>
                     <tr class="bg-stone-100 text-stone-600">
                         <th class="w-12 border border-stone-400 px-2 py-2 text-center font-medium">#</th>
@@ -101,18 +102,19 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
-            <div class="mt-auto grid grid-cols-2 gap-16 pt-16">
+            <div class="mt-auto grid grid-cols-1 gap-10 pt-10 sm:grid-cols-2 sm:gap-16 sm:pt-16 print:grid-cols-2 print:gap-16 print:pt-16">
                 <div>
-                    <div class="w-52 border-t border-stone-500 pt-2">{{ __('Received by') }}</div>
+                    <div class="w-full max-w-52 border-t border-stone-500 pt-2 sm:w-52 print:w-52">{{ __('Received by') }}</div>
                 </div>
-                <div class="text-right">
-                    <div class="ml-auto w-52 border-t border-stone-500 pt-2">{{ __('Authorized Signature') }}</div>
+                <div class="text-left sm:text-right print:text-right">
+                    <div class="w-full max-w-52 border-t border-stone-500 pt-2 sm:ml-auto sm:w-52 print:ml-auto print:w-52">{{ __('Authorized Signature') }}</div>
                 </div>
             </div>
         </article>
 
-        <div class="mx-auto mb-12 w-[210mm] space-y-3 px-1 print:hidden">
+        <div class="mx-auto mb-12 w-full max-w-[210mm] space-y-3 px-1 print:hidden">
             <button
                 type="button"
                 onclick="window.print()"
@@ -123,7 +125,7 @@
                 </svg>
                 {{ __('Print') }}
             </button>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 <a
                     href="{{ $invoiceUrl }}"
                     class="flex items-center justify-center gap-2 rounded-md border border-stone-900 bg-white px-4 py-3 text-[15px] font-semibold text-stone-900 shadow-sm transition hover:bg-stone-50"

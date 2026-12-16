@@ -12,6 +12,7 @@ use App\Models\Concerns\PurgesPublicUpload;
 use Filament\Support\Colors\Color;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,14 @@ class Setting extends Model
     private const CURRENCY_NAME_BINDING = 'shop.currency_name';
 
     private const APPEARANCE_BINDING = 'shop.appearance';
+
+    /**
+     * @return BelongsTo<Tenant, $this>
+     */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
 
     /**
      * @return list<string>

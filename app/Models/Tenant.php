@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceLogoType;
 use App\Services\OrderSmsTemplate;
 use Database\Seeders\TenantDefaultsSeeder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 #[Fillable(['name', 'end_date'])]
 class Tenant extends Model
@@ -27,6 +29,68 @@ class Tenant extends Model
     }
 
     /**
+     * @return HasOne<Setting, $this>
+     */
+    public function setting(): HasOne
+    {
+        return $this->hasOne(Setting::class);
+    }
+
+    /**
+     * @return HasOne<TenantInfo, $this>
+     */
+    public function tenantInfo(): HasOne
+    {
+        return $this->hasOne(TenantInfo::class);
+    }
+
+    /**
+     * @return HasMany<SubscriptionHistory, $this>
+     */
+    public function subscriptionHistories(): HasMany
+    {
+        return $this->hasMany(SubscriptionHistory::class);
+    }
+
+    public function addSubscription(int $months, float $monthlyCost): SubscriptionHistory
+    {
+        if ($months < 1 || $months > 120) {
+            throw new InvalidArgumentException('Enter a whole number of months from 1 to 120.');
+        }
+
+        if (! is_finite($monthlyCost) || $monthlyCost < 0 || $monthlyCost > 9999999999.99) {
+            throw new InvalidArgumentException('Enter a valid monthly cost.');
+        }
+
+        $monthlyCost = round($monthlyCost, 2);
+        $total = round($months * $monthlyCost, 2);
+
+        if ($total > 9999999999.99) {
+            throw new InvalidArgumentException('Enter a valid monthly cost.');
+        }
+
+        return DB::transaction(function () use ($months, $monthlyCost, $total): SubscriptionHistory {
+            $tenant = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+            $previous = $tenant->end_date?->toDateString();
+            $base = ($previous !== null && $previous >= today()->toDateString())
+                ? $tenant->end_date->copy()->startOfDay()
+                : today()->startOfDay();
+            $endDate = $base->addMonths($months)->toDateString();
+
+            $tenant->update(['end_date' => $endDate]);
+
+            return $tenant->subscriptionHistories()->create([
+                'months' => $months,
+                'monthly_cost' => $monthlyCost,
+                'total' => $total,
+                'previous_end_date' => $previous,
+                'end_date' => $endDate,
+            ]);
+        });
+    }
+
+    /**
      * @param  array{
      *     name: string,
      *     end_date?: string|null,
@@ -34,6 +98,9 @@ class Tenant extends Model
      *     admin_password: string,
      *     address?: string|null,
      *     phone?: string|null,
+     *     whatsapp_number?: string|null,
+     *     note?: string|null,
+     *     sms_count?: int|string|null,
      * }  $data
      */
     public static function provision(array $data): self
@@ -59,12 +126,16 @@ class Tenant extends Model
                 'email' => $data['admin_email'],
                 'phone' => $data['phone'] ?? null,
                 'address' => $data['address'] ?? null,
+                'invoice_logo_type' => InvoiceLogoType::Both,
                 'order_sms_template' => OrderSmsTemplate::defaultTemplate(),
             ]);
             $setting->tenant_id = $tenant->id;
+            $setting->sms_count = self::smsCountFrom($data);
             $setting->save();
 
             (new TenantDefaultsSeeder)->run($tenant->id);
+
+            $tenant->tenantInfo()->create(TenantInfo::attributesFrom($data));
 
             return $tenant;
         });
@@ -78,6 +149,9 @@ class Tenant extends Model
      *     admin_password?: string|null,
      *     address?: string|null,
      *     phone?: string|null,
+     *     whatsapp_number?: string|null,
+     *     note?: string|null,
+     *     sms_count?: int|string|null,
      * }  $data
      */
     public function syncShopDetails(array $data): void
@@ -117,8 +191,49 @@ class Tenant extends Model
                 'phone' => $data['phone'] ?? null,
                 'address' => $data['address'] ?? null,
             ]);
+
+            if (array_key_exists('sms_count', $data)) {
+                $setting->sms_count = self::smsCountFrom($data);
+            }
+
             $setting->save();
+
+            $this->tenantInfo()->updateOrCreate([], TenantInfo::attributesFrom($data));
         });
+    }
+
+    /**
+     * @param  array{sms_count?: int|string|null}  $data
+     */
+    private static function smsCountFrom(array $data): int
+    {
+        if (! array_key_exists('sms_count', $data) || $data['sms_count'] === null || $data['sms_count'] === '') {
+            return 0;
+        }
+
+        $count = $data['sms_count'];
+
+        if (is_string($count) && preg_match('/^\d+$/', $count) === 1) {
+            $count = (int) $count;
+        }
+
+        if (! is_int($count) || $count < 0 || $count > 999999999) {
+            throw new InvalidArgumentException('Enter a whole SMS count from 0 to 999999999.');
+        }
+
+        return $count;
+    }
+
+    /**
+     * Days from today until end_date. Today is 0. A past date is negative. Null when the shop has no end date.
+     */
+    public function availableDays(): ?int
+    {
+        if ($this->end_date === null) {
+            return null;
+        }
+
+        return (int) today()->diffInDays($this->end_date->copy()->startOfDay(), absolute: false);
     }
 
     /**

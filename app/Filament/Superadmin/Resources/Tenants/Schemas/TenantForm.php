@@ -29,7 +29,16 @@ class TenantForm
                             ->columnSpanFull(),
                         DatePicker::make('end_date')
                             ->label('Subscription end date')
+                            ->default(today())
                             ->native(false),
+                        TextInput::make('sms_count')
+                            ->label('SMS count')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(999999999)
+                            ->default(0)
+                            ->required(),
                     ]),
                 Section::make('Shop login')
                     ->description('This user signs in at /user to run the POS.')
@@ -63,6 +72,15 @@ class TenantForm
                             ->label('Phone')
                             ->tel()
                             ->maxLength(255),
+                        TextInput::make('whatsapp_number')
+                            ->label('WhatsApp number')
+                            ->tel()
+                            ->maxLength(32),
+                        Textarea::make('note')
+                            ->label('Note')
+                            ->rows(3)
+                            ->maxLength(1000)
+                            ->columnSpanFull(),
                         Textarea::make('address')
                             ->rows(3)
                             ->columnSpanFull(),

@@ -29,7 +29,7 @@ class TenantResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('shopUser');
+        return parent::getEloquentQuery()->with(['shopUser', 'tenantInfo', 'setting']);
     }
 
     public static function form(Schema $schema): Schema
