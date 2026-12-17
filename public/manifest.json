@@ -1,0 +1,16 @@
+{
+    "name": "POS",
+    "short_name": "POS",
+    "background_color": "#ffffff",
+    "display": "standalone",
+    "description": "StoraBD point of sale.",
+    "theme_color": "#3b4a75",
+    "start_url": "/user",
+    "icons": [
+        {
+            "src": "logo.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}
