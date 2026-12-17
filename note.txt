@@ -2,3 +2,5 @@ AddType image/webp .webp
 
 php artisan shield:generate --all --panel=user
 php artisan db:seed --class=TenantShieldRolesSeeder
+
+composer install --no-dev --optimize-autoloader

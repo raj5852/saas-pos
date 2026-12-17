@@ -142,7 +142,7 @@ test('quantity above available stock stays as entered and is refused', function 
         ->and($page->lines[0]['qty_main'])->toBe(6);
 });
 
-test('pos selects the default customer and lists every customer', function () {
+test('pos selects the walk-in customer and leaves that customer out of search', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
 
@@ -154,7 +154,7 @@ test('pos selects the default customer and lists every customer', function () {
         'tenant_id' => $tenant->id,
     ]);
 
-    Customer::query()->create([
+    $rahim = Customer::query()->create([
         'name' => 'Rahim Store',
         'is_default' => false,
         'tenant_id' => $tenant->id,
@@ -165,8 +165,9 @@ test('pos selects the default customer and lists every customer', function () {
 
     expect($page->customer_id)->toBe($default->id)
         ->and($page->selectedCustomerName)->toBe('Walk-in customer')
-        ->and($page->searchCustomers(null))->toHaveCount(2)
-        ->and($page->searchCustomers('Rahim')[0]['label'])->toBe('Rahim Store');
+        ->and($page->searchCustomers(null))->toBe([$rahim->id => 'Rahim Store'])
+        ->and($page->searchCustomers('Walk'))->toBe([])
+        ->and($page->searchCustomers('Rahim'))->toBe([$rahim->id => 'Rahim Store']);
 });
 
 test('saving a customer from pos selects the new customer', function () {

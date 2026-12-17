@@ -12,7 +12,6 @@
         barcode: $wire.$entangle('barcodeInput', true),
         cartTotal: '0.00',
         init() {
-            this.customerQuery = $wire.selectedCustomerName || ''
             this.syncCartTotal()
             this.$watch('lines', () => this.syncCartTotal())
         },
@@ -111,19 +110,38 @@
         productQuery: '',
         productResults: [],
         productSearchOpen: false,
+        productLoading: false,
+        productSearchToken: 0,
         searchProducts() {
             const query = this.productQuery.trim()
+            const token = ++this.productSearchToken
 
             if (query === '') {
+                this.productLoading = false
                 this.productResults = []
                 this.productSearchOpen = false
 
                 return
             }
 
+            this.productLoading = true
+            this.productSearchOpen = true
+
             $wire.searchProducts(query).then((results) => {
+                if (token !== this.productSearchToken) {
+                    return
+                }
+
                 this.productResults = Array.isArray(results) ? results : []
+                this.productLoading = false
                 this.productSearchOpen = this.productResults.length > 0
+            }).catch(() => {
+                if (token !== this.productSearchToken) {
+                    return
+                }
+
+                this.productLoading = false
+                this.productSearchOpen = false
             })
         },
         selectProduct(productId) {
@@ -131,31 +149,10 @@
             this.productQuery = ''
             this.productResults = []
             this.productSearchOpen = false
-        },
-        customerQuery: '',
-        customerResults: [],
-        customerSearchOpen: false,
-        openCustomers() {
-            $wire.searchCustomers('').then((results) => {
-                this.customerResults = Array.isArray(results) ? results : []
-                this.customerSearchOpen = this.customerResults.length > 0
-            })
-        },
-        searchCustomers() {
-            $wire.searchCustomers(this.customerQuery).then((results) => {
-                this.customerResults = Array.isArray(results) ? results : []
-                this.customerSearchOpen = this.customerResults.length > 0
-            })
-        },
-        selectCustomer(customer) {
-            this.customerQuery = customer.label
-            this.customerSearchOpen = false
-            $wire.set('customer_id', Number(customer.id))
-            $wire.set('selectedCustomerName', customer.label)
+            this.productLoading = false
         },
     }"
     x-init="$nextTick(() => $refs.barcodeScan?.focus())"
-    x-on:pos-customer-selected.window="customerQuery = $event.detail.name; customerSearchOpen = false"
 >
     <div class="space-y-3 lg:col-span-7">
         <section
@@ -182,26 +179,45 @@
             <div class="relative" x-on:click.outside="productSearchOpen = false">
                 <input
                     type="text"
-                    class="{{ $inputClass }}"
+                    class="{{ $inputClass }} pr-10"
                     placeholder="{{ __('Start to write product name...') }}"
                     autocomplete="off"
                     role="combobox"
                     aria-autocomplete="list"
                     :aria-expanded="productSearchOpen"
+                    :aria-busy="productLoading"
                     x-model="productQuery"
                     x-on:input.debounce.250ms="searchProducts()"
-                    x-on:focus="productSearchOpen = productResults.length > 0"
+                    x-on:focus="productSearchOpen = productResults.length > 0 || productLoading"
                     x-on:keydown.escape="productSearchOpen = false"
-                    x-on:keydown.enter.prevent="productResults[0] && selectProduct(productResults[0].id)"
+                    x-on:keydown.enter.prevent="! productLoading && productResults[0] && selectProduct(productResults[0].id)"
                 />
+                <span
+                    x-show="productLoading"
+                    x-cloak
+                    class="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-center text-brand"
+                    aria-hidden="true"
+                >
+                    <svg class="size-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                </span>
                 <ul
                     x-show="productSearchOpen"
                     x-cloak
                     class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-gray-900"
                     role="listbox"
                 >
+                    <li
+                        x-show="productLoading"
+                        x-cloak
+                        class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400"
+                    >
+                        {{ __('Searching…') }}
+                    </li>
                     <template x-for="item in productResults" :key="item.id">
-                        <li>
+                        <li x-show="! productLoading">
                             <button
                                 type="button"
                                 class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-brand/10 dark:text-white"
@@ -220,44 +236,13 @@
                 wire:model="sale_date"
             />
 
-            <div class="flex gap-2">
-                <div class="relative min-w-0 flex-1" x-on:click.outside="customerSearchOpen = false">
-                    <input
-                        type="text"
-                        class="{{ $inputClass }}"
-                        placeholder="{{ __('Search customer...') }}"
-                        autocomplete="off"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        :aria-expanded="customerSearchOpen"
-                        x-model="customerQuery"
-                        x-on:focus="openCustomers()"
-                        x-on:input.debounce.250ms="searchCustomers()"
-                        x-on:keydown.escape="customerSearchOpen = false"
-                        x-on:keydown.enter.prevent="customerResults[0] && selectCustomer(customerResults[0])"
-                    />
-                    <ul
-                        x-show="customerSearchOpen"
-                        x-cloak
-                        class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-gray-900"
-                        role="listbox"
-                    >
-                        <template x-for="customer in customerResults" :key="customer.id">
-                            <li>
-                                <button
-                                    type="button"
-                                    class="block w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-brand/10 dark:text-white"
-                                    role="option"
-                                    x-text="customer.label"
-                                    x-on:click="selectCustomer(customer)"
-                                ></button>
-                            </li>
-                        </template>
-                    </ul>
+            <div class="flex items-center gap-2">
+                <div class="min-w-0 flex-1">
+                    {{ $getChildSchema() }}
                 </div>
                 <button
                     type="button"
-                    class="shrink-0 rounded-md bg-brand px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                    class="inline-flex h-9 shrink-0 items-center rounded-lg bg-brand px-5 text-sm leading-6 font-semibold text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 dark:focus:ring-offset-gray-900"
                     wire:click="openCustomerModal"
                 >
                     {{ __('Add') }}

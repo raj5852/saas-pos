@@ -2,6 +2,10 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Resources\Brands\Schemas\BrandForm;
+use App\Filament\Resources\Categories\Schemas\CategoryForm;
+use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Unit;
@@ -62,13 +66,31 @@ class ProductForm
                             ->searchable()
                             ->preload()
                             ->columnSpanFull()
-                            ->required(),
+                            ->required()
+                            ->createOptionForm(fn (Schema $schema): Schema => CategoryForm::configure($schema))
+                            ->createOptionAction(
+                                fn (Action $action): Action => $action
+                                    ->label(__('Add Category'))
+                                    ->icon(Heroicon::OutlinedPlus)
+                                    ->button()
+                                    ->authorize(fn (): bool => (bool) auth()->user()?->can('create', Category::class))
+                                    ->modalHeading(__('Add Category')),
+                            ),
                         Select::make('brand_id')
                             ->label(__('Brand'))
                             ->relationship('brand', 'name')
                             ->searchable()
                             ->columnSpanFull()
-                            ->preload(),
+                            ->preload()
+                            ->createOptionForm(fn (Schema $schema): Schema => BrandForm::configure($schema))
+                            ->createOptionAction(
+                                fn (Action $action): Action => $action
+                                    ->label(__('Add Brand'))
+                                    ->icon(Heroicon::OutlinedPlus)
+                                    ->button()
+                                    ->authorize(fn (): bool => (bool) auth()->user()?->can('create', Brand::class))
+                                    ->modalHeading(__('Add Brand')),
+                            ),
                         Textarea::make('product_details')
                             ->rows(3)
                             ->maxLength(2000)

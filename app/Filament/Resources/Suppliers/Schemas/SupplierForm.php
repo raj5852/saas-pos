@@ -11,15 +11,21 @@ use Filament\Support\Icons\Heroicon;
 
 class SupplierForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, bool $compact = false): Schema
     {
         return $schema
             ->components([
                 Section::make(__('Supplier'))
                     ->description(__('Name and how to reach this supplier.'))
                     ->icon(Heroicon::OutlinedUser)
-                    ->columns(2)
-                    ->columnSpan(fn (string $operation): array|int => $operation === 'edit' ? ['default' => 'full'] : 1)
+                    ->columns($compact ? 1 : 2)
+                    ->columnSpan(function (?string $operation) use ($compact): array|int|string {
+                        if ($compact) {
+                            return 'full';
+                        }
+
+                        return $operation === 'edit' ? ['default' => 'full'] : 1;
+                    })
                     ->schema([
                         TextInput::make('name')
                             ->required()
@@ -33,16 +39,18 @@ class SupplierForm
                             ->label(__('Phone'))
                             ->tel()
                             ->maxLength(255),
-                        Textarea::make('address')
-                            ->rows(3)
-                            ->columnSpanFull(),
-                        Textarea::make('note')
-                            ->rows(3)
-                            ->columnSpanFull(),
+                        ...($compact ? [] : [
+                            Textarea::make('address')
+                                ->rows(3)
+                                ->columnSpanFull(),
+                            Textarea::make('note')
+                                ->rows(3)
+                                ->columnSpanFull(),
+                        ]),
                     ]),
                 Section::make(__('Opening balances'))
                     ->icon(Heroicon::OutlinedBanknotes)
-                    ->columns(2)
+                    ->columns($compact ? 1 : 2)
                     ->schema([
                         TextInput::make('opening_payable')
                             ->label(__('Opening payable'))

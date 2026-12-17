@@ -247,7 +247,10 @@ test('the pos page limits quantity and payment amounts', function () {
     $this->get(Pos::getUrl())
         ->assertOk()
         ->assertSee('max="999999"', false)
-        ->assertSee('max="9999999999.99"', false);
+        ->assertSee('max="9999999999.99"', false)
+        ->assertSee('Search customer...', false)
+        ->assertSee('Searching…', false)
+        ->assertDontSee('searchCustomers', false);
 });
 
 test('a pos quantity of zero stays zero and is not sold', function () {

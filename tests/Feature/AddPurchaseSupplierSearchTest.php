@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\SupplierLedgerType;
 use App\Filament\Pages\AddPurchase;
 use App\Models\Category;
 use App\Models\Product;
@@ -76,4 +77,95 @@ test('product search returns at most fifty results and matches name or code', fu
 
     expect(AddPurchase::searchProducts('Unique'))
         ->not->toBeEmpty();
+});
+
+test('add purchase shows an add supplier button for the shop owner', function () {
+    Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+    ]);
+    $owner = User::query()->where('email', 'karim@shop.test')->first();
+
+    $this->actingAs($owner)
+        ->get(AddPurchase::getUrl())
+        ->assertOk()
+        ->assertSee('Add Supplier');
+});
+
+test('creating a supplier from add purchase stores a net payable and no advance', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = AddPurchase::createSupplier([
+        'name' => 'ABC Traders',
+        'email' => 'abc@example.com',
+        'phone' => '01711000000',
+        'address' => 'Dhaka',
+        'note' => 'Opening bill',
+        'opening_receivable' => 250,
+        'opening_payable' => 1000,
+    ]);
+
+    $ledger = $supplier->ledgers()->first();
+    $page = new AddPurchase;
+    $page->supplier_id = $supplier->id;
+
+    expect($supplier->wallet_balance)->toBe('-750.00')
+        ->and($supplier->is_default)->toBeFalse()
+        ->and($supplier->uuid)->not->toBeEmpty()
+        ->and($supplier->tenant_id)->toBe($tenant->id)
+        ->and($supplier->ledgers()->count())->toBe(1)
+        ->and($ledger->type)->toBe(SupplierLedgerType::Opening)
+        ->and($ledger->credit)->toBe('750.00')
+        ->and($ledger->debit)->toBe('0.00')
+        ->and($ledger->balance)->toBe('750.00')
+        ->and($page->supplierAdvance())->toBe(0.0);
+});
+
+test('creating a supplier from add purchase stores a net receivable as advance', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = AddPurchase::createSupplier([
+        'name' => 'Fresh Farm',
+        'opening_receivable' => 250,
+        'opening_payable' => 0,
+    ]);
+
+    $ledger = $supplier->ledgers()->first();
+    $page = new AddPurchase;
+    $page->supplier_id = $supplier->id;
+
+    expect($supplier->wallet_balance)->toBe('250.00')
+        ->and($supplier->ledgers()->count())->toBe(1)
+        ->and($ledger->type)->toBe(SupplierLedgerType::Opening)
+        ->and($ledger->debit)->toBe('250.00')
+        ->and($ledger->credit)->toBe('0.00')
+        ->and($ledger->balance)->toBe('-250.00')
+        ->and($page->supplierAdvance())->toBe(250.0);
+});
+
+test('creating a supplier from add purchase with a zero opening balance writes no ledger', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = AddPurchase::createSupplier([
+        'name' => 'Zero Balance Supply',
+        'opening_receivable' => 0,
+        'opening_payable' => 0,
+    ]);
+
+    $page = new AddPurchase;
+    $page->supplier_id = $supplier->id;
+
+    expect($supplier->wallet_balance)->toBe('0.00')
+        ->and($supplier->ledgers()->count())->toBe(0)
+        ->and($page->supplierAdvance())->toBe(0.0);
 });

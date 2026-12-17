@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\TranslatesNavigation;
+use App\Filament\Resources\Suppliers\Schemas\SupplierForm;
 use App\Models\Account;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -11,6 +12,7 @@ use App\Services\StockInTextConverter;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use DateTimeImmutable;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -21,9 +23,11 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 /**
  * @property-read Schema $form
  */
@@ -770,6 +774,31 @@ class AddPurchase extends Page
     }
 
     /**
+     * @param  array<string, mixed>  $raw
+     */
+    public static function createSupplier(array $raw): Supplier
+    {
+        return DB::transaction(function () use ($raw): Supplier {
+            $supplier = Supplier::query()->create([
+                'name' => $raw['name'],
+                'email' => filled($raw['email'] ?? null) ? $raw['email'] : null,
+                'phone' => filled($raw['phone'] ?? null) ? $raw['phone'] : null,
+                'address' => filled($raw['address'] ?? null) ? $raw['address'] : null,
+                'note' => filled($raw['note'] ?? null) ? $raw['note'] : null,
+                'wallet_balance' => Supplier::walletBalance(
+                    (float) ($raw['opening_receivable'] ?? 0),
+                    (float) ($raw['opening_payable'] ?? 0),
+                ),
+                'is_default' => false,
+            ]);
+
+            $supplier->recordOpeningLedger();
+
+            return $supplier;
+        });
+    }
+
+    /**
      * @return array<int, string>
      */
     public static function searchSuppliers(?string $search): array
@@ -856,9 +885,10 @@ class AddPurchase extends Page
                                         ->label(__('Supplier'))
                                         ->placeholder(__('Select supplier'))
                                         ->native(false)
+                                        ->required()
                                         ->columnSpan([
                                             'default' => 1,
-                                            'md' => 4,
+                                            'md' => 6,
                                         ])
                                         ->searchable()
                                         ->searchDebounce(300)
@@ -872,13 +902,26 @@ class AddPurchase extends Page
                                             fn ($value): ?string => filled($value)
                                                 ? Supplier::query()->find($value)?->name
                                                 : null,
+                                        )
+                                        ->createOptionForm(fn (Schema $schema): Schema => SupplierForm::configure($schema, compact: true))
+                                        ->createOptionUsing(function (Schema $schema): int {
+                                            return self::createSupplier($schema->getRawState())->getKey();
+                                        })
+                                        ->createOptionAction(
+                                            fn (Action $action): Action => $action
+                                                ->label(__('Add Supplier'))
+                                                ->icon(Heroicon::OutlinedPlus)
+                                                ->button()
+                                                ->authorize(fn (): bool => (bool) auth()->user()?->can('create', Supplier::class))
+                                                ->modalHeading(__('Add Supplier'))
+                                                ->modalWidth(Width::Medium),
                                         ),
                                     DatePicker::make('purchase_date')
                                         ->label(__('Purchase date'))
                                         ->native(false)
                                         ->columnSpan([
                                             'default' => 1,
-                                            'md' => 8,
+                                            'md' => 6,
                                         ]),
                                 ])
                                 ->columnSpanFull(),

@@ -16,8 +16,10 @@ use App\Services\SmsPartCounter;
 use App\Services\StockInTextConverter;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -140,28 +142,22 @@ class Pos extends Page
     }
 
     /**
-     * @return list<array{id: int, label: string}>
+     * @return array<int, string>
      */
-    public function searchCustomers(?string $search = null): array
+    public static function searchCustomers(?string $search = null): array
     {
         $search = trim((string) $search);
 
-        $customers = Customer::query()
+        return Customer::query()
+            ->excludingDefault()
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
 
                 $query->where('name', 'like', "%{$escaped}%");
             })
-            ->orderByDesc('is_default')
             ->orderBy('name')
             ->limit(20)
-            ->get();
-
-        return $customers
-            ->map(fn (Customer $customer): array => [
-                'id' => $customer->id,
-                'label' => $customer->name,
-            ])
+            ->pluck('name', 'id')
             ->all();
     }
 
@@ -218,8 +214,6 @@ class Pos extends Page
         $this->selectedCustomerName = $customer->name;
         $this->showCustomerModal = false;
         $this->resetCustomerForm();
-
-        $this->dispatch('pos-customer-selected', name: $customer->name);
     }
 
     private function resetCustomerForm(): void
@@ -1137,6 +1131,37 @@ class Pos extends Page
         return $schema
             ->components([
                 View::make('filament.pages.pos')
+                    ->schema([
+                        Select::make('customer_id')
+                            ->hiddenLabel()
+                            ->placeholder(__('Search customer...'))
+                            ->native(false)
+                            ->searchable()
+                            ->searchDebounce(300)
+                            ->options(fn (): array => self::searchCustomers(null))
+                            ->optionsLimit(20)
+                            ->searchPrompt(__('Type to search customers…'))
+                            ->getSearchResultsUsing(
+                                fn (?string $search): array => self::searchCustomers($search),
+                            )
+                            ->getOptionLabelUsing(
+                                fn ($value): ?string => filled($value)
+                                    ? Customer::query()->find($value)?->name
+                                    : null,
+                            )
+                            ->live()
+                            ->afterStateUpdated(function ($state, Set $set): void {
+                                if (blank($state)) {
+                                    $default = Customer::query()->where('is_default', true)->first();
+                                    $set('customer_id', $default?->id);
+                                    $this->selectedCustomerName = $default?->name ?? '';
+
+                                    return;
+                                }
+
+                                $this->selectedCustomerName = (string) (Customer::query()->whereKey($state)->value('name') ?? '');
+                            }),
+                    ])
                     ->columnSpanFull(),
             ]);
     }
