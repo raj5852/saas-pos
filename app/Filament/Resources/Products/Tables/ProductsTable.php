@@ -63,6 +63,7 @@ class ProductsTable
                     ->limit(40)
                     ->wrap(),
             ])
+            ->defaultSort('id', 'desc')
             ->filters([
                 self::textContainsFilter('product_code', 'Product code'),
                 self::textContainsFilter('product_name', 'Product name'),
