@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\Sales;
 use App\Models\Category;
 use App\Models\Customer;
@@ -9,7 +10,9 @@ use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -136,6 +139,7 @@ test('sales lists the shop orders and hides other shops', function () {
         ->assertSee('End date')
         ->assertSee('Select customer')
         ->assertSee('Select product')
+        ->assertSee('Export PDF')
         ->assertSee('Karim Mia')
         ->assertSee('filters%5Binvoice_no%5D%5Binvoice_no%5D=12', false)
         ->assertSee('filters%5Binvoice_no%5D%5Binvoice_no%5D=8', false)
@@ -326,6 +330,59 @@ test('the sales summary shows today and the shop total in a row', function () {
         ->assertSee('200.00')
         ->assertSee('80.00')
         ->assertSee('600.00');
+});
+
+test('sales export uses the sales on the current table page', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+
+    foreach (range(1, 12) as $invoiceNo) {
+        Order::query()->create([
+            'date' => sprintf('2026-01-%02d', $invoiceNo),
+            'customer_id' => $customer->id,
+            'invoice_no' => $invoiceNo,
+            'receivable' => 10,
+            'paid' => 10,
+            'due' => 0,
+            'purchase_cost' => 5,
+            'profit' => 5,
+            'is_paid' => true,
+        ]);
+    }
+
+    $firstPage = Livewire::test(Sales::class);
+    $firstPageExport = collect($firstPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($firstPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($firstPageExport->getRecords()->pluck('invoice_no')->all())->toBe([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+
+    $secondPage = Livewire::test(Sales::class)
+        ->call('gotoPage', 2);
+    $secondPageExport = collect($secondPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($secondPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($secondPageExport->getRecords()->pluck('invoice_no')->all())->toBe([2, 1]);
+
+    $download = Livewire::test(Sales::class)
+        ->call('gotoPage', 2)
+        ->callAction(TestAction::make('export')->table(), [
+            'file_name' => 'sales',
+            'format' => 'csv',
+            'page_orientation' => 'landscape',
+            'filter_columns' => ['invoice_no'],
+            'additional_columns' => [],
+        ])
+        ->assertFileDownloaded();
+
+    $csv = base64_decode((string) data_get($download->effects, 'download.content'));
+
+    expect($csv)->toBe("\u{FEFF}\"Invoice No.\"\n2\n1\n");
 });
 
 test('a guest is sent to the panel login from sales', function () {

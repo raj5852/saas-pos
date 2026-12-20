@@ -86,6 +86,10 @@ test('the shop header saves the panel color without changing the language', func
 
     expect($setting->primary_color)->toBe(PanelColor::Blue)
         ->and($setting->locale)->toBe(ShopLocale::Bangla);
+
+    $this->get('/user')
+        ->assertOk()
+        ->assertSee('--primary-500:oklch(0.623 0.214 259.815)', false);
 });
 
 test('an unknown panel color is rejected', function () {

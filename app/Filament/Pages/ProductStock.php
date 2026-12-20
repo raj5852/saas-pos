@@ -2,10 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Products\Tables\ProductStockTable;
 use App\Models\Product;
 use BackedEnum;
+use Barryvdh\DomPDF\PDF;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -69,14 +71,25 @@ class ProductStock extends Page implements HasTable
     #[Unexposed]
     public function table(Table $table): Table
     {
-        return ProductStockTable::configure($table);
+        return ProductStockTable::configure($table)
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('stock')
+                    ->disableAdditionalColumns()
+                    ->defaultFormat('pdf')
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape'))
+                    ->disableTableColumns()
+                    ->withColumns(ProductStockTable::exportColumns()),
+            ]);
     }
 
     /**
      * @return Builder<Product>
      */
     #[Unexposed]
-    protected function getTableQuery(): Builder
+    public function getTableQuery(): Builder
     {
         return Product::query()
             ->with(['category', 'brand', 'inventory']);

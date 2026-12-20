@@ -99,9 +99,9 @@ class UserPanelProvider extends PanelProvider
                 PreventRequestForgery::class,
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
-                DispatchServingFilamentEvent::class,
                 ApplyTenantPrimaryColor::class,
                 ApplyTenantLocale::class,
+                DispatchServingFilamentEvent::class,
             ])
             ->sidebarCollapsibleOnDesktop()
             ->navigationGroups([
@@ -137,6 +137,7 @@ class UserPanelProvider extends PanelProvider
                 RedirectToAccessiblePage::class,
             ])
             ->persistentMiddleware([
+                ApplyTenantPrimaryColor::class,
                 RedirectIfSubscriptionExpired::class,
             ])
             ->renderHook(

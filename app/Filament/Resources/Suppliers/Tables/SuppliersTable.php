@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Suppliers\Tables;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\SupplierLedgers;
 use App\Models\Account;
 use App\Models\Setting;
 use App\Models\Supplier;
+use Barryvdh\DomPDF\PDF;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -68,11 +70,6 @@ class SuppliersTable
                     ->color(fn (Supplier $record): string => $record->totalDueColor())
                     ->summarize(self::totalDueSummary()),
             ])
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                ->excludingDefault()
-                ->withSum('purchases as purchase_payable', 'payable')
-                ->withSum('purchases as purchase_paid', 'paid')
-                ->withSum('purchases as purchase_due', 'due'))
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('supplier')
@@ -96,6 +93,15 @@ class SuppliersTable
                         return $query->where('uuid', $uuid);
                     }),
             ], layout: FiltersLayout::AboveContent)
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('suppliers')
+                    ->disableAdditionalColumns()
+                    ->defaultFormat('pdf')
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape')),
+            ])
             ->recordActions([
                 ActionGroup::make([
                     Action::make('ledger')

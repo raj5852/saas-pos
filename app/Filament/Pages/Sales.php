@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Concerns\PaysSaleDue;
 use App\Filament\Resources\Customers\CustomerResource;
@@ -11,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
 use BackedEnum;
+use Barryvdh\DomPDF\PDF;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -240,6 +242,16 @@ class Sales extends Page implements HasTable
             ->filtersFormColumns(5)
             ->deferFilters(false)
             ->defaultSort('date', 'desc')
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('sales')
+                    ->disableAdditionalColumns()
+                    ->defaultFormat('pdf')
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape'))
+                    ->formatStates($this->salesExportFormatStates()),
+            ])
             ->toolbarActions([])
             ->recordActions([
                 ActionGroup::make([
@@ -367,6 +379,29 @@ class Sales extends Page implements HasTable
     }
 
     /**
+     * @return array<string, \Closure>
+     */
+    private function salesExportFormatStates(): array
+    {
+        return [
+            'items' => function (?Order $record): string {
+                if ($record === null) {
+                    return '';
+                }
+
+                return $record->details
+                    ->map(fn (OrderDetail $line): string => ($line->product?->product_name ?? __('Item')).' * '.$line->qty_in_text)
+                    ->implode('; ');
+            },
+            'is_paid' => fn (?Order $record): string => match (true) {
+                $record === null => '',
+                $record->is_paid => __('Paid'),
+                default => __('Due'),
+            },
+        ];
+    }
+
+    /**
      * @return array<int|string, string>
      */
     private function productOptions(?string $search = null): array
@@ -401,7 +436,7 @@ class Sales extends Page implements HasTable
      * @return Builder<Order>
      */
     #[Unexposed]
-    protected function getTableQuery(): Builder
+    public function getTableQuery(): Builder
     {
         return Order::query()
             ->with(['customer', 'details.product']);

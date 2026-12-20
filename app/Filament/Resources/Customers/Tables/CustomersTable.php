@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Customers\Tables;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\CustomerLedgers;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\Setting;
+use Barryvdh\DomPDF\PDF;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -68,11 +70,6 @@ class CustomersTable
                     ->color(fn (Customer $record): string => $record->totalDueColor())
                     ->summarize(self::totalDueSummary()),
             ])
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                ->excludingDefault()
-                ->withSum('orders as sale_receivable', 'receivable')
-                ->withSum('orders as sale_paid', 'paid')
-                ->withSum('orders as sale_due', 'due'))
             ->defaultSort('created_at')
             ->filters([
                 SelectFilter::make('customer')
@@ -96,7 +93,15 @@ class CustomersTable
                         return $query->where('uuid', $uuid);
                     }),
             ], layout: FiltersLayout::AboveContent)
-
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('customers')
+                    ->disableAdditionalColumns()
+                    ->defaultFormat('pdf')
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape')),
+            ])
             ->recordActions([
                 ActionGroup::make([
                     Action::make('ledger')

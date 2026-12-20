@@ -2,14 +2,17 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Pages\Concerns\PaysPurchaseDue;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Filament\Resources\Suppliers\Tables\SupplierLedgerTable;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\PurchaseDetail;
 use App\Models\Supplier;
 use BackedEnum;
+use Barryvdh\DomPDF\PDF;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -205,6 +208,16 @@ class ManagePurchases extends Page implements HasTable
             ->filtersFormColumns(5)
             ->deferFilters(false)
             ->defaultSort('date', 'desc')
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('purchases')
+                    ->disableAdditionalColumns()
+                    ->defaultFormat('pdf')
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape'))
+                    ->formatStates($this->purchasesExportFormatStates()),
+            ])
             ->toolbarActions([])
             ->recordActions([
                 ActionGroup::make([
@@ -317,6 +330,24 @@ class ManagePurchases extends Page implements HasTable
     }
 
     /**
+     * @return array<string, \Closure>
+     */
+    private function purchasesExportFormatStates(): array
+    {
+        return [
+            'details.product.product_name' => function (?Purchase $record): string {
+                if ($record === null) {
+                    return '';
+                }
+
+                return $record->details
+                    ->map(fn (PurchaseDetail $line): string => ($line->product?->product_name ?? __('Item')).' * '.$line->qty_in_text)
+                    ->implode('; ');
+            },
+        ];
+    }
+
+    /**
      * @return array<int|string, string>
      */
     private function productOptions(?string $search = null): array
@@ -336,7 +367,7 @@ class ManagePurchases extends Page implements HasTable
      * @return Builder<Purchase>
      */
     #[Unexposed]
-    protected function getTableQuery(): Builder
+    public function getTableQuery(): Builder
     {
         return Purchase::query()
             ->with(['supplier', 'details.product']);

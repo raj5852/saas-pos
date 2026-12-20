@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\ManagePurchases;
 use App\Models\Category;
 use App\Models\Product;
@@ -9,7 +10,9 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -306,4 +309,57 @@ test('manage purchases sums payable paid and due for the filtered shop bills', f
 test('a guest is sent to the panel login from manage purchases', function () {
     $this->get(ManagePurchases::getUrl())
         ->assertRedirect(route('filament.user.auth.login'));
+});
+
+test('manage purchases export uses the purchases on the current table page', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = Supplier::query()->create(['name' => 'Rahim Traders']);
+
+    foreach (range(1, 12) as $billNo) {
+        Purchase::query()->create([
+            'date' => sprintf('2026-01-%02d', $billNo),
+            'supplier_id' => $supplier->id,
+            'bill_no' => $billNo,
+            'payable' => 10,
+            'paid' => 10,
+            'due' => 0,
+            'is_opening' => false,
+        ]);
+    }
+
+    config(['app.env' => 'local']);
+
+    $firstPage = Livewire::test(ManagePurchases::class);
+    $firstPageExport = collect($firstPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($firstPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($firstPageExport->getRecords()->pluck('bill_no')->all())->toBe([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+
+    $secondPage = Livewire::test(ManagePurchases::class)
+        ->call('gotoPage', 2);
+    $secondPageExport = collect($secondPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($secondPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($secondPageExport->getRecords()->pluck('bill_no')->all())->toBe([2, 1]);
+
+    $download = Livewire::test(ManagePurchases::class)
+        ->call('gotoPage', 2)
+        ->callAction(TestAction::make('export')->table(), [
+            'file_name' => 'purchases',
+            'format' => 'csv',
+            'page_orientation' => 'landscape',
+            'filter_columns' => ['bill_no'],
+            'additional_columns' => [],
+        ])
+        ->assertFileDownloaded();
+
+    $csv = base64_decode((string) data_get($download->effects, 'download.content'));
+
+    expect($csv)->toBe("\u{FEFF}\"Bill No\"\n2\n1\n");
 });

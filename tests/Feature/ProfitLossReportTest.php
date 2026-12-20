@@ -66,6 +66,7 @@ test('profit and loss report totals sales cost expenses and profit by month', fu
     $this->get(ProfitLossReport::getUrl())
         ->assertSuccessful()
         ->assertSee('Profit & Loss Report')
+        ->assertDontSee(__('Export PDF'), false)
         ->assertSee('August 2026');
 });
 

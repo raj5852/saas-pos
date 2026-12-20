@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class SupplierResource extends Resource
@@ -38,6 +39,15 @@ class SupplierResource extends Resource
     public static function table(Table $table): Table
     {
         return SuppliersTable::configure($table);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->excludingDefault()
+            ->withSum('purchases as purchase_payable', 'payable')
+            ->withSum('purchases as purchase_paid', 'paid')
+            ->withSum('purchases as purchase_due', 'due');
     }
 
     public static function getRelations(): array

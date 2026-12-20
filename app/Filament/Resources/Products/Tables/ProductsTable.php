@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Products\Tables;
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Models\Product;
+use Barryvdh\DomPDF\PDF;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -23,46 +25,64 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ProductsTable
 {
+    /**
+     * @return array<int, ImageColumn|TextColumn>
+     */
+    public static function columns(): array
+    {
+        return [
+            ImageColumn::make('product_image')
+                ->label(__('Image'))
+                ->disk('public')
+                ->defaultImageUrl('/images/404-product.jpg'),
+            ...self::exportColumns(),
+        ];
+    }
+
+    /**
+     * @return array<int, TextColumn>
+     */
+    public static function exportColumns(): array
+    {
+        return [
+            TextColumn::make('product_code')
+                ->label(__('Code'))
+                ->searchable()
+                ->sortable(),
+            TextColumn::make('product_name')
+                ->label(__('Name'))
+                ->wrap()
+                ->searchable()
+                ->sortable(),
+            TextColumn::make('category.name')
+                ->label(__('Category'))
+                ->searchable()
+                ->sortable(),
+            TextColumn::make('brand.name')
+                ->label(__('Brand'))
+                ->placeholder('—')
+                ->searchable()
+                ->sortable(),
+            TextColumn::make('sale_price')
+                ->label(__('Price'))
+                ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
+                ->sortable(),
+            TextColumn::make('purchase_cost')
+                ->label(__('Cost'))
+                ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
+                ->sortable(),
+            TextColumn::make('product_details')
+                ->label(__('Details'))
+                ->placeholder('—')
+                ->limit(40)
+                ->wrap(),
+        ];
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
-            ->columns([
-                ImageColumn::make('product_image')
-                    ->label(__('Image'))
-                    ->disk('public')
-                    ->defaultImageUrl('/images/404-product.jpg'),
-                TextColumn::make('product_code')
-                    ->label(__('Code'))
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('product_name')
-                    ->label(__('Name'))
-                    ->wrap()
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('category.name')
-                    ->label(__('Category'))
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('brand.name')
-                    ->label(__('Brand'))
-                    ->placeholder('—')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('sale_price')
-                    ->label(__('Price'))
-                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->sortable(),
-                TextColumn::make('purchase_cost')
-                    ->label(__('Cost'))
-                    ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
-                    ->sortable(),
-                TextColumn::make('product_details')
-                    ->label(__('Details'))
-                    ->placeholder('—')
-                    ->limit(40)
-                    ->wrap(),
-            ])
+            ->columns(self::columns())
             ->defaultSort('id', 'desc')
             ->filters([
                 self::textContainsFilter('product_code', 'Product code'),
@@ -79,6 +99,17 @@ class ProductsTable
                     ->preload(),
                 self::textContainsFilter('product_details', 'Product details'),
             ], layout: FiltersLayout::AboveContent)
+            ->headerActions([
+                CurrentPageFilamentExportHeaderAction::make('export')
+                    ->label(__('Export PDF'))
+                    ->fileName('products')
+                    ->defaultFormat('pdf')
+                    ->disableAdditionalColumns()
+                    ->defaultPageOrientation('landscape')
+                    ->modifyPdfWriter(fn (PDF $writer): PDF => $writer->setPaper('a4', 'landscape'))
+                    ->disableTableColumns()
+                    ->withColumns(self::exportColumns()),
+            ])
             ->recordActions([
                 Action::make('view')
                     ->label(__('View'))

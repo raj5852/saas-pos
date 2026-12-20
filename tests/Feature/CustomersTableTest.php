@@ -1,11 +1,15 @@
 <?php
 
+use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Resources\Customers\CustomerResource;
+use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -145,5 +149,75 @@ test('the customers table lists every customer in the shop when no customer is s
         ->assertOk()
         ->assertSee('Karim Mia')
         ->assertSee('Rahim Store')
+        ->assertSee('Export PDF')
         ->assertDontSee('Hidden Customer');
+});
+
+test('customers export uses the customers on the current table page', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    Customer::query()->create([
+        'name' => 'Walk-in',
+        'is_default' => true,
+    ]);
+
+    foreach (range(1, 12) as $index) {
+        $customer = Customer::query()->create([
+            'name' => sprintf('Customer %02d', $index),
+        ]);
+
+        $customer->forceFill([
+            'created_at' => sprintf('2026-01-%02d 00:00:00', $index),
+        ])->save();
+    }
+
+    $firstPage = Livewire::test(ListCustomers::class);
+    $firstPageExport = collect($firstPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($firstPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($firstPageExport->getRecords()->pluck('name')->all())->toBe([
+            'Customer 01',
+            'Customer 02',
+            'Customer 03',
+            'Customer 04',
+            'Customer 05',
+            'Customer 06',
+            'Customer 07',
+            'Customer 08',
+            'Customer 09',
+            'Customer 10',
+        ]);
+
+    $secondPage = Livewire::test(ListCustomers::class)
+        ->call('gotoPage', 2);
+    $secondPageExport = collect($secondPage->instance()->getTable()->getHeaderActions())
+        ->first(fn (mixed $action): bool => $action instanceof CurrentPageFilamentExportHeaderAction);
+
+    expect($secondPageExport)->toBeInstanceOf(CurrentPageFilamentExportHeaderAction::class)
+        ->and($secondPageExport->getRecords()->pluck('name')->all())->toBe([
+            'Customer 11',
+            'Customer 12',
+        ]);
+
+    $download = Livewire::test(ListCustomers::class)
+        ->call('gotoPage', 2)
+        ->callAction(TestAction::make('export')->table(), [
+            'file_name' => 'customers',
+            'format' => 'csv',
+            'page_orientation' => 'landscape',
+            'filter_columns' => ['name'],
+            'additional_columns' => [],
+        ])
+        ->assertFileDownloaded();
+
+    $csv = base64_decode((string) data_get($download->effects, 'download.content'));
+
+    expect($csv)->toContain('Customer 11')
+        ->and($csv)->toContain('Customer 12')
+        ->and($csv)->not->toContain('Customer 10')
+        ->and($csv)->not->toContain('Walk-in');
 });

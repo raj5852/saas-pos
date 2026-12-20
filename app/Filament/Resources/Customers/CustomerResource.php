@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class CustomerResource extends Resource
@@ -38,6 +39,15 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return CustomersTable::configure($table);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->excludingDefault()
+            ->withSum('orders as sale_receivable', 'receivable')
+            ->withSum('orders as sale_paid', 'paid')
+            ->withSum('orders as sale_due', 'due');
     }
 
     public static function getRelations(): array
