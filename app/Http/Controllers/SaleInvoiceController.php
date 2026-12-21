@@ -18,7 +18,7 @@ class SaleInvoiceController extends Controller
 {
     public function __invoke(Order $order): View
     {
-        $order->load(['customer', 'details.product']);
+        $order->load(['customer', 'details.product', 'details.imeis']);
 
         $setting = Setting::current();
         $logoType = $setting->invoice_logo_type ?? InvoiceLogoType::Both;
@@ -36,6 +36,11 @@ class SaleInvoiceController extends Controller
                 'unit' => '',
                 'rate' => (float) $detail->price,
                 'amount' => (float) $detail->net_amount,
+                'imeis' => $detail->imeis
+                    ->where('is_sold', true)
+                    ->pluck('imei')
+                    ->values()
+                    ->all(),
             ])
             ->all();
 

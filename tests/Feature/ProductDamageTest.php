@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Damage;
+use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use App\Models\Supplier;
@@ -11,6 +15,8 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\ProductDamageRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
+use RuntimeException;
 
 uses(RefreshDatabase::class);
 
@@ -256,3 +262,202 @@ test('damage allocates fifo across purchase detail lines', function () {
         ->and($details[2]->available_main_sub_qty)->toBe($perBatch)
         ->and((int) ($details[2]->damage_main_sub_qty ?? 0))->toBe(0);
 });
+
+test('damaging two unsold imeis lowers stock and marks those rows damaged', function () {
+    [$product, $account] = damageImeiFixture($this);
+
+    $damage = app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 2,
+        'sub_unit_qty' => null,
+        'main_sub_qty' => 2,
+        'main_sub_qty_in_text' => '2 Pices',
+        'date' => now()->toDateString(),
+        'note' => 'Cracked',
+        'imeis' => ['111111111111111', '222222222222222'],
+    ]);
+
+    $first = ProductImei::query()->where('imei', '111111111111111')->first();
+    $second = ProductImei::query()->where('imei', '222222222222222')->first();
+
+    expect($damage->imeis)->toBe(['111111111111111', '222222222222222'])
+        ->and($first?->damage_id)->toBe($damage->id)
+        ->and($second?->damage_id)->toBe($damage->id)
+        ->and($product->inventory()->first()?->available_stock)->toBe(0)
+        ->and($product->inventory()->first()?->damaged)->toBe(2)
+        ->and(ProductImei::query()->unsold()->where('product_id', $product->id)->count())->toBe(0);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia', 'wallet_balance' => 0]);
+
+    expect(fn () => Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 1,
+            'qty_in_text' => '1 Pices',
+            'price' => 15000,
+            'net_amount' => 15000,
+            'imeis' => ['111111111111111'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 15000]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    ))->toThrow(InvalidArgumentException::class, 'This IMEI is not in stock');
+});
+
+test('a sold unknown or other product imei is refused and writes no damage', function (string $imei) {
+    [$product] = damageImeiFixture($this);
+    $customer = Customer::query()->create(['name' => 'Karim Mia', 'wallet_balance' => 0]);
+    $account = Account::query()->where('name', 'Cash')->firstOrFail();
+
+    if ($imei === 'sold') {
+        Order::record(
+            customer: $customer,
+            date: now()->toDateString(),
+            lines: [[
+                'product_id' => $product->id,
+                'main_sub_qty' => 1,
+                'qty_in_text' => '1 Pices',
+                'price' => 15000,
+                'net_amount' => 15000,
+                'imeis' => ['111111111111111'],
+            ]],
+            payments: [['account_id' => $account->id, 'amount' => 15000]],
+            walletPaid: 0,
+            discount: null,
+            isFlatDiscount: null,
+            discountAmount: 0,
+            note: null,
+        );
+        $imei = '111111111111111';
+    }
+
+    expect(fn () => app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 1,
+        'sub_unit_qty' => null,
+        'main_sub_qty' => 1,
+        'main_sub_qty_in_text' => '1 Pices',
+        'date' => now()->toDateString(),
+        'note' => null,
+        'imeis' => [$imei],
+    ]))->toThrow(RuntimeException::class, 'This IMEI is not in stock');
+
+    expect(Damage::query()->count())->toBe(0)
+        ->and(ProductImei::query()->whereNotNull('damage_id')->count())->toBe(0);
+})->with([
+    'sold' => ['sold'],
+    'unknown' => ['999999999999999'],
+    'other product' => ['333333333333333'],
+]);
+
+test('deleting an imei damage restores stock and clears damage_id', function () {
+    [$product] = damageImeiFixture($this);
+
+    $damage = app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 2,
+        'sub_unit_qty' => null,
+        'main_sub_qty' => 2,
+        'main_sub_qty_in_text' => '2 Pices',
+        'date' => now()->toDateString(),
+        'note' => null,
+        'imeis' => ['111111111111111', '222222222222222'],
+    ]);
+
+    expect(app(ProductDamageRecorder::class)->deleteRecord($damage))->toBeTrue();
+
+    expect(ProductImei::query()->where('imei', '111111111111111')->value('damage_id'))->toBeNull()
+        ->and(ProductImei::query()->where('imei', '222222222222222')->value('damage_id'))->toBeNull()
+        ->and($product->inventory()->first()?->available_stock)->toBe(2)
+        ->and(ProductImei::query()->unsold()->where('product_id', $product->id)->count())->toBe(2);
+});
+
+test('a normal product damage writes no imei change', function () {
+    [$product] = createProductWithDualUnitInventory(38, [38]);
+
+    app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 1,
+        'sub_unit_qty' => 2,
+        'main_sub_qty' => 14,
+        'main_sub_qty_in_text' => '1 Dozon 2 Pices',
+        'date' => now()->toDateString(),
+        'note' => null,
+    ]);
+
+    expect(ProductImei::query()->count())->toBe(0)
+        ->and(Damage::query()->first()?->imeis)->toBeNull();
+});
+
+/**
+ * @return array{0: Product, 1: Account}
+ */
+function damageImeiFixture(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $supplier = Supplier::query()->create(['name' => 'Phone Supplier', 'wallet_balance' => 0]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 100000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(0, 0));
+    $other = Product::query()->create([
+        'product_name' => 'Nokia 105',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 2000,
+        'purchase_cost' => 1500,
+        'has_imei' => true,
+    ]);
+    $other->inventory()->create($other->openingInventoryAttributes(0, 0));
+
+    Purchase::record(
+        supplier: $supplier,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 2,
+            'qty_in_text' => '2 Pices',
+            'purchase_rate' => 10000,
+            'net_purchase_rate' => 20000,
+            'imeis' => ['111111111111111', '222222222222222'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 20000]],
+        walletPaid: 0,
+        note: null,
+    );
+    Purchase::record(
+        supplier: $supplier,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $other->id,
+            'quantity_in_sub_units' => 1,
+            'qty_in_text' => '1 Pices',
+            'purchase_rate' => 1500,
+            'net_purchase_rate' => 1500,
+            'imeis' => ['333333333333333'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 1500]],
+        walletPaid: 0,
+        note: null,
+    );
+
+    return [$product, $account];
+}

@@ -9,7 +9,11 @@ use App\Models\CustomerLedger;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
+use App\Models\ProductImei;
+use App\Models\Purchase;
+use App\Models\PurchaseDetail;
 use App\Models\Setting;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -234,6 +238,45 @@ test('a sale chalan uses the receipt layout when invoice design is pos printer',
         ->assertSee('8 Pices')
         ->assertDontSee('40.00')
         ->assertDontSee('min-h-[297mm]', false);
+});
+
+test('a sale invoice and chalan show the sold line imeis', function () {
+    $order = saleInvoice();
+    $detail = $order->details()->firstOrFail();
+    $purchase = Purchase::query()->create([
+        'date' => '2026-11-29',
+        'supplier_id' => Supplier::query()->create(['name' => 'Phone Supplier'])->id,
+        'bill_no' => 9,
+        'payable' => 0,
+        'paid' => 0,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $purchaseDetail = PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $detail->product_id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 20,
+        'net_purchase_rate' => 20,
+    ]);
+    ProductImei::query()->create([
+        'product_id' => $detail->product_id,
+        'imei' => '111111111111111',
+        'purchase_id' => $purchase->id,
+        'purchase_detail_id' => $purchaseDetail->id,
+        'is_sold' => true,
+        'order_id' => $order->id,
+        'order_detail_id' => $detail->id,
+    ]);
+
+    $this->get(route('sale-invoice.show', $order))
+        ->assertOk()
+        ->assertSee('111111111111111');
+
+    $this->get(route('sale-chalan.show', $order))
+        ->assertOk()
+        ->assertSee('111111111111111');
 });
 
 test('a sale chalan is hidden from another tenant', function () {

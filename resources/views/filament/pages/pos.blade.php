@@ -11,6 +11,14 @@
         lines: $wire.$entangle('lines', false),
         barcode: $wire.$entangle('barcodeInput', true),
         cartTotal: '0.00',
+        imeiDraft: {},
+        imeiError: {},
+        imeiMessages: {
+            tooLong: @js(__('IMEI must be 20 digits or fewer')),
+            duplicate: @js(__('This IMEI is already added')),
+            max: @js(__('A line can include at most 500 IMEIs')),
+            stock: @js(__('Sale quantity exceeds available stock.')),
+        },
         init() {
             this.syncCartTotal()
             this.$watch('lines', () => this.syncCartTotal())
@@ -33,7 +41,9 @@
         },
         lineSubTotal(line) {
             const rate = parseFloat(String(line?.rate ?? '')) || 0
-            const main = parseInt(String(line?.qty_main ?? 0), 10) || 0
+            const main = line?.has_imei
+                ? (Array.isArray(line.imeis) ? line.imeis.length : 0)
+                : (parseInt(String(line?.qty_main ?? 0), 10) || 0)
             const sub = parseInt(String(line?.qty_sub ?? 0), 10) || 0
 
             if (line?.has_sub_unit) {
@@ -54,7 +64,7 @@
                 .reduce((sum, line) => sum + parseFloat(this.lineSubTotal(line)), 0)
                 .toFixed(2)
         },
-        normalizeLine(index) {
+        normalizeLine(index, sync = true) {
             const line = this.lines[index]
 
             if (! line) {
@@ -67,7 +77,14 @@
                 line.rate = rate.toFixed(2)
             }
 
-            if (line.has_sub_unit) {
+            if (line.has_imei) {
+                if (! Array.isArray(line.imeis)) {
+                    line.imeis = []
+                }
+
+                line.qty_main = line.imeis.length
+                line.qty_sub = 0
+            } else if (line.has_sub_unit) {
                 const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
                 let main = parseInt(String(line.qty_main), 10) || 0
                 let sub = parseInt(String(line.qty_sub), 10) || 0
@@ -82,7 +99,95 @@
 
             line.sub_total = this.lineSubTotal(line)
             this.syncCartTotal()
-            $wire.syncLineTotals()
+
+            if (sync) {
+                $wire.syncLineTotals()
+            }
+        },
+        addImeis(index, raw) {
+            const line = this.lines[index]
+
+            if (! line?.has_imei) {
+                return
+            }
+
+            if (! Array.isArray(line.imeis)) {
+                line.imeis = []
+            }
+
+            const parts = String(raw ?? '').split(/[\s,]+/)
+            let error = ''
+            const stock = parseInt(String(line.available_stock ?? 0), 10) || 0
+
+            for (const part of parts) {
+                const digits = String(part).replace(/\D+/g, '')
+
+                if (digits === '') {
+                    continue
+                }
+
+                if (digits.length > 20) {
+                    error = this.imeiMessages.tooLong
+                    continue
+                }
+
+                if (line.imeis.includes(digits)) {
+                    error = this.imeiMessages.duplicate
+                    continue
+                }
+
+                if (line.imeis.length >= 500) {
+                    error = this.imeiMessages.max
+                    break
+                }
+
+                if (line.imeis.length >= stock) {
+                    error = this.imeiMessages.stock
+                    break
+                }
+
+                line.imeis.push(digits)
+            }
+
+            this.imeiError[index] = error
+            this.normalizeLine(index, false)
+        },
+        commitImeiDraft(index) {
+            const draft = String(this.imeiDraft[index] ?? '').trim()
+
+            if (draft === '') {
+                return
+            }
+
+            this.addImeis(index, draft)
+            this.imeiDraft[index] = ''
+        },
+        pasteImeis(index, event) {
+            const text = event.clipboardData?.getData('text') ?? ''
+            this.addImeis(index, text)
+            this.imeiDraft[index] = ''
+        },
+        removeImei(index, imei) {
+            const line = this.lines[index]
+
+            if (! line?.has_imei || ! Array.isArray(line.imeis)) {
+                return
+            }
+
+            line.imeis = line.imeis.filter((value) => value !== imei)
+            this.imeiError[index] = ''
+            this.normalizeLine(index, false)
+        },
+        focusImeiInput(index) {
+            if (index === null || index === undefined) {
+                return
+            }
+
+            this.$nextTick(() => {
+                const inputs = [...this.$root.querySelectorAll('[data-imei-input=' + index + ']')]
+                const visible = inputs.find((input) => input.offsetParent !== null)
+                visible?.focus()
+            })
         },
         refreshLineMoney(index) {
             const line = this.lines[index]
@@ -152,7 +257,7 @@
             this.productLoading = false
         },
     }"
-    x-init="$nextTick(() => $refs.barcodeScan?.focus())"
+    x-init="$nextTick(() => $refs.barcodeScan?.focus()); $watch('$wire.imeiFocusIndex', (index) => focusImeiInput(index))"
 >
     <div class="space-y-3 lg:col-span-7">
         <section
@@ -278,7 +383,10 @@
                                 </button>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
-                                <template x-if="line.has_sub_unit">
+                                <div class="col-span-2" x-show="line.has_imei" x-cloak>
+                                    @include('filament.pages.add-purchase-imei-tags')
+                                </div>
+                                <template x-if="line.has_sub_unit && ! line.has_imei">
                                     <div class="col-span-2 grid grid-cols-2 gap-2">
                                         <label class="block">
                                             <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
@@ -290,7 +398,7 @@
                                         </label>
                                     </div>
                                 </template>
-                                <template x-if="! line.has_sub_unit">
+                                <template x-if="! line.has_sub_unit && ! line.has_imei">
                                     <label class="col-span-2 block">
                                         <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
                                         <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />
@@ -314,7 +422,7 @@
                     <table class="w-full min-w-[36rem] table-fixed border-collapse text-sm">
                         <colgroup>
                             <col />
-                            <col class="w-[9.5rem]" />
+                            <col class="w-[14rem]" />
                             <col class="w-[6.5rem]" />
                             <col class="w-[6.5rem]" />
                             <col class="w-12" />
@@ -339,7 +447,10 @@
                                         <span class="break-words" x-text="lineLabel(line)"></span>
                                     </td>
                                     <td class="px-2 py-2 align-middle">
-                                        <template x-if="line.has_sub_unit">
+                                        <div x-show="line.has_imei" x-cloak>
+                                            @include('filament.pages.add-purchase-imei-tags')
+                                        </div>
+                                        <template x-if="line.has_sub_unit && ! line.has_imei">
                                             <div class="flex flex-nowrap items-end justify-center gap-1.5">
                                                 <label class="flex w-14 shrink-0 flex-col items-center gap-0.5">
                                                     <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
@@ -351,7 +462,7 @@
                                                 </label>
                                             </div>
                                         </template>
-                                        <template x-if="! line.has_sub_unit">
+                                        <template x-if="! line.has_sub_unit && ! line.has_imei">
                                             <label class="mx-auto flex w-16 flex-col items-center gap-0.5">
                                                 <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name || 'pc'"></span>
                                                 <input type="number" min="0" max="999999" step="1" class="{{ $cellInputClass }}" x-model.number="line.qty_main" x-on:input="refreshLineMoney(index)" x-on:blur="normalizeLine(index)" />

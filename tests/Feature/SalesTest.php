@@ -7,6 +7,11 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
+use App\Models\ProductImei;
+use App\Models\Purchase;
+use App\Models\PurchaseDetail;
+use App\Models\Setting;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -383,6 +388,139 @@ test('sales export uses the sales on the current table page', function () {
     $csv = base64_decode((string) data_get($download->effects, 'download.content'));
 
     expect($csv)->toBe("\u{FEFF}\"Invoice No.\"\n2\n1\n");
+});
+
+test('sales list hides the imei column and filter when imei is off', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(Sales::getUrl())
+        ->assertOk()
+        ->assertDontSee('fi-ta-header-cell-imeis.imei')
+        ->assertDontSee('tableFiltersForm.imei');
+});
+
+test('sales list shows and searches sale imeis', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+    Setting::current()->update(['has_imei' => true]);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $phone = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $case = Product::query()->create([
+        'product_name' => 'Phone Case',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 200,
+        'purchase_cost' => 80,
+    ]);
+    $phoneSale = Order::query()->create([
+        'date' => '2026-11-29',
+        'customer_id' => $customer->id,
+        'invoice_no' => 21,
+        'receivable' => 15000,
+        'paid' => 15000,
+        'due' => 0,
+        'purchase_cost' => 10000,
+        'profit' => 5000,
+        'is_paid' => true,
+    ]);
+    $phoneDetail = OrderDetail::query()->create([
+        'order_id' => $phoneSale->id,
+        'product_id' => $phone->id,
+        'main_sub_qty' => 1,
+        'qty_in_text' => '1 Pices',
+        'price' => 15000,
+        'net_amount' => 15000,
+    ]);
+    $caseSale = Order::query()->create([
+        'date' => '2026-11-28',
+        'customer_id' => $customer->id,
+        'invoice_no' => 22,
+        'receivable' => 200,
+        'paid' => 200,
+        'due' => 0,
+        'purchase_cost' => 80,
+        'profit' => 120,
+        'is_paid' => true,
+    ]);
+    OrderDetail::query()->create([
+        'order_id' => $caseSale->id,
+        'product_id' => $case->id,
+        'main_sub_qty' => 1,
+        'qty_in_text' => '1 Pices',
+        'price' => 200,
+        'net_amount' => 200,
+    ]);
+    $supplier = Supplier::query()->create(['name' => 'Phone Supplier']);
+    $purchase = Purchase::query()->create([
+        'date' => '2026-11-20',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 3,
+        'payable' => 10000,
+        'paid' => 10000,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $purchaseDetail = PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $phone->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 10000,
+        'net_purchase_rate' => 10000,
+    ]);
+    ProductImei::query()->create([
+        'product_id' => $phone->id,
+        'imei' => '111111111111111',
+        'purchase_id' => $purchase->id,
+        'purchase_detail_id' => $purchaseDetail->id,
+        'is_sold' => true,
+        'order_id' => $phoneSale->id,
+        'order_detail_id' => $phoneDetail->id,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(Sales::getUrl())
+        ->assertOk()
+        ->assertSee('IMEI')
+        ->assertSee('fi-ta-header-cell-imeis.imei')
+        ->assertSee('tableFiltersForm.imei')
+        ->assertSee('111111111111111')
+        ->assertSee('Samsung A05')
+        ->assertSee('Phone Case');
+
+    $this->get(Sales::getUrl().'?'.http_build_query([
+        'search' => '111111111111111',
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Phone Case');
+
+    $this->get(Sales::getUrl().'?'.http_build_query([
+        'filters' => [
+            'imei' => ['imei' => '111111111111111'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Phone Case');
 });
 
 test('a guest is sent to the panel login from sales', function () {

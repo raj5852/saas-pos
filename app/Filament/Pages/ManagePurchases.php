@@ -10,6 +10,7 @@ use App\Filament\Resources\Suppliers\Tables\SupplierLedgerTable;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
+use App\Models\Setting;
 use App\Models\Supplier;
 use BackedEnum;
 use Barryvdh\DomPDF\PDF;
@@ -117,6 +118,12 @@ class ManagePurchases extends Page implements HasTable
                     ->listWithLineBreaks()
                     ->bulleted()
                     ->placeholder('—'),
+                TextColumn::make('imeis.imei')
+                    ->label(__('IMEI'))
+                    ->listWithLineBreaks()
+                    ->placeholder('—')
+                    ->searchable()
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei),
                 TextColumn::make('payable')
                     ->label(__('Payable'))
                     ->formatStateUsing(fn ($state): ?string => ($state === null || $state === '') ? null : money((float) $state))
@@ -204,8 +211,28 @@ class ManagePurchases extends Page implements HasTable
                             fn (Builder $detailQuery): Builder => $detailQuery->where('product_id', (int) $productId),
                         );
                     }),
+                Filter::make('imei')
+                    ->schema([
+                        TextInput::make('imei')
+                            ->label(__('IMEI')),
+                    ])
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $imei = trim((string) ($data['imei'] ?? ''));
+
+                        if ($imei === '') {
+                            return $query;
+                        }
+
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $imei);
+
+                        return $query->whereHas(
+                            'imeis',
+                            fn (Builder $imeiQuery): Builder => $imeiQuery->where('imei', 'like', "%{$escaped}%"),
+                        );
+                    }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(5)
+            ->filtersFormColumns(6)
             ->deferFilters(false)
             ->defaultSort('date', 'desc')
             ->headerActions([
@@ -370,7 +397,7 @@ class ManagePurchases extends Page implements HasTable
     public function getTableQuery(): Builder
     {
         return Purchase::query()
-            ->with(['supplier', 'details.product']);
+            ->with(['supplier', 'details.product', 'imeis']);
     }
 
     #[Unexposed]

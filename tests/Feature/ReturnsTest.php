@@ -8,6 +8,7 @@ use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\ReturnList;
 use App\Models\ReturnListProduct;
+use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -291,6 +292,143 @@ test('return filters keep the matching sale date, invoice, and customer', functi
         ->assertOk()
         ->assertSee('Rahim Store')
         ->assertDontSee('Karim Mia');
+});
+
+test('returns list hides the imei column and filter when imei is off', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(Returns::getUrl())
+        ->assertOk()
+        ->assertDontSee('fi-ta-header-cell-imeis')
+        ->assertDontSee('tableFiltersForm.imei');
+});
+
+test('returns list shows and searches returned imeis', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+    Setting::current()->update(['has_imei' => true]);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $phone = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+    ]);
+    $phoneOrder = Order::query()->create([
+        'date' => '2026-11-29',
+        'customer_id' => $customer->id,
+        'invoice_no' => 41,
+        'receivable' => 15000,
+        'paid' => 15000,
+        'due' => 0,
+        'purchase_cost' => 10000,
+        'profit' => 5000,
+        'is_paid' => true,
+    ]);
+    $phoneDetail = OrderDetail::query()->create([
+        'order_id' => $phoneOrder->id,
+        'product_id' => $phone->id,
+        'main_sub_qty' => 1,
+        'qty_in_text' => '1 Pices',
+        'price' => 15000,
+        'net_amount' => 15000,
+    ]);
+    $riceOrder = Order::query()->create([
+        'date' => '2026-11-28',
+        'customer_id' => $customer->id,
+        'invoice_no' => 42,
+        'receivable' => 100,
+        'paid' => 100,
+        'due' => 0,
+        'purchase_cost' => 80,
+        'profit' => 20,
+        'is_paid' => true,
+    ]);
+    $riceDetail = OrderDetail::query()->create([
+        'order_id' => $riceOrder->id,
+        'product_id' => $rice->id,
+        'main_sub_qty' => 1,
+        'qty_in_text' => '1 Pices',
+        'price' => 100,
+        'net_amount' => 100,
+    ]);
+    $phoneReturn = ReturnList::query()->create([
+        'order_id' => $phoneOrder->id,
+        'customer_id' => $customer->id,
+        'sale_date' => '2026-11-29',
+        'discount' => 0,
+        'total' => 15000,
+    ]);
+    ReturnListProduct::query()->create([
+        'return_list_id' => $phoneReturn->id,
+        'product_id' => $phone->id,
+        'order_detail_id' => $phoneDetail->id,
+        'main_sub_unit' => 1,
+        'total_in_text' => '1 Pices',
+        'amount' => 15000,
+        'imeis' => ['111111111111111'],
+    ]);
+    $riceReturn = ReturnList::query()->create([
+        'order_id' => $riceOrder->id,
+        'customer_id' => $customer->id,
+        'sale_date' => '2026-11-28',
+        'discount' => 0,
+        'total' => 100,
+    ]);
+    ReturnListProduct::query()->create([
+        'return_list_id' => $riceReturn->id,
+        'product_id' => $rice->id,
+        'order_detail_id' => $riceDetail->id,
+        'main_sub_unit' => 1,
+        'total_in_text' => '1 Pices',
+        'amount' => 100,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(Returns::getUrl())
+        ->assertOk()
+        ->assertSee('IMEI')
+        ->assertSee('fi-ta-header-cell-imeis')
+        ->assertSee('tableFiltersForm.imei')
+        ->assertSee('111111111111111')
+        ->assertSee('Samsung A05')
+        ->assertSee('Rice');
+
+    $this->get(Returns::getUrl().'?'.http_build_query([
+        'search' => '111111111111111',
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Rice');
+
+    $this->get(Returns::getUrl().'?'.http_build_query([
+        'filters' => [
+            'imei' => ['imei' => '111111111111111'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Rice');
 });
 
 test('a guest is sent to the panel login from returns', function () {

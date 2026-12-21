@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -55,6 +56,11 @@ class PurchaseEdit extends Page
      *     qtySub: int,
      *     factor: int,
      *     hasSubUnit: bool,
+     *     hasImei: bool,
+     *     tracksImeis: bool,
+     *     imeis: list<string>,
+     *     soldImeis: list<string>,
+     *     main_unit_name: string,
      * }>
      */
     public function searchProducts(string $search): array
@@ -77,7 +83,8 @@ class PurchaseEdit extends Page
             ->limit(8)
             ->get()
             ->map(function (Product $product): array {
-                $hasSubUnit = $product->hasSubUnitStock();
+                $hasImei = (bool) $product->has_imei;
+                $hasSubUnit = $hasImei ? false : $product->hasSubUnitStock();
                 $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
                 $mainUnit = $product->main_unit_name ?: 'pc';
                 $label = filled($product->product_code)
@@ -90,11 +97,16 @@ class PurchaseEdit extends Page
                     'name' => $product->product_name,
                     'rate' => number_format((float) $product->purchase_cost, 2, '.', ''),
                     'mainUnitName' => $mainUnit,
+                    'main_unit_name' => $mainUnit,
                     'subUnitName' => $hasSubUnit ? $product->sub_unit_name : null,
-                    'qtyMain' => 1,
+                    'qtyMain' => $hasImei ? 0 : 1,
                     'qtySub' => 0,
                     'factor' => $factor,
                     'hasSubUnit' => $hasSubUnit,
+                    'hasImei' => $hasImei,
+                    'tracksImeis' => $hasImei,
+                    'imeis' => [],
+                    'soldImeis' => [],
                 ];
             })
             ->values()
@@ -113,29 +125,54 @@ class PurchaseEdit extends Page
      *     qtySub: int,
      *     factor: int,
      *     hasSubUnit: bool,
+     *     hasImei: bool,
+     *     tracksImeis: bool,
+     *     imeis: list<string>,
+     *     soldImeis: list<string>,
+     *     main_unit_name: string,
      * }>
      */
     #[Unexposed]
     public function editLines(): array
     {
+        $imeisByDetail = ProductImei::query()
+            ->where('purchase_id', $this->purchase->id)
+            ->orderBy('imei')
+            ->get()
+            ->groupBy('purchase_detail_id');
+
         return $this->purchase->details
-            ->map(function (PurchaseDetail $detail): array {
+            ->map(function (PurchaseDetail $detail) use ($imeisByDetail): array {
                 $product = $detail->product;
-                $hasSubUnit = $product?->hasSubUnitStock() ?? false;
+                $rows = $imeisByDetail->get($detail->id) ?? collect();
+                $imeis = $rows->pluck('imei')->values()->all();
+                $soldImeis = $rows
+                    ->filter(fn (ProductImei $row): bool => $row->is_sold || $row->damage_id !== null)
+                    ->pluck('imei')
+                    ->values()
+                    ->all();
+                $tracksImeis = (bool) $product?->has_imei && $imeis !== [];
+                $hasSubUnit = ! $tracksImeis && ($product?->hasSubUnitStock() ?? false);
                 $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
-                $quantity = (int) $detail->quantity_in_sub_units;
+                $quantity = $tracksImeis ? count($imeis) : (int) $detail->quantity_in_sub_units;
+                $mainUnit = $product?->main_unit_name ?: 'pc';
 
                 return [
                     'id' => $detail->id,
                     'productId' => $detail->product_id,
                     'name' => $product?->product_name ?? 'Item',
                     'rate' => number_format((float) $detail->purchase_rate, 2, '.', ''),
-                    'mainUnitName' => $product?->main_unit_name ?: 'pc',
+                    'mainUnitName' => $mainUnit,
+                    'main_unit_name' => $mainUnit,
                     'subUnitName' => $hasSubUnit ? $product->sub_unit_name : null,
                     'qtyMain' => $hasSubUnit ? intdiv($quantity, $factor) : $quantity,
                     'qtySub' => $hasSubUnit ? $quantity % $factor : 0,
                     'factor' => $factor,
                     'hasSubUnit' => $hasSubUnit,
+                    'hasImei' => (bool) $product?->has_imei,
+                    'tracksImeis' => $tracksImeis,
+                    'imeis' => $imeis,
+                    'soldImeis' => $soldImeis,
                 ];
             })
             ->values()

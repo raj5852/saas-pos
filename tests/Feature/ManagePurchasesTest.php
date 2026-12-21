@@ -4,8 +4,10 @@ use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\ManagePurchases;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
@@ -304,6 +306,114 @@ test('manage purchases sums payable paid and due for the filtered shop bills', f
         ->assertDontSee('800.00')
         ->assertDontSee('550.00')
         ->assertDontSee('250.00');
+});
+
+test('manage purchases list hides the imei column and filter when imei is off', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    config(['app.env' => 'local']);
+
+    $this->get(ManagePurchases::getUrl())
+        ->assertOk()
+        ->assertDontSee('fi-ta-header-cell-imeis.imei')
+        ->assertDontSee('tableFiltersForm.imei');
+});
+
+test('manage purchases list shows and searches purchase imeis', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+    Setting::current()->update(['has_imei' => true]);
+
+    $supplier = Supplier::query()->create(['name' => 'Rahim Traders']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $phone = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 12,
+        'purchase_cost' => 10,
+    ]);
+    $phonePurchase = Purchase::query()->create([
+        'date' => '2026-11-29',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 31,
+        'payable' => 10000,
+        'paid' => 10000,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $phoneDetail = PurchaseDetail::query()->create([
+        'purchase_id' => $phonePurchase->id,
+        'product_id' => $phone->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 10000,
+        'net_purchase_rate' => 10000,
+    ]);
+    $ricePurchase = Purchase::query()->create([
+        'date' => '2026-11-28',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 32,
+        'payable' => 10,
+        'paid' => 10,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    PurchaseDetail::query()->create([
+        'purchase_id' => $ricePurchase->id,
+        'product_id' => $rice->id,
+        'quantity_in_sub_units' => 1,
+        'qty_in_text' => '1 Pices',
+        'purchase_rate' => 10,
+        'net_purchase_rate' => 10,
+    ]);
+    ProductImei::query()->create([
+        'product_id' => $phone->id,
+        'imei' => '111111111111111',
+        'purchase_id' => $phonePurchase->id,
+        'purchase_detail_id' => $phoneDetail->id,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(ManagePurchases::getUrl())
+        ->assertOk()
+        ->assertSee('IMEI')
+        ->assertSee('fi-ta-header-cell-imeis.imei')
+        ->assertSee('tableFiltersForm.imei')
+        ->assertSee('111111111111111')
+        ->assertSee('Samsung A05')
+        ->assertSee('Rice');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'search' => '111111111111111',
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Rice');
+
+    $this->get(ManagePurchases::getUrl().'?'.http_build_query([
+        'filters' => [
+            'imei' => ['imei' => '111111111111111'],
+        ],
+    ]))
+        ->assertOk()
+        ->assertSee('Samsung A05')
+        ->assertDontSee('Rice');
 });
 
 test('a guest is sent to the panel login from manage purchases', function () {

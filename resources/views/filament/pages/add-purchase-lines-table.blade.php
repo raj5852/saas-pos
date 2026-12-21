@@ -16,6 +16,13 @@
                     class="overflow-hidden rounded-md ring-1 ring-gray-200 dark:ring-white/10"
                     x-data="{
                         lines: $wire.$entangle('lines', false),
+                        imeiDraft: {},
+                        imeiError: {},
+                        imeiMessages: {
+                            tooLong: @js(__('IMEI must be 20 digits or fewer')),
+                            duplicate: @js(__('This IMEI is already added')),
+                            max: @js(__('A line can include at most 500 IMEIs')),
+                        },
                         lineQuantityInSubUnits(line) {
                             const main = parseInt(String(line?.qty_main ?? 0), 10) || 0
                             const sub = parseInt(String(line?.qty_sub ?? 0), 10) || 0
@@ -58,7 +65,7 @@
 
                             return quantity
                         },
-                        normalizeLine(index) {
+                        normalizeLine(index, sync = true) {
                             const line = this.lines[index]
 
                             if (! line) {
@@ -73,7 +80,14 @@
 
                             line.rate = rate.toFixed(2)
 
-                            if (line.has_sub_unit) {
+                            if (line.has_imei) {
+                                if (! Array.isArray(line.imeis)) {
+                                    line.imeis = []
+                                }
+
+                                line.qty_main = line.imeis.length
+                                line.qty_sub = 0
+                            } else if (line.has_sub_unit) {
                                 const factor = parseInt(String(line.related_by_value ?? 1), 10) || 1
                                 let main = this.clampQuantity(line.qty_main)
                                 let sub = this.clampQuantity(line.qty_sub)
@@ -92,9 +106,91 @@
 
                             line.sub_total = this.lineSubTotal(line)
 
-                            $wire.syncLineTotals()
+                            if (sync) {
+                                $wire.syncLineTotals()
+                            }
+                        },
+                        addImeis(index, raw) {
+                            const line = this.lines[index]
+
+                            if (! line?.has_imei) {
+                                return
+                            }
+
+                            if (! Array.isArray(line.imeis)) {
+                                line.imeis = []
+                            }
+
+                            const parts = String(raw ?? '').split(/[\s,]+/)
+                            let error = ''
+
+                            for (const part of parts) {
+                                const digits = String(part).replace(/\D+/g, '')
+
+                                if (digits === '') {
+                                    continue
+                                }
+
+                                if (digits.length > 20) {
+                                    error = this.imeiMessages.tooLong
+                                    continue
+                                }
+
+                                if (line.imeis.includes(digits)) {
+                                    error = this.imeiMessages.duplicate
+                                    continue
+                                }
+
+                                if (line.imeis.length >= 500) {
+                                    error = this.imeiMessages.max
+                                    break
+                                }
+
+                                line.imeis.push(digits)
+                            }
+
+                            this.imeiError[index] = error
+                            this.normalizeLine(index, false)
+                        },
+                        commitImeiDraft(index) {
+                            const draft = String(this.imeiDraft[index] ?? '').trim()
+
+                            if (draft === '') {
+                                return
+                            }
+
+                            this.addImeis(index, draft)
+                            this.imeiDraft[index] = ''
+                        },
+                        pasteImeis(index, event) {
+                            const text = event.clipboardData?.getData('text') ?? ''
+                            this.addImeis(index, text)
+                            this.imeiDraft[index] = ''
+                        },
+                        removeImei(index, imei) {
+                            const line = this.lines[index]
+
+                            if (! line?.has_imei || ! Array.isArray(line.imeis)) {
+                                return
+                            }
+
+                            line.imeis = line.imeis.filter((value) => value !== imei)
+                            this.imeiError[index] = ''
+                            this.normalizeLine(index, false)
+                        },
+                        focusImeiInput(index) {
+                            if (index === null || index === undefined) {
+                                return
+                            }
+
+                            this.$nextTick(() => {
+                                const inputs = [...this.$root.querySelectorAll('[data-imei-input=' + index + ']')]
+                                const visible = inputs.find((input) => input.offsetParent !== null)
+                                visible?.focus()
+                            })
                         },
                     }"
+                    x-init="$watch('$wire.imeiFocusIndex', (index) => focusImeiInput(index))"
                 >
                     {{-- Mobile: line cards --}}
                     <div class="divide-y divide-gray-200 bg-white md:hidden dark:divide-white/10 dark:bg-gray-900">
@@ -130,7 +226,10 @@
                                     </button>
                                 </div>
 
-                                <div class="grid grid-cols-2 gap-2" x-show="line.has_sub_unit">
+                                <div x-show="line.has_imei" x-cloak>
+                                    @include('filament.pages.add-purchase-imei-tags')
+                                </div>
+                                <div class="grid grid-cols-2 gap-2" x-show="! line.has_imei && line.has_sub_unit">
                                     <label class="block">
                                         <span class="mb-1 block truncate text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
                                         <input type="number" min="0" step="1" max="999999" class="{{ $lineInputClass }} text-center" x-model.number="line.qty_main" x-on:blur="normalizeLine(index)" />
@@ -140,7 +239,7 @@
                                         <input type="number" min="0" step="1" max="999999" class="{{ $lineInputClass }} text-center" x-model.number="line.qty_sub" x-on:blur="normalizeLine(index)" />
                                     </label>
                                 </div>
-                                <label class="block" x-show="! line.has_sub_unit">
+                                <label class="block" x-show="! line.has_imei && ! line.has_sub_unit">
                                     <span class="mb-1 block text-center text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
                                     <input type="number" min="1" step="1" max="999999" class="{{ $lineInputClass }} text-center" x-model.number="line.qty_main" x-on:blur="normalizeLine(index)" />
                                 </label>
@@ -166,7 +265,7 @@
                                 <col class="w-12" />
                                 <col />
                                 <col class="w-[7.5rem]" />
-                                <col class="w-[13.5rem]" />
+                                <col class="w-[18rem]" />
                                 <col class="w-[7.5rem]" />
                                 <col class="w-12" />
                             </colgroup>
@@ -230,11 +329,14 @@
                                             />
                                         </td>
                                         <td class="border-r border-gray-200 px-2 py-2 align-middle dark:border-white/10">
-                                            <div class="mx-auto flex w-20 flex-col items-center gap-0.5" x-show="! line.has_sub_unit">
+                                            <div x-show="line.has_imei" x-cloak>
+                                                @include('filament.pages.add-purchase-imei-tags')
+                                            </div>
+                                            <div class="mx-auto flex w-20 flex-col items-center gap-0.5" x-show="! line.has_imei && ! line.has_sub_unit">
                                                 <span class="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
                                                 <input type="number" min="1" step="1" max="999999" class="{{ $lineInputClass }} text-center" x-model.number="line.qty_main" x-on:blur="normalizeLine(index)" />
                                             </div>
-                                            <div class="flex flex-nowrap items-end justify-center gap-1.5" x-show="line.has_sub_unit">
+                                            <div class="flex flex-nowrap items-end justify-center gap-1.5" x-show="! line.has_imei && line.has_sub_unit">
                                                 <label class="flex w-[5.5rem] shrink-0 flex-col items-center gap-0.5">
                                                     <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="line.main_unit_name"></span>
                                                     <input type="number" min="0" step="1" max="999999" class="{{ $lineInputClass }} text-center" x-model.number="line.qty_main" x-on:blur="normalizeLine(index)" />

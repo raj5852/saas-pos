@@ -50,6 +50,19 @@ class ReturnList extends Model
         return $this->hasMany(ReturnListProduct::class);
     }
 
+    /**
+     * @return list<string>
+     */
+    public function returnedImeis(): array
+    {
+        return $this->products
+            ->flatMap(fn (ReturnListProduct $line): array => is_array($line->imeis) ? $line->imeis : [])
+            ->filter(fn (mixed $imei): bool => is_string($imei) && $imei !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function canVoid(): bool
     {
         return $this->cannotVoidReason() === null;
@@ -97,6 +110,19 @@ class ReturnList extends Model
             if ((int) $line->main_sub_unit > $inventoryAvailable) {
                 return 'Cannot delete: returned stock has been sold.';
             }
+
+            $imeis = $line->imeis ?? [];
+
+            if ($imeis !== []) {
+                $unsold = ProductImei::query()
+                    ->whereIn('imei', $imeis)
+                    ->where('is_sold', false)
+                    ->count();
+
+                if ($unsold !== count($imeis)) {
+                    return 'Cannot delete: returned stock has been sold.';
+                }
+            }
         }
 
         return null;
@@ -132,6 +158,24 @@ class ReturnList extends Model
                     $restoredCost += $lineCost;
                 } catch (RuntimeException $exception) {
                     throw new InvalidArgumentException($exception->getMessage());
+                }
+
+                $imeis = $line->imeis ?? [];
+
+                if ($imeis !== []) {
+                    ProductImei::query()
+                        ->whereIn('imei', $imeis)
+                        ->lockForUpdate()
+                        ->get();
+
+                    ProductImei::query()
+                        ->whereIn('imei', $imeis)
+                        ->where('is_sold', false)
+                        ->update([
+                            'is_sold' => true,
+                            'order_id' => $order->id,
+                            'order_detail_id' => $detail->id,
+                        ]);
                 }
             }
 

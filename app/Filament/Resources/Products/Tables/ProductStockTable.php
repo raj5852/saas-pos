@@ -3,7 +3,11 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Models\Product;
+use App\Models\ProductImei;
+use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -124,7 +128,26 @@ class ProductStockTable
             ->filtersFormColumns(5)
             ->deferFilters(false)
             ->defaultSort('created_at')
-            ->recordActions([])
+            ->recordActions([
+                Action::make('viewImei')
+                    ->label(__('View IMEI'))
+                    ->button()
+                    ->icon(Heroicon::OutlinedDevicePhoneMobile)
+                    ->color('gray')
+                    ->visible(fn (Product $record): bool => (bool) $record->has_imei)
+                    ->modalHeading(fn (Product $record): string => $record->product_name)
+                    ->modalWidth(Width::Large)
+                    ->modalContent(fn (Product $record) => view('filament.resources.products.product-unsold-imeis-modal', [
+                        'imeis' => ProductImei::query()
+                            ->where('product_id', $record->id)
+                            ->unsold()
+                            ->orderBy('imei')
+                            ->pluck('imei')
+                            ->all(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('Close')),
+            ])
             ->toolbarActions([]);
     }
 

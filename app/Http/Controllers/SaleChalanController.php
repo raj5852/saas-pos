@@ -15,7 +15,7 @@ class SaleChalanController extends Controller
 {
     public function __invoke(Order $order): View
     {
-        $order->load(['customer', 'details.product']);
+        $order->load(['customer', 'details.product', 'details.imeis']);
 
         $setting = Setting::current();
         $logoType = $setting->invoice_logo_type ?? InvoiceLogoType::Both;
@@ -29,6 +29,11 @@ class SaleChalanController extends Controller
             ->map(fn (OrderDetail $detail): array => [
                 'item' => $detail->product?->product_name ?? __('Item'),
                 'qty' => $detail->qty_in_text,
+                'imeis' => $detail->imeis
+                    ->where('is_sold', true)
+                    ->pluck('imei')
+                    ->values()
+                    ->all(),
             ])
             ->all();
 

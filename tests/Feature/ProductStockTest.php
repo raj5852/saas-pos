@@ -2,9 +2,14 @@
 
 use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Pages\ProductStock;
+use App\Models\Account;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImei;
+use App\Models\Purchase;
+use App\Models\PurchaseDetail;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -142,6 +147,120 @@ test('stock filters keep the matching product code name category and brand', fun
         ->assertOk()
         ->assertSee('Rice')
         ->assertDontSee('Cooking Oil');
+});
+
+test('the stock page hides view imei for products without imei', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $category = Category::query()->create(['name' => 'Grocery']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $rice = Product::query()->create([
+        'product_name' => 'Rice',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 12,
+        'purchase_cost' => 10,
+    ]);
+    Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    $this->get(ProductStock::getUrl())
+        ->assertOk()
+        ->assertSee('View IMEI')
+        ->assertDontSee('wire:click="mountTableAction(\'viewImei\', \''.$rice->getKey().'\'', false);
+
+    Livewire::test(ProductStock::class)
+        ->assertActionHidden(TestAction::make('viewImei')->table($rice))
+        ->assertActionVisible(TestAction::make('viewImei')->table(
+            Product::query()->where('product_name', 'Samsung A05')->firstOrFail(),
+        ));
+});
+
+test('view imei on the stock page lists only unsold imeis for that product', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $supplier = Supplier::query()->create(['name' => 'Phone Supplier']);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 50000]);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $phone = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $phone->inventory()->create($phone->openingInventoryAttributes(0, 0));
+
+    $purchase = Purchase::query()->create([
+        'date' => '2026-12-20',
+        'supplier_id' => $supplier->id,
+        'bill_no' => 1,
+        'payable' => 30000,
+        'paid' => 30000,
+        'due' => 0,
+        'is_opening' => false,
+    ]);
+    $detail = PurchaseDetail::query()->create([
+        'purchase_id' => $purchase->id,
+        'product_id' => $phone->id,
+        'quantity_in_sub_units' => 3,
+        'qty_in_text' => '3 Pices',
+        'purchase_rate' => 10000,
+        'net_purchase_rate' => 30000,
+    ]);
+    ProductImei::query()->create([
+        'product_id' => $phone->id,
+        'imei' => '111111111111111',
+        'purchase_id' => $purchase->id,
+        'purchase_detail_id' => $detail->id,
+    ]);
+    ProductImei::query()->create([
+        'product_id' => $phone->id,
+        'imei' => '222222222222222',
+        'purchase_id' => $purchase->id,
+        'purchase_detail_id' => $detail->id,
+        'is_sold' => true,
+    ]);
+    config(['app.env' => 'local']);
+
+    expect(
+        ProductImei::query()
+            ->where('product_id', $phone->id)
+            ->unsold()
+            ->orderBy('imei')
+            ->pluck('imei')
+            ->all(),
+    )->toBe(['111111111111111']);
+
+    Livewire::test(ProductStock::class)
+        ->mountTableAction('viewImei', $phone)
+        ->assertActionMounted(TestAction::make('viewImei')->table($phone));
+
+    $modal = view('filament.resources.products.product-unsold-imeis-modal', [
+        'imeis' => ['111111111111111'],
+    ])->render();
+
+    expect($modal)->toContain('111111111111111')
+        ->and($modal)->not->toContain('222222222222222');
 });
 
 test('stock export uses the products on the current table page', function () {

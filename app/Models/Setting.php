@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\DB;
     'primary_color',
     'locale',
     'order_sms_template',
+    'has_variant',
+    'has_imei',
 ])]
 class Setting extends Model
 {
@@ -68,6 +70,8 @@ class Setting extends Model
             $setting->locale ??= ShopLocale::English;
             $setting->last_purchase_bill_no ??= 0;
             $setting->last_invoice_no ??= 0;
+            $setting->has_variant ??= false;
+            $setting->has_imei ??= false;
         });
 
         static::saved(function (Setting $setting): void {
@@ -232,6 +236,8 @@ class Setting extends Model
             'sms_count' => 'integer',
             'last_purchase_bill_no' => 'integer',
             'last_invoice_no' => 'integer',
+            'has_variant' => 'boolean',
+            'has_imei' => 'boolean',
         ];
     }
 }

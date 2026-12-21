@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'product_id',
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'date',
     'note',
     'purchase_detail_allocations',
+    'imeis',
 ])]
 class Damage extends Model
 {
@@ -30,6 +32,14 @@ class Damage extends Model
     }
 
     /**
+     * @return HasMany<ProductImei, $this>
+     */
+    public function productImeis(): HasMany
+    {
+        return $this->hasMany(ProductImei::class)->orderBy('imei');
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -37,6 +47,7 @@ class Damage extends Model
         return [
             'date' => 'date',
             'purchase_detail_allocations' => 'array',
+            'imeis' => 'array',
         ];
     }
 }

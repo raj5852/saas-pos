@@ -27,7 +27,7 @@ class DatabaseSeeder extends Seeder
             'tenant_id' => $tenant->id,
             'name' => 'admin',
             'email' => 'admin@admin.com',
-            'password' => 'password',
+            'password' => 'password123',
         ]);
 
         $this->callWith(SettingSeeder::class, ['tenantId' => $tenant->id]);

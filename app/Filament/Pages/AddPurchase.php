@@ -6,6 +6,7 @@ use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Suppliers\Schemas\SupplierForm;
 use App\Models\Account;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\StockInTextConverter;
@@ -27,6 +28,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 /**
  * @property-read Schema $form
@@ -42,6 +44,10 @@ class AddPurchase extends Page
     public const MAX_PURCHASE_QUANTITY = 999_999;
 
     public const MAX_PURCHASE_MONEY = 9_999_999_999.99;
+
+    public const MAX_IMEI_LENGTH = ProductImei::MAX_LENGTH;
+
+    public const MAX_IMEI_TAGS = ProductImei::MAX_PER_LINE;
 
     protected static ?string $slug = 'add-purchase';
 
@@ -73,9 +79,13 @@ class AddPurchase extends Page
      *     quantity_in_sub_units: int,
      *     qty_in_text: string,
      *     sub_total: string,
+     *     has_imei: bool,
+     *     imeis: list<string>,
      * }>
      */
     public array $lines = [];
+
+    public ?int $imeiFocusIndex = null;
 
     public bool $showPaymentModal = false;
 
@@ -109,6 +119,12 @@ class AddPurchase extends Page
 
         foreach ($this->lines as $index => $line) {
             if ($line['product_id'] === $productId) {
+                if (! empty($line['has_imei'])) {
+                    $this->imeiFocusIndex = $index;
+
+                    return;
+                }
+
                 $this->lines[$index]['qty_main']++;
                 $this->normalizeLineQuantities($this->lines[$index]);
 
@@ -126,26 +142,33 @@ class AddPurchase extends Page
         }
 
         $rate = number_format((float) $product->purchase_cost, 2, '.', '');
+        $hasImei = (bool) $product->has_imei;
 
         $line = [
             'product_id' => $productId,
             'product_name' => $product->product_name,
             'rate' => $rate,
-            'has_sub_unit' => $product->hasSubUnitStock(),
+            'has_sub_unit' => $hasImei ? false : $product->hasSubUnitStock(),
             'main_unit_name' => $product->main_unit_name,
-            'sub_unit_name' => $product->sub_unit_name,
+            'sub_unit_name' => $hasImei ? null : $product->sub_unit_name,
             'related_by_value' => $product->related_by_value !== null
                 ? (int) $product->related_by_value
                 : null,
-            'qty_main' => 1,
+            'qty_main' => $hasImei ? 0 : 1,
             'qty_sub' => 0,
             'quantity_in_sub_units' => 0,
             'qty_in_text' => '',
             'sub_total' => '0.00',
+            'has_imei' => $hasImei,
+            'imeis' => [],
         ];
 
         $this->normalizeLineQuantities($line);
         $this->lines[] = $line;
+
+        if ($hasImei) {
+            $this->imeiFocusIndex = count($this->lines) - 1;
+        }
     }
 
     public function removeLine(int $index): void
@@ -396,6 +419,10 @@ class AddPurchase extends Page
                     'qty_in_text' => (string) $line['qty_in_text'],
                     'purchase_rate' => (float) $line['rate'],
                     'net_purchase_rate' => (float) $line['sub_total'],
+                    'imeis' => array_values(array_map(
+                        fn (mixed $imei): string => (string) $imei,
+                        is_array($line['imeis'] ?? null) ? $line['imeis'] : [],
+                    )),
                 ], $this->lines),
                 payments: $this->cashPayments(),
                 walletPaid: $this->walletPayAmount(),
@@ -517,12 +544,17 @@ class AddPurchase extends Page
             return __('A purchase can include at most 50 products.');
         }
 
+        $products = Product::query()
+            ->whereIn('id', collect($this->lines)->pluck('product_id')->filter()->unique()->all())
+            ->get()
+            ->keyBy('id');
+
         foreach ($this->lines as $index => $line) {
             if (! is_array($line)) {
                 return __('Please select product first');
             }
 
-            $message = $this->applyProductToLine($this->lines[$index]);
+            $message = $this->applyProductToLine($this->lines[$index], $products);
 
             if ($message !== null) {
                 return $message;
@@ -587,8 +619,9 @@ class AddPurchase extends Page
 
     /**
      * @param  array<string, mixed>  $line
+     * @param  Collection<int, Product>|null  $products
      */
-    private function applyProductToLine(array &$line): ?string
+    private function applyProductToLine(array &$line, ?Collection $products = null): ?string
     {
         $productId = $line['product_id'] ?? null;
 
@@ -596,7 +629,7 @@ class AddPurchase extends Page
             return __('Please select product first');
         }
 
-        $product = Product::query()->find((int) $productId);
+        $product = $products?->get((int) $productId) ?? Product::query()->find((int) $productId);
 
         if ($product === null) {
             return __('Please select product first');
@@ -608,17 +641,26 @@ class AddPurchase extends Page
             return __('Enter a valid rate');
         }
 
-        $qtyMain = $this->quantityValue($line['qty_main'] ?? 0);
-        $qtySub = $this->quantityValue($line['qty_sub'] ?? 0);
+        $hasImei = (bool) $product->has_imei;
+        $imeis = $hasImei ? $this->sanitizedImeis($line['imeis'] ?? []) : [];
+
+        $qtyMain = $hasImei
+            ? count($imeis)
+            : $this->quantityValue($line['qty_main'] ?? 0);
+        $qtySub = $hasImei
+            ? 0
+            : $this->quantityValue($line['qty_sub'] ?? 0);
 
         if ($qtyMain === null || $qtySub === null) {
             return __('Enter a valid quantity');
         }
 
         $line['product_name'] = $product->product_name;
-        $line['has_sub_unit'] = $product->hasSubUnitStock();
+        $line['has_imei'] = $hasImei;
+        $line['imeis'] = $imeis;
+        $line['has_sub_unit'] = $hasImei ? false : $product->hasSubUnitStock();
         $line['main_unit_name'] = (string) $product->main_unit_name;
-        $line['sub_unit_name'] = $product->sub_unit_name;
+        $line['sub_unit_name'] = $hasImei ? null : $product->sub_unit_name;
         $line['related_by_value'] = $product->related_by_value !== null
             ? (int) $product->related_by_value
             : null;
@@ -636,6 +678,44 @@ class AddPurchase extends Page
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sanitizedImeis(mixed $imeis): array
+    {
+        if (! is_array($imeis)) {
+            return [];
+        }
+
+        $unique = [];
+        $seen = [];
+
+        foreach ($imeis as $imei) {
+            if (! is_string($imei) && ! is_int($imei)) {
+                continue;
+            }
+
+            $digits = preg_replace('/\D+/', '', (string) $imei) ?? '';
+
+            if ($digits === '' || strlen($digits) > self::MAX_IMEI_LENGTH) {
+                continue;
+            }
+
+            if (isset($seen[$digits])) {
+                continue;
+            }
+
+            $seen[$digits] = true;
+            $unique[] = $digits;
+
+            if (count($unique) >= self::MAX_IMEI_TAGS) {
+                break;
+            }
+        }
+
+        return $unique;
     }
 
     private function paymentAmount(mixed $value): ?float
@@ -712,11 +792,21 @@ class AddPurchase extends Page
      *     quantity_in_sub_units: int,
      *     qty_in_text: string,
      *     sub_total: string,
+     *     has_imei?: bool,
+     *     imeis?: list<string>,
      * }  $line
      */
     private function normalizeLineQuantities(array &$line): void
     {
         $line['rate'] = number_format(max(0, (float) ($line['rate'] ?? 0)), 2, '.', '');
+        $line['has_imei'] = (bool) ($line['has_imei'] ?? false);
+        $line['imeis'] = $line['has_imei'] ? $this->sanitizedImeis($line['imeis'] ?? []) : [];
+
+        if ($line['has_imei']) {
+            $line['has_sub_unit'] = false;
+            $line['qty_main'] = count($line['imeis']);
+            $line['qty_sub'] = 0;
+        }
 
         $converter = app(StockInTextConverter::class);
 

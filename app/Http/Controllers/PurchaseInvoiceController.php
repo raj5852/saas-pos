@@ -15,7 +15,7 @@ class PurchaseInvoiceController extends Controller
 {
     public function __invoke(Purchase $purchase): View
     {
-        $purchase->load(['supplier', 'details.product']);
+        $purchase->load(['supplier', 'details.product', 'details.imeis']);
 
         $setting = Setting::current();
         $logoType = $setting->invoice_logo_type ?? InvoiceLogoType::Both;
@@ -33,6 +33,10 @@ class PurchaseInvoiceController extends Controller
                 'unit' => '',
                 'rate' => (float) $detail->purchase_rate,
                 'amount' => (float) $detail->net_purchase_rate,
+                'imeis' => $detail->imeis
+                    ->pluck('imei')
+                    ->values()
+                    ->all(),
             ])
             ->all();
 

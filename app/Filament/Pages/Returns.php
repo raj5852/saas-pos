@@ -8,6 +8,7 @@ use App\Filament\Resources\Customers\Tables\CustomerLedgerTable;
 use App\Models\Customer;
 use App\Models\ReturnList;
 use App\Models\ReturnListProduct;
+use App\Models\Setting;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\DeleteAction;
@@ -110,6 +111,21 @@ class Returns extends Page implements HasTable
                     ->wrap()
                     ->width('18rem')
                     ->placeholder('—'),
+                TextColumn::make('imeis')
+                    ->label(__('IMEI'))
+                    ->wrapHeader()
+                    ->state(fn (ReturnList $record): array => $record->returnedImeis())
+                    ->listWithLineBreaks()
+                    ->placeholder('—')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+
+                        return $query->whereHas(
+                            'products',
+                            fn (Builder $productQuery): Builder => $productQuery->where('imeis', 'like', "%{$escaped}%"),
+                        );
+                    })
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei),
                 TextColumn::make('sale_date')
                     ->label(__('Sell Date'))
                     ->wrapHeader()
@@ -174,8 +190,28 @@ class Returns extends Page implements HasTable
                             fn (Builder $customerQuery): Builder => $customerQuery->where('uuid', $uuid),
                         );
                     }),
+                Filter::make('imei')
+                    ->schema([
+                        TextInput::make('imei')
+                            ->label(__('IMEI')),
+                    ])
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $imei = trim((string) ($data['imei'] ?? ''));
+
+                        if ($imei === '') {
+                            return $query;
+                        }
+
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $imei);
+
+                        return $query->whereHas(
+                            'products',
+                            fn (Builder $productQuery): Builder => $productQuery->where('imeis', 'like', "%{$escaped}%"),
+                        );
+                    }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(4)
+            ->filtersFormColumns(5)
             ->deferFilters(false)
             ->defaultSort('sale_date', 'desc')
             ->recordActions([

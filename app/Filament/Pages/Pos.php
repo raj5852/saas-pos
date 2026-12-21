@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Setting;
 use App\Models\SmsRecord;
 use App\Services\BulkSmsBdGateway;
@@ -126,9 +127,13 @@ class Pos extends Page
      *     quantity_in_sub_units: int,
      *     qty_in_text: string,
      *     sub_total: string,
+     *     has_imei: bool,
+     *     imeis: list<string>,
      * }>
      */
     public array $lines = [];
+
+    public ?int $imeiFocusIndex = null;
 
     public function mount(): void
     {
@@ -239,13 +244,24 @@ class Pos extends Page
             return;
         }
 
-        if (strlen($code) < Product::PRODUCT_CODE_LENGTH) {
-            $code = str_pad($code, Product::PRODUCT_CODE_LENGTH, '0', STR_PAD_LEFT);
+        $productCode = $code;
+
+        if (strlen($productCode) < Product::PRODUCT_CODE_LENGTH) {
+            $productCode = str_pad($productCode, Product::PRODUCT_CODE_LENGTH, '0', STR_PAD_LEFT);
         }
 
-        $product = Product::query()->where('product_code', $code)->first();
+        $product = Product::query()->where('product_code', $productCode)->first();
 
-        if ($product === null) {
+        if ($product !== null) {
+            $this->barcodeInput = '';
+            $this->appendProductLine($product->id);
+
+            return;
+        }
+
+        $row = ProductImei::query()->where('imei', $code)->first();
+
+        if ($row === null) {
             Notification::make()
                 ->title(__('Product not found'))
                 ->danger()
@@ -254,8 +270,27 @@ class Pos extends Page
             return;
         }
 
+        if ($row->is_sold) {
+            Notification::make()
+                ->title(__('This IMEI is already sold'))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        if ($row->damage_id !== null) {
+            Notification::make()
+                ->title(__('This IMEI is not in stock'))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $this->barcodeInput = '';
-        $this->appendProductLine($product->id);
+        $this->appendProductLine((int) $row->product_id);
+        $this->addImeiToProductLine((int) $row->product_id, (string) $row->imei);
     }
 
     /**
@@ -399,6 +434,12 @@ class Pos extends Page
 
         foreach ($this->lines as $index => $line) {
             if ($line['product_id'] === $productId) {
+                if (! empty($line['has_imei'])) {
+                    $this->imeiFocusIndex = $index;
+
+                    return;
+                }
+
                 $current = (int) ($this->lines[$index]['quantity_in_sub_units'] ?? 0);
 
                 if ($current >= $availableStock) {
@@ -426,28 +467,77 @@ class Pos extends Page
         }
 
         $rate = number_format((float) $product->sale_price, 2, '.', '');
+        $hasImei = (bool) $product->has_imei;
 
         $line = [
             'product_id' => $productId,
             'product_name' => $product->product_name,
             'product_code' => $product->product_code,
             'rate' => $rate,
-            'has_sub_unit' => $product->hasSubUnitStock(),
+            'has_sub_unit' => $hasImei ? false : $product->hasSubUnitStock(),
             'main_unit_name' => $product->main_unit_name,
-            'sub_unit_name' => $product->sub_unit_name,
+            'sub_unit_name' => $hasImei ? null : $product->sub_unit_name,
             'related_by_value' => $product->related_by_value !== null
                 ? (int) $product->related_by_value
                 : null,
             'available_stock' => $availableStock,
-            'qty_main' => 1,
+            'qty_main' => $hasImei ? 0 : 1,
             'qty_sub' => 0,
             'quantity_in_sub_units' => 0,
             'qty_in_text' => '',
             'sub_total' => '0.00',
+            'has_imei' => $hasImei,
+            'imeis' => [],
         ];
 
         $this->normalizeLineQuantities($line);
         $this->lines[] = $line;
+
+        if ($hasImei) {
+            $this->imeiFocusIndex = count($this->lines) - 1;
+        }
+    }
+
+    private function addImeiToProductLine(int $productId, string $imei): void
+    {
+        foreach ($this->lines as $index => $line) {
+            if ((int) $line['product_id'] !== $productId) {
+                continue;
+            }
+
+            $imeis = is_array($line['imeis'] ?? null) ? $line['imeis'] : [];
+
+            if (in_array($imei, $imeis, true)) {
+                $this->imeiFocusIndex = $index;
+
+                return;
+            }
+
+            if (count($imeis) >= ProductImei::MAX_PER_LINE) {
+                Notification::make()
+                    ->title(__('A line can include at most 500 IMEIs'))
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
+            if (count($imeis) >= (int) ($line['available_stock'] ?? 0)) {
+                Notification::make()
+                    ->title(__('Sale quantity exceeds available stock.'))
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
+            $imeis[] = $imei;
+            $this->lines[$index]['imeis'] = $imeis;
+            $this->normalizeLineQuantities($this->lines[$index]);
+            $this->imeiFocusIndex = $index;
+
+            return;
+        }
     }
 
     public function removeLine(int $index): void
@@ -471,7 +561,8 @@ class Pos extends Page
                 return __('Please select product first');
             }
 
-            $message = $this->lineInputError($this->lines[$index]);
+            $message = $this->applyImeiLine($this->lines[$index])
+                ?? $this->lineInputError($this->lines[$index]);
 
             if ($message !== null) {
                 return $message;
@@ -480,7 +571,7 @@ class Pos extends Page
             $this->normalizeLineQuantities($this->lines[$index]);
         }
 
-        return null;
+        return $this->imeiStockError();
     }
 
     public function grandTotal(): float
@@ -722,6 +813,10 @@ class Pos extends Page
                     'qty_in_text' => (string) $line['qty_in_text'],
                     'price' => (float) $line['rate'],
                     'net_amount' => (float) $line['sub_total'],
+                    'imeis' => array_values(array_map(
+                        fn (mixed $imei): string => (string) $imei,
+                        is_array($line['imeis'] ?? null) ? $line['imeis'] : [],
+                    )),
                 ], $this->lines),
                 payments: $this->cashPayments(),
                 walletPaid: $this->walletPayAmount(),
@@ -1001,24 +1096,6 @@ class Pos extends Page
     }
 
     /**
-     * @param  array{
-     *     product_id: int,
-     *     product_name: string,
-     *     product_code: ?string,
-     *     rate: string,
-     *     has_sub_unit: bool,
-     *     main_unit_name: string,
-     *     sub_unit_name: ?string,
-     *     related_by_value: ?int,
-     *     available_stock: int,
-     *     qty_main: int,
-     *     qty_sub: int,
-     *     quantity_in_sub_units: int,
-     *     qty_in_text: string,
-     *     sub_total: string,
-     * }  $line
-     */
-    /**
      * @param  array<string, mixed>  $line
      */
     private function lineInputError(array $line): ?string
@@ -1064,9 +1141,120 @@ class Pos extends Page
         return null;
     }
 
+    /**
+     * @param  array<string, mixed>  $line
+     */
+    private function applyImeiLine(array &$line): ?string
+    {
+        $productId = (int) ($line['product_id'] ?? 0);
+        $product = $productId > 0 ? Product::query()->find($productId) : null;
+
+        if ($product === null) {
+            return __('Please select product first');
+        }
+
+        $line['has_imei'] = (bool) $product->has_imei;
+        $line['imeis'] = $line['has_imei'] ? $this->sanitizedImeis($line['imeis'] ?? []) : [];
+
+        if ($line['has_imei']) {
+            $line['has_sub_unit'] = false;
+            $line['qty_main'] = count($line['imeis']);
+            $line['qty_sub'] = 0;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sanitizedImeis(mixed $imeis): array
+    {
+        if (! is_array($imeis)) {
+            return [];
+        }
+
+        $unique = [];
+        $seen = [];
+
+        foreach ($imeis as $imei) {
+            if (! is_string($imei) && ! is_int($imei)) {
+                continue;
+            }
+
+            $digits = preg_replace('/\D+/', '', (string) $imei) ?? '';
+
+            if ($digits === '' || strlen($digits) > ProductImei::MAX_LENGTH) {
+                continue;
+            }
+
+            if (isset($seen[$digits])) {
+                continue;
+            }
+
+            $seen[$digits] = true;
+            $unique[] = $digits;
+
+            if (count($unique) >= ProductImei::MAX_PER_LINE) {
+                break;
+            }
+        }
+
+        return $unique;
+    }
+
+    private function imeiStockError(): ?string
+    {
+        $wanted = [];
+
+        foreach ($this->lines as $line) {
+            if (empty($line['has_imei'])) {
+                continue;
+            }
+
+            foreach ($line['imeis'] ?? [] as $imei) {
+                $wanted[(string) $imei] = (int) $line['product_id'];
+            }
+        }
+
+        if ($wanted === []) {
+            return null;
+        }
+
+        $rows = collect();
+
+        foreach (array_chunk(array_keys($wanted), ProductImei::MAX_PER_LINE) as $chunk) {
+            $rows = $rows->merge(ProductImei::query()->whereIn('imei', $chunk)->get());
+        }
+
+        $rows = $rows->keyBy('imei');
+
+        foreach ($wanted as $imei => $productId) {
+            $row = $rows->get($imei);
+
+            if ($row === null || (int) $row->product_id !== $productId || $row->damage_id !== null) {
+                return __('This IMEI is not in stock');
+            }
+
+            if ($row->is_sold) {
+                return __('This IMEI is already sold');
+            }
+        }
+
+        return null;
+    }
+
     private function normalizeLineQuantities(array &$line): void
     {
         $line['rate'] = number_format(max(0, (float) ($line['rate'] ?? 0)), 2, '.', '');
+        $line['has_imei'] = (bool) ($line['has_imei'] ?? false);
+        $line['imeis'] = $line['has_imei'] ? $this->sanitizedImeis($line['imeis'] ?? []) : [];
+
+        if ($line['has_imei']) {
+            $line['has_sub_unit'] = false;
+            $line['qty_main'] = count($line['imeis']);
+            $line['qty_sub'] = 0;
+        }
 
         $converter = app(StockInTextConverter::class);
 

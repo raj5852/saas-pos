@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
@@ -59,6 +62,14 @@ class Purchase extends Model
         return $this->hasMany(PurchaseDetail::class);
     }
 
+    /**
+     * @return HasMany<ProductImei, $this>
+     */
+    public function imeis(): HasMany
+    {
+        return $this->hasMany(ProductImei::class)->orderBy('imei');
+    }
+
     public static function nextBillNo(): int
     {
         return Setting::allocatePurchaseBillNo();
@@ -71,6 +82,7 @@ class Purchase extends Model
      *     qty_in_text: string,
      *     purchase_rate: float,
      *     net_purchase_rate: float,
+     *     imeis?: list<string>,
      * }>  $lines
      * @param  array<int, array{account_id: int, amount: float}>  $payments
      */
@@ -148,6 +160,9 @@ class Purchase extends Model
                 throw new InvalidArgumentException('Pay amount cannot exceed total payable');
             }
 
+            $products = static::productsForLines($lines);
+            $imeisByLine = static::imeisByLine($lines, $products);
+
             $purchase = static::query()->create([
                 'date' => $date,
                 'supplier_id' => $supplier->id,
@@ -158,8 +173,12 @@ class Purchase extends Model
                 'is_opening' => false,
             ]);
 
-            foreach ($lines as $line) {
-                PurchaseDetail::query()->create([
+            $imeiRows = [];
+            $tenantId = Auth::user()?->tenant_id;
+            $now = now();
+
+            foreach ($lines as $index => $line) {
+                $detail = PurchaseDetail::query()->create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $line['product_id'],
                     'quantity_in_sub_units' => $line['quantity_in_sub_units'],
@@ -168,9 +187,27 @@ class Purchase extends Model
                     'net_purchase_rate' => $line['net_purchase_rate'],
                 ]);
 
-                $product = Product::query()->findOrFail($line['product_id']);
+                foreach ($imeisByLine[$index] ?? [] as $imei) {
+                    $imeiRows[] = [
+                        'product_id' => $detail->product_id,
+                        'imei' => $imei,
+                        'purchase_id' => $purchase->id,
+                        'purchase_detail_id' => $detail->id,
+                        'is_sold' => false,
+                        'order_id' => null,
+                        'order_detail_id' => null,
+                        'tenant_id' => $tenantId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                $product = $products->get((int) $line['product_id'])
+                    ?? Product::query()->findOrFail($line['product_id']);
                 $product->addPurchasedStock((int) $line['quantity_in_sub_units']);
             }
+
+            static::insertImeis($imeiRows);
 
             if ($walletPaid > 0) {
                 $supplier->update([
@@ -344,6 +381,7 @@ class Purchase extends Model
      *     qty_main?: int|string|null,
      *     qty_sub?: int|string|null,
      *     rate?: float|string|null,
+     *     imeis?: list<string>,
      * }>  $lines
      * @param  list<array{account_id?: int|string|null, amount?: float|string|null}>  $payments
      */
@@ -476,9 +514,10 @@ class Purchase extends Model
      *     qty_main?: int|string|null,
      *     qty_sub?: int|string|null,
      *     rate?: float|string|null,
+     *     imeis?: list<string>,
      * }>  $lines
      * @return array{
-     *     lines: list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string}>,
+     *     lines: list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string, imeis: list<string>}>,
      *     payable: float,
      *     collectible: float,
      *     refund_cash: float,
@@ -537,8 +576,9 @@ class Purchase extends Model
      *     qty_main?: int|string|null,
      *     qty_sub?: int|string|null,
      *     rate?: float|string|null,
+     *     imeis?: list<string>,
      * }>  $lines
-     * @return list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string}>
+     * @return list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string, imeis: list<string>}>
      */
     private function preparedRevisionLines(array $lines): array
     {
@@ -552,6 +592,7 @@ class Purchase extends Model
 
         $prepared = [];
         $seenDetails = [];
+        $seenImeis = [];
         $converter = app(StockInTextConverter::class);
 
         foreach ($lines as $line) {
@@ -581,11 +622,24 @@ class Purchase extends Model
                 throw new InvalidArgumentException('Please select product first');
             }
 
-            $hasSubUnit = $product->hasSubUnitStock();
+            $imeis = [];
+            $hasSubUnit = $product->has_imei ? false : $product->hasSubUnitStock();
             $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
             $qtyMain = max(0, (int) ($line['qty_main'] ?? 0));
             $qtySub = $hasSubUnit ? max(0, (int) ($line['qty_sub'] ?? 0)) : 0;
             $quantity = $hasSubUnit ? ($qtyMain * $factor) + $qtySub : $qtyMain;
+
+            if ($product->has_imei) {
+                $tracksImeis = $detail === null
+                    || ProductImei::query()->where('purchase_detail_id', $detail->id)->exists()
+                    || (is_array($line['imeis'] ?? null) && $line['imeis'] !== []);
+
+                if ($tracksImeis) {
+                    $imeis = $this->revisionImeisForLine($detail, $line['imeis'] ?? null);
+                    $quantity = count($imeis);
+                }
+            }
+
             $rate = $line['rate'] ?? null;
 
             if (is_string($rate)) {
@@ -615,6 +669,14 @@ class Purchase extends Model
                 ? $converter->fromSubUnitTotal($quantity, $factor, $mainUnit, (string) $product->sub_unit_name)
                 : $converter->fromMainUnitOnly($quantity, $mainUnit);
 
+            foreach ($imeis as $imei) {
+                if (isset($seenImeis[$imei])) {
+                    throw new InvalidArgumentException('This IMEI is already added');
+                }
+
+                $seenImeis[$imei] = true;
+            }
+
             $prepared[] = [
                 'purchase_detail_id' => $detailId,
                 'product_id' => $product->id,
@@ -622,6 +684,7 @@ class Purchase extends Model
                 'rate' => $rate,
                 'net' => $net,
                 'qty_in_text' => $qtyInText,
+                'imeis' => $imeis,
             ];
         }
 
@@ -629,7 +692,7 @@ class Purchase extends Model
     }
 
     /**
-     * @param  list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string}>  $lines
+     * @param  list<array{purchase_detail_id: ?int, product_id: int, quantity: int, rate: float, net: float, qty_in_text: string, imeis: list<string>}>  $lines
      */
     private function applyRevisionLines(array $lines): void
     {
@@ -698,11 +761,45 @@ class Purchase extends Model
                 throw new InvalidArgumentException('Cannot update: purchase stock has been used.');
             }
 
+            if (ProductImei::query()->where('purchase_detail_id', $detail->id)->where(function ($query): void {
+                $query->where('is_sold', true)->orWhereNotNull('damage_id');
+            })->exists()) {
+                throw new InvalidArgumentException('Cannot update: purchase stock has been used.');
+            }
+
             $quantity = (int) $detail->quantity_in_sub_units;
             $product = Product::query()->lockForUpdate()->findOrFail($detail->product_id);
             $detail->update(['available_main_sub_qty' => 0]);
             $moveStock($product, -$quantity);
             $detail->delete();
+        }
+
+        foreach ($lines as $line) {
+            if ($line['purchase_detail_id'] === null) {
+                continue;
+            }
+
+            $detail = $details->get($line['purchase_detail_id']);
+
+            if ($detail === null) {
+                throw new InvalidArgumentException('Enter a valid quantity');
+            }
+
+            $this->deleteRemovedDetailImeis($detail, $line['imeis']);
+        }
+
+        foreach ($lines as $line) {
+            if ($line['purchase_detail_id'] === null) {
+                continue;
+            }
+
+            $detail = $details->get($line['purchase_detail_id']);
+
+            if ($detail === null) {
+                throw new InvalidArgumentException('Enter a valid quantity');
+            }
+
+            $this->insertAddedDetailImeis($detail, $line['imeis']);
         }
 
         foreach ($lines as $line) {
@@ -712,7 +809,7 @@ class Purchase extends Model
 
             $product = Product::query()->lockForUpdate()->findOrFail($line['product_id']);
 
-            $this->details()->create([
+            $detail = $this->details()->create([
                 'product_id' => $product->id,
                 'quantity_in_sub_units' => $line['quantity'],
                 'qty_in_text' => $line['qty_in_text'],
@@ -721,6 +818,7 @@ class Purchase extends Model
             ]);
 
             $moveStock($product, $line['quantity']);
+            $this->insertAddedDetailImeis($detail, $line['imeis']);
         }
     }
 
@@ -1131,6 +1229,279 @@ class Purchase extends Model
             'ledgerable_type' => $this->getMorphClass(),
             'ledgerable_id' => $this->id,
         ]);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return Collection<int, Product>
+     */
+    private static function productsForLines(array $lines): Collection
+    {
+        $productIds = [];
+
+        foreach ($lines as $line) {
+            $productId = (int) ($line['product_id'] ?? 0);
+
+            if ($productId > 0) {
+                $productIds[$productId] = $productId;
+            }
+        }
+
+        if ($productIds === []) {
+            return collect();
+        }
+
+        return Product::query()
+            ->whereIn('id', array_values($productIds))
+            ->get()
+            ->keyBy('id');
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     * @param  Collection<int, Product>  $products
+     * @return array<int, list<string>>
+     */
+    private static function imeisByLine(array $lines, Collection $products): array
+    {
+        $imeisByLine = [];
+        $seen = [];
+
+        foreach ($lines as $index => $line) {
+            $product = $products->get((int) ($line['product_id'] ?? 0));
+
+            if ($product === null || ! $product->has_imei) {
+                $imeisByLine[$index] = [];
+
+                continue;
+            }
+
+            $imeis = static::validatedLineImeis($line['imeis'] ?? null);
+            $quantity = (int) ($line['quantity_in_sub_units'] ?? 0);
+
+            if (count($imeis) > ProductImei::MAX_PER_LINE) {
+                throw new InvalidArgumentException('A line can include at most 500 IMEIs');
+            }
+
+            if (count($imeis) !== $quantity) {
+                throw new InvalidArgumentException('IMEI count must match quantity');
+            }
+
+            foreach ($imeis as $imei) {
+                if (isset($seen[$imei])) {
+                    throw new InvalidArgumentException('This IMEI is already added');
+                }
+
+                $seen[$imei] = true;
+            }
+
+            $imeisByLine[$index] = $imeis;
+        }
+
+        if ($seen !== [] && static::shopHasAnyImei(array_keys($seen))) {
+            throw new InvalidArgumentException('This IMEI already exists');
+        }
+
+        return $imeisByLine;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function validatedLineImeis(mixed $imeis): array
+    {
+        if (! is_array($imeis) || $imeis === []) {
+            throw new InvalidArgumentException('IMEI count must match quantity');
+        }
+
+        $validated = [];
+
+        foreach ($imeis as $imei) {
+            if (! is_string($imei) && ! is_int($imei)) {
+                throw new InvalidArgumentException('Enter a valid IMEI');
+            }
+
+            $value = (string) $imei;
+
+            if (! preg_match('/^\d{1,'.ProductImei::MAX_LENGTH.'}$/', $value)) {
+                throw new InvalidArgumentException('Enter a valid IMEI');
+            }
+
+            $validated[] = $value;
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  list<string>  $imeis
+     */
+    private static function shopHasAnyImei(array $imeis): bool
+    {
+        foreach (array_chunk($imeis, ProductImei::MAX_PER_LINE) as $chunk) {
+            if (ProductImei::query()->whereIn('imei', $chunk)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function revisionImeisForLine(?PurchaseDetail $detail, mixed $imeis): array
+    {
+        $validated = static::validatedLineImeis($imeis);
+        $seen = [];
+
+        if (count($validated) > ProductImei::MAX_PER_LINE) {
+            throw new InvalidArgumentException('A line can include at most 500 IMEIs');
+        }
+
+        foreach ($validated as $imei) {
+            if (isset($seen[$imei])) {
+                throw new InvalidArgumentException('This IMEI is already added');
+            }
+
+            $seen[$imei] = true;
+        }
+
+        if ($detail === null) {
+            return $validated;
+        }
+
+        $current = ProductImei::query()
+            ->where('purchase_detail_id', $detail->id)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('imei');
+        $next = array_fill_keys($validated, true);
+
+        foreach ($current as $imei => $row) {
+            if (! isset($next[$imei]) && $row->is_sold) {
+                throw new InvalidArgumentException('This IMEI is already sold');
+            }
+
+            if (! isset($next[$imei]) && $row->damage_id !== null) {
+                throw new InvalidArgumentException('Cannot update: purchase stock has been used.');
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  list<string>  $imeis
+     */
+    private function deleteRemovedDetailImeis(PurchaseDetail $detail, array $imeis): void
+    {
+        if ($imeis === []) {
+            return;
+        }
+
+        $current = ProductImei::query()
+            ->where('purchase_detail_id', $detail->id)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('imei');
+        $next = array_fill_keys($imeis, true);
+        $removed = [];
+
+        foreach ($current as $imei => $row) {
+            if (isset($next[$imei])) {
+                continue;
+            }
+
+            if ($row->is_sold) {
+                throw new InvalidArgumentException('This IMEI is already sold');
+            }
+
+            if ($row->damage_id !== null) {
+                throw new InvalidArgumentException('Cannot update: purchase stock has been used.');
+            }
+
+            $removed[] = $imei;
+        }
+
+        foreach (array_chunk($removed, ProductImei::MAX_PER_LINE) as $chunk) {
+            ProductImei::query()
+                ->where('purchase_detail_id', $detail->id)
+                ->whereIn('imei', $chunk)
+                ->where('is_sold', false)
+                ->whereNull('damage_id')
+                ->delete();
+        }
+    }
+
+    /**
+     * @param  list<string>  $imeis
+     */
+    private function insertAddedDetailImeis(PurchaseDetail $detail, array $imeis): void
+    {
+        if ($imeis === []) {
+            return;
+        }
+
+        $current = ProductImei::query()
+            ->where('purchase_detail_id', $detail->id)
+            ->pluck('imei')
+            ->all();
+        $currentLookup = array_fill_keys($current, true);
+        $added = [];
+
+        foreach ($imeis as $imei) {
+            if (! isset($currentLookup[$imei])) {
+                $added[] = $imei;
+            }
+        }
+
+        if ($added === []) {
+            return;
+        }
+
+        if (static::shopHasAnyImei($added)) {
+            throw new InvalidArgumentException('This IMEI already exists');
+        }
+
+        $tenantId = Auth::user()?->tenant_id;
+        $now = now();
+        $rows = [];
+
+        foreach ($added as $imei) {
+            $rows[] = [
+                'product_id' => $detail->product_id,
+                'imei' => $imei,
+                'purchase_id' => $this->id,
+                'purchase_detail_id' => $detail->id,
+                'is_sold' => false,
+                'order_id' => null,
+                'order_detail_id' => null,
+                'tenant_id' => $tenantId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        static::insertImeis($rows);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private static function insertImeis(array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        try {
+            foreach (array_chunk($rows, 100) as $chunk) {
+                ProductImei::query()->insert($chunk);
+            }
+        } catch (UniqueConstraintViolationException) {
+            throw new InvalidArgumentException('Some IMEI already exists');
+        }
     }
 
     /**

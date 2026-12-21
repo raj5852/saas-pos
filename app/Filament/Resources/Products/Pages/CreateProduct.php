@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\Unit;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,28 @@ class CreateProduct extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        if (! Setting::current()->has_imei) {
+            $data['has_imei'] = false;
+        }
+
+        if (! empty($data['has_imei'])) {
+            $defaultUnitId = Unit::defaultUnitId();
+
+            if ($defaultUnitId === null) {
+                Notification::make()
+                    ->title(__('Default unit is missing'))
+                    ->danger()
+                    ->send();
+
+                $this->halt();
+            }
+
+            $data['unit_id'] = $defaultUnitId;
+            $data['sub_unit'] = null;
+            $this->openingMainStock = 0;
+            $this->openingSubStock = 0;
+        }
+
         $unit = Unit::query()->findOrFail($data['unit_id']);
 
         $data['main_unit_name'] = $unit->unit_name;
@@ -35,10 +59,12 @@ class CreateProduct extends CreateRecord
             ? Product::calculateSubUnitSalePrice((float) $data['sale_price'], $unit->related_by_value)
             : null;
 
-        $this->openingMainStock = (int) ($data['first_opening_stock'] ?? 0);
-        $this->openingSubStock = filled($data['sub_unit'] ?? null)
-            ? (int) ($data['second_opening_stock'] ?? 0)
-            : 0;
+        if (empty($data['has_imei'])) {
+            $this->openingMainStock = (int) ($data['first_opening_stock'] ?? 0);
+            $this->openingSubStock = filled($data['sub_unit'] ?? null)
+                ? (int) ($data['second_opening_stock'] ?? 0)
+                : 0;
+        }
 
         unset(
             $data['first_opening_stock'],

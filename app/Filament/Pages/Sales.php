@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
+use App\Models\Setting;
 use BackedEnum;
 use Barryvdh\DomPDF\PDF;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -120,6 +121,13 @@ class Sales extends Page implements HasTable
                     ->wrap()
                     ->width('18rem')
                     ->placeholder('—'),
+                TextColumn::make('imeis.imei')
+                    ->label(__('IMEI'))
+                    ->wrapHeader()
+                    ->listWithLineBreaks()
+                    ->placeholder('—')
+                    ->searchable()
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei),
                 TextColumn::make('date')
                     ->label(__('Date'))
                     ->wrapHeader()
@@ -238,8 +246,28 @@ class Sales extends Page implements HasTable
                             fn (Builder $detailQuery): Builder => $detailQuery->where('product_id', (int) $productId),
                         );
                     }),
+                Filter::make('imei')
+                    ->schema([
+                        TextInput::make('imei')
+                            ->label(__('IMEI')),
+                    ])
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $imei = trim((string) ($data['imei'] ?? ''));
+
+                        if ($imei === '') {
+                            return $query;
+                        }
+
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $imei);
+
+                        return $query->whereHas(
+                            'imeis',
+                            fn (Builder $imeiQuery): Builder => $imeiQuery->where('imei', 'like', "%{$escaped}%"),
+                        );
+                    }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(5)
+            ->filtersFormColumns(6)
             ->deferFilters(false)
             ->defaultSort('date', 'desc')
             ->headerActions([
@@ -439,7 +467,7 @@ class Sales extends Page implements HasTable
     public function getTableQuery(): Builder
     {
         return Order::query()
-            ->with(['customer', 'details.product']);
+            ->with(['customer', 'details.product', 'imeis']);
     }
 
     #[Unexposed]

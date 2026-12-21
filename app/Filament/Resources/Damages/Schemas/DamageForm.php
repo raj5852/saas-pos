@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Damages\Schemas;
 
 use App\Models\Product;
+use App\Models\ProductImei;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -49,14 +50,24 @@ class DamageForm
                             ->dehydrated(false),
                         Hidden::make('_available_stock_in_text')
                             ->dehydrated(false),
+                        Hidden::make('_has_imei')
+                            ->dehydrated(false),
+                        Select::make('imeis')
+                            ->label(__('IMEI'))
+                            ->multiple()
+                            ->searchable()
+                            ->options(fn (Get $get): array => self::unsoldImeiOptions($get('product_id')))
+                            ->required(fn (Get $get): bool => (bool) $get('_has_imei'))
+                            ->visible(fn (Get $get): bool => (bool) $get('_has_imei'))
+                            ->columnSpanFull(),
                         TextInput::make('main_unit_qty')
                             ->label(fn (Get $get): string => self::mainQuantityLabel($get))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
                             ->default(0)
-                            ->required(fn (Get $get): bool => filled($get('product_id')))
-                            ->visible(fn (Get $get): bool => filled($get('product_id'))),
+                            ->required(fn (Get $get): bool => filled($get('product_id')) && ! $get('_has_imei'))
+                            ->visible(fn (Get $get): bool => filled($get('product_id')) && ! $get('_has_imei')),
                         TextInput::make('sub_unit_qty')
                             ->label(fn (Get $get): string => self::subQuantityLabel($get))
                             ->numeric()
@@ -64,6 +75,7 @@ class DamageForm
                             ->minValue(0)
                             ->default(0)
                             ->visible(fn (Get $get): bool => filled($get('product_id'))
+                                && ! $get('_has_imei')
                                 && filled($get('_sub_unit_name'))),
                         DatePicker::make('date')
                             ->required()
@@ -104,8 +116,10 @@ class DamageForm
             $set('_main_unit_name', null);
             $set('_sub_unit_name', null);
             $set('_available_stock_in_text', null);
+            $set('_has_imei', false);
             $set('main_unit_qty', 0);
             $set('sub_unit_qty', 0);
+            $set('imeis', []);
 
             return;
         }
@@ -125,7 +139,26 @@ class DamageForm
         $set('_main_unit_name', $product->main_unit_name);
         $set('_sub_unit_name', $product->hasSubUnitStock() ? $product->sub_unit_name : null);
         $set('_available_stock_in_text', $product->inventory?->available_stock_in_text ?? $zeroText);
+        $set('_has_imei', (bool) $product->has_imei);
         $set('main_unit_qty', 0);
         $set('sub_unit_qty', 0);
+        $set('imeis', []);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function unsoldImeiOptions(mixed $productId): array
+    {
+        if (blank($productId)) {
+            return [];
+        }
+
+        return ProductImei::query()
+            ->unsold()
+            ->where('product_id', $productId)
+            ->orderBy('imei')
+            ->pluck('imei', 'imei')
+            ->all();
     }
 }

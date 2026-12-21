@@ -4,12 +4,15 @@ namespace App\Filament\Resources\Damages\Tables;
 
 use App\Models\Damage;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Services\ProductDamageRecorder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,6 +36,12 @@ class DamagesTable
                     ->label(__('Damaged qty'))
                     ->label(__('Quantity'))
                     ->searchable(),
+                TextColumn::make('productImeis.imei')
+                    ->label(__('IMEI'))
+                    ->listWithLineBreaks()
+                    ->placeholder('—')
+                    ->searchable()
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei),
 
                 TextColumn::make('note')
                     ->limit(40)
@@ -61,8 +70,28 @@ class DamagesTable
 
                         return $query->where('product_id', (int) $productId);
                     }),
+                Filter::make('imei')
+                    ->schema([
+                        TextInput::make('imei')
+                            ->label(__('IMEI')),
+                    ])
+                    ->visible(fn (): bool => (bool) Setting::current()->has_imei)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $imei = trim((string) ($data['imei'] ?? ''));
+
+                        if ($imei === '') {
+                            return $query;
+                        }
+
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $imei);
+
+                        return $query->whereHas(
+                            'productImeis',
+                            fn (Builder $imeiQuery): Builder => $imeiQuery->where('imei', 'like', "%{$escaped}%"),
+                        );
+                    }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(1)
+            ->filtersFormColumns(fn (): int => Setting::current()->has_imei ? 2 : 1)
             ->deferFilters(false)
             ->recordActions([
                 self::makeDeleteAction(DeleteAction::make()),

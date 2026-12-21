@@ -22,6 +22,10 @@
             isWalkIn: @js((bool) $order->customer?->is_default),
             accounts: @js($this->accountOptions()),
                 smallest(line) {
+                    if (line.hasImei) {
+                        return Math.min((line.selectedImeis || []).length, line.ordered)
+                    }
+
                     const main = parseInt(line.qtyMain, 10)
                     const safeMain = Number.isFinite(main) && main > 0 ? main : 0
 
@@ -35,7 +39,36 @@
 
                     return Math.min((safeMain * factor) + safeSub, line.ordered)
                 },
+                toggleReturnImei(line, imei) {
+                    if (! Array.isArray(line.selectedImeis)) {
+                        line.selectedImeis = []
+                    }
+
+                    if (line.selectedImeis.includes(imei)) {
+                        line.selectedImeis = line.selectedImeis.filter((value) => value !== imei)
+                    } else {
+                        line.selectedImeis.push(imei)
+                    }
+
+                    line.qtyMain = line.selectedImeis.length
+                    line.qtySub = 0
+
+                    if (this.open && ! this.cashEdited) {
+                        this.cash = this.money(this.refundable())
+                    }
+                },
                 normalize(line) {
+                    if (line.hasImei) {
+                        line.qtyMain = (line.selectedImeis || []).length
+                        line.qtySub = 0
+
+                        if (this.open && ! this.cashEdited) {
+                            this.cash = this.money(this.refundable())
+                        }
+
+                        return
+                    }
+
                     const total = this.smallest(line)
 
                     if (! line.hasSubUnit) {
@@ -113,6 +146,7 @@
                     .map((line) => ({
                         order_detail_id: line.id,
                         main_sub_qty: this.smallest(line),
+                        imeis: line.hasImei ? (line.selectedImeis || []) : [],
                     }))
                     .filter((line) => line.main_sub_qty > 0)
 
@@ -188,7 +222,10 @@
                                 </button>
                             </div>
 
-                            <div class="grid gap-3" :class="line.hasSubUnit ? 'grid-cols-2' : 'max-w-36'">
+                            <div x-show="line.hasImei" x-cloak>
+                                @include('filament.pages.sale-return-imei-tags')
+                            </div>
+                            <div class="grid gap-3" x-show="! line.hasImei" :class="line.hasSubUnit ? 'grid-cols-2' : 'max-w-36'">
                                 <label class="block min-w-0">
                                     <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
                                     <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtyMain" x-on:blur="normalize(line)" />
@@ -234,7 +271,10 @@
                                     <td class="px-3 py-3 text-end align-top text-zinc-950 tabular-nums dark:text-white" x-text="money(line.unitPrice)"></td>
                                     <td class="px-3 py-3 align-top break-words text-zinc-700 dark:text-zinc-300" x-text="line.qtyText"></td>
                                     <td class="px-3 py-3 align-top">
-                                        <div class="flex items-end gap-2">
+                                        <div x-show="line.hasImei" x-cloak>
+                                            @include('filament.pages.sale-return-imei-tags')
+                                        </div>
+                                        <div class="flex items-end gap-2" x-show="! line.hasImei">
                                             <label class="block">
                                                 <span class="mb-1 block text-[10px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
                                                 <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtyMain" x-on:blur="normalize(line)" />

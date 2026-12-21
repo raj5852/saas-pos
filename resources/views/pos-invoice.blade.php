@@ -113,6 +113,7 @@
                             <td class="py-2 pr-1 tabular-nums text-stone-500">{{ $loop->iteration }}</td>
                             <td class="py-2 pr-1">
                                 <p class="font-medium text-stone-900">{{ $line['item'] }}</p>
+                                @include('partials.invoice-imeis')
                                 <p class="mt-0.5 text-[9.5px] text-stone-500">
                                     {{ $line['qty'] }}@if (filled($line['unit'] ?? null)) {{ $line['unit'] }}@endif
                                     <span class="text-stone-400"> @ </span>

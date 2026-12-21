@@ -6,6 +6,7 @@ use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Enums\PanelColor;
 use App\Enums\ShopLocale;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -100,6 +101,10 @@ class SettingForm
                         ->label(__('Currency'))
                         ->required()
                         ->maxLength(10),
+                    Checkbox::make('has_variant')
+                        ->label(__('Has variant')),
+                    Checkbox::make('has_imei')
+                        ->label(__('Has IMEI')),
                 ]),
             Section::make(__('Appearance'))
                 ->columns(2)

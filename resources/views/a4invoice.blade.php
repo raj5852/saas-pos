@@ -105,7 +105,10 @@
                     @foreach ($lines as $line)
                         <tr>
                             <td class="border border-stone-400 px-2 py-2 text-center tabular-nums">{{ $loop->iteration }}</td>
-                            <td class="border border-stone-400 px-3 py-2">{{ $line['item'] }}</td>
+                            <td class="border border-stone-400 px-3 py-2">
+                                {{ $line['item'] }}
+                                @include('partials.invoice-imeis')
+                            </td>
                             <td class="border border-stone-400 px-3 py-2 text-center">{{ $line['qty'] }} {{ $line['unit'] }}</td>
                             <td class="border border-stone-400 px-3 py-2 text-right tabular-nums">{{ $money($line['rate']) }}</td>
                             <td class="border border-stone-400 px-3 py-2 text-right tabular-nums">{{ $money($line['amount']) }}</td>

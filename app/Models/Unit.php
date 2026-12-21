@@ -52,6 +52,13 @@ class Unit extends Model
         return $this->hasMany(Unit::class, 'related_to_unit');
     }
 
+    public static function defaultUnitId(): ?int
+    {
+        $id = static::query()->where('is_default', true)->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     public static function unitName(int|string|null $unitId): ?string
     {
         if (blank($unitId)) {

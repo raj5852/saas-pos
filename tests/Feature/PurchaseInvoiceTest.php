@@ -4,6 +4,7 @@ use App\Enums\InvoiceDesign;
 use App\Enums\InvoiceLogoType;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use App\Models\Setting;
@@ -83,6 +84,21 @@ test('a purchase invoice uses the pos layout when invoice design is pos printer'
         ->assertSee('Due')
         ->assertDontSee('Client Name')
         ->assertDontSee('Net.A');
+});
+
+test('a purchase invoice shows the line imeis', function () {
+    $purchase = purchaseInvoice();
+    $detail = $purchase->details()->firstOrFail();
+    ProductImei::query()->create([
+        'product_id' => $detail->product_id,
+        'imei' => '111111111111111',
+        'purchase_id' => $purchase->id,
+        'purchase_detail_id' => $detail->id,
+    ]);
+
+    $this->get(route('a4-invoice.show', $purchase))
+        ->assertOk()
+        ->assertSee('111111111111111');
 });
 
 test('a guest is sent to the panel login before a purchase invoice', function () {

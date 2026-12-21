@@ -27,7 +27,18 @@
                 refundAccountId: '',
                 notice: '',
                 saving: false,
+                imeiDraft: {},
+                imeiError: {},
+                imeiMessages: {
+                    tooLong: @js(__('IMEI must be 20 digits or fewer')),
+                    duplicate: @js(__('This IMEI is already added')),
+                    max: @js(__('A line can include at most 500 IMEIs')),
+                },
                 smallest(line) {
+                    if (line.tracksImeis) {
+                        return Array.isArray(line.imeis) ? line.imeis.length : 0
+                    }
+
                     const main = parseInt(line.qtyMain, 10)
                     const safeMain = Number.isFinite(main) && main > 0 ? main : 0
 
@@ -101,23 +112,98 @@
                         name: product.name,
                         price: product.price,
                         mainUnitName: product.mainUnitName,
+                        main_unit_name: product.main_unit_name || product.mainUnitName,
                         subUnitName: product.subUnitName,
                         qtyMain: product.qtyMain,
                         qtySub: product.qtySub,
                         factor: product.factor,
                         hasSubUnit: product.hasSubUnit,
+                        hasImei: !! product.hasImei,
+                        tracksImeis: !! product.tracksImeis,
+                        imeis: Array.isArray(product.imeis) ? product.imeis : [],
                     })
                     this.productQuery = ''
                     this.productResults = []
                     this.productSearchOpen = false
                 },
+                addImeis(index, raw) {
+                    const line = this.lines[index]
+
+                    if (! line?.tracksImeis) {
+                        return
+                    }
+
+                    if (! Array.isArray(line.imeis)) {
+                        line.imeis = []
+                    }
+
+                    const parts = String(raw ?? '').split(/[\s,]+/)
+                    let error = ''
+
+                    for (const part of parts) {
+                        const digits = String(part).replace(/\D+/g, '')
+
+                        if (digits === '') {
+                            continue
+                        }
+
+                        if (digits.length > 20) {
+                            error = this.imeiMessages.tooLong
+                            continue
+                        }
+
+                        if (line.imeis.includes(digits)) {
+                            error = this.imeiMessages.duplicate
+                            continue
+                        }
+
+                        if (line.imeis.length >= 500) {
+                            error = this.imeiMessages.max
+                            break
+                        }
+
+                        line.imeis.push(digits)
+                    }
+
+                    this.imeiError[index] = error
+                    line.qtyMain = line.imeis.length
+                    line.qtySub = 0
+                },
+                commitImeiDraft(index) {
+                    const draft = String(this.imeiDraft[index] ?? '').trim()
+
+                    if (draft === '') {
+                        return
+                    }
+
+                    this.addImeis(index, draft)
+                    this.imeiDraft[index] = ''
+                },
+                pasteImeis(index, event) {
+                    const text = event.clipboardData?.getData('text') ?? ''
+                    this.addImeis(index, text)
+                    this.imeiDraft[index] = ''
+                },
+                removeImei(index, imei) {
+                    const line = this.lines[index]
+
+                    if (! line?.tracksImeis || ! Array.isArray(line.imeis)) {
+                        return
+                    }
+
+                    line.imeis = line.imeis.filter((value) => value !== imei)
+                    this.imeiError[index] = ''
+                    line.qtyMain = line.imeis.length
+                    line.qtySub = 0
+                },
                 linePayload() {
                     return this.lines.map((line) => ({
                         order_detail_id: typeof line.id === 'number' ? line.id : null,
                         product_id: line.productId,
-                        qty_main: line.qtyMain,
+                        qty_main: line.tracksImeis ? (line.imeis || []).length : line.qtyMain,
                         qty_sub: line.qtySub,
                         price: line.price,
+                        imeis: line.tracksImeis ? (line.imeis || []) : [],
                     }))
                 },
                 async updateSale() {
@@ -273,7 +359,10 @@
                                     </svg>
                                 </button>
                             </div>
-                            <div class="grid gap-3" :class="line.hasSubUnit ? 'grid-cols-2' : 'max-w-36'">
+                            <div x-show="line.tracksImeis" x-cloak>
+                                @include('filament.pages.add-purchase-imei-tags')
+                            </div>
+                            <div class="grid gap-3" x-show="! line.tracksImeis" :class="line.hasSubUnit ? 'grid-cols-2' : 'max-w-36'">
                                 <label class="block min-w-0">
                                     <span class="mb-1 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
                                     <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} min-h-11 w-full px-2 text-base" x-model.number="line.qtyMain" />
@@ -316,7 +405,10 @@
                                     <td class="px-3 py-3 align-middle text-zinc-500 tabular-nums" x-text="index + 1"></td>
                                     <td class="px-3 py-3 align-middle font-medium break-words text-zinc-950 dark:text-white" x-text="line.name"></td>
                                     <td class="px-3 py-3 align-middle">
-                                        <div class="flex items-end gap-2">
+                                        <div x-show="line.tracksImeis" x-cloak>
+                                            @include('filament.pages.add-purchase-imei-tags')
+                                        </div>
+                                        <div class="flex items-end gap-2" x-show="! line.tracksImeis">
                                             <label class="block">
                                                 <span class="mb-1 block text-[10px] font-medium tracking-wide text-zinc-500 uppercase" x-text="line.mainUnitName"></span>
                                                 <input type="number" min="0" step="1" inputmode="numeric" class="{{ $inputClass }} w-16 px-2 py-1.5 text-sm" x-model.number="line.qtyMain" />

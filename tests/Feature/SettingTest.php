@@ -69,7 +69,9 @@ test('each tenant receives one settings row with the default choices', function 
         ->and($first->invoice_design)->toBe(InvoiceDesign::A4)
         ->and($first->barcode_type)->toBe(BarcodeType::Single)
         ->and($first->primary_color)->toBe(PanelColor::Amber)
-        ->and($first->locale)->toBe(ShopLocale::English);
+        ->and($first->locale)->toBe(ShopLocale::English)
+        ->and($first->has_variant)->toBeFalse()
+        ->and($first->has_imei)->toBeFalse();
 
     $this->actingAs($secondUser);
 

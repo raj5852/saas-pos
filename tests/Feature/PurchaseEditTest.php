@@ -5,7 +5,10 @@ use App\Enums\TransitionType;
 use App\Filament\Pages\PurchaseEdit;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImei;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
@@ -226,6 +229,140 @@ test('advance used on the purchase goes back before cash returns to the account'
         ->and(SupplierLedger::query()->where('type', SupplierLedgerType::Wallet)->where('debit', 0)->where('credit', 0)->count())->toBe(1);
 });
 
+test('the purchase edit page shows imei tags for an imei line', function () {
+    ['purchase' => $purchase] = purchaseEditImeiFixture($this);
+
+    config(['app.env' => 'local']);
+
+    $page = new PurchaseEdit;
+    $page->mount($purchase);
+    $lines = $page->editLines();
+
+    expect($lines[0]['tracksImeis'])->toBeTrue()
+        ->and($lines[0]['imeis'])->toBe(['111111111111111', '222222222222222']);
+
+    $this->get(PurchaseEdit::getUrl(['purchase' => $purchase]))
+        ->assertOk()
+        ->assertSee('Enter, comma, or paste to add');
+});
+
+test('adding an imei on purchase edit raises quantity stock and payable', function () {
+    ['purchase' => $purchase, 'product' => $product, 'account' => $account] = purchaseEditImeiFixture($this);
+    $detail = $purchase->details()->firstOrFail();
+
+    $purchase->revise([[
+        'purchase_detail_id' => $detail->id,
+        'product_id' => $product->id,
+        'qty_main' => 3,
+        'qty_sub' => 0,
+        'rate' => 10000,
+        'imeis' => ['111111111111111', '222222222222222', '333333333333333'],
+    ]], [
+        ['account_id' => $account->id, 'amount' => 10000],
+    ]);
+
+    $purchase->refresh();
+
+    expect($purchase->payable)->toBe('30000.00')
+        ->and($detail->fresh()->quantity_in_sub_units)->toBe(3)
+        ->and($product->inventory()->first()?->available_stock)->toBe(3)
+        ->and(ProductImei::query()->where('imei', '333333333333333')->value('is_sold'))->toBeFalse()
+        ->and(ProductImei::query()->count())->toBe(3);
+});
+
+test('removing an unsold imei on purchase edit lowers quantity and deletes that row', function () {
+    ['purchase' => $purchase, 'product' => $product, 'account' => $account] = purchaseEditImeiFixture($this);
+    $detail = $purchase->details()->firstOrFail();
+
+    $purchase->revise([[
+        'purchase_detail_id' => $detail->id,
+        'product_id' => $product->id,
+        'qty_main' => 1,
+        'qty_sub' => 0,
+        'rate' => 10000,
+        'imeis' => ['111111111111111'],
+    ]], [], $account->id);
+
+    expect($purchase->fresh()->payable)->toBe('10000.00')
+        ->and($product->inventory()->first()?->available_stock)->toBe(1)
+        ->and(ProductImei::query()->where('imei', '111111111111111')->exists())->toBeTrue()
+        ->and(ProductImei::query()->where('imei', '222222222222222')->exists())->toBeFalse();
+});
+
+test('removing a sold imei on purchase edit is refused', function () {
+    ['purchase' => $purchase, 'product' => $product, 'account' => $account] = purchaseEditImeiFixture($this);
+    $detail = $purchase->details()->firstOrFail();
+    $customer = Customer::query()->create([
+        'name' => 'Karim Mia',
+        'wallet_balance' => 0,
+    ]);
+
+    Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 1,
+            'qty_in_text' => '1 Pices',
+            'price' => 15000,
+            'net_amount' => 15000,
+            'imeis' => ['111111111111111'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 15000]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    expect(fn () => $purchase->revise([[
+        'purchase_detail_id' => $detail->id,
+        'product_id' => $product->id,
+        'qty_main' => 1,
+        'qty_sub' => 0,
+        'rate' => 10000,
+        'imeis' => ['222222222222222'],
+    ]]))->toThrow(InvalidArgumentException::class, 'This IMEI is already sold');
+
+    expect(ProductImei::query()->where('imei', '111111111111111')->value('is_sold'))->toBeTrue()
+        ->and($purchase->fresh()->payable)->toBe('20000.00')
+        ->and($product->inventory()->first()?->available_stock)->toBe(1);
+});
+
+test('an imei that already exists in the shop is refused on purchase edit', function () {
+    ['purchase' => $purchase, 'product' => $product, 'supplier' => $supplier, 'account' => $account] = purchaseEditImeiFixture($this);
+    $detail = $purchase->details()->firstOrFail();
+
+    Purchase::record(
+        supplier: $supplier,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 1,
+            'qty_in_text' => '1 Pices',
+            'purchase_rate' => 10000,
+            'net_purchase_rate' => 10000,
+            'imeis' => ['444444444444444'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 10000]],
+        walletPaid: 0,
+        note: null,
+    );
+
+    expect(fn () => $purchase->revise([[
+        'purchase_detail_id' => $detail->id,
+        'product_id' => $product->id,
+        'qty_main' => 3,
+        'qty_sub' => 0,
+        'rate' => 10000,
+        'imeis' => ['111111111111111', '222222222222222', '444444444444444'],
+    ]]))->toThrow(InvalidArgumentException::class, 'This IMEI already exists');
+
+    expect(ProductImei::query()->where('purchase_id', $purchase->id)->count())->toBe(2)
+        ->and($purchase->fresh()->payable)->toBe('20000.00');
+});
+
 /**
  * @return array{purchase: Purchase, product: Product, account: Account, supplier: Supplier}
  */
@@ -289,5 +426,58 @@ function purchaseEditLine(Purchase $purchase, Product $product, int $qtyMain, fl
         'qty_main' => $qtyMain,
         'qty_sub' => 0,
         'rate' => $rate,
+    ];
+}
+
+/**
+ * @return array{purchase: Purchase, product: Product, account: Account, supplier: Supplier}
+ */
+function purchaseEditImeiFixture(object $test): array
+{
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $test->actingAs($user);
+
+    $supplier = Supplier::query()->create([
+        'name' => 'Rahim Store',
+        'wallet_balance' => 0,
+    ]);
+    $account = Account::query()->create(['name' => 'Cash', 'opening_balance' => 50000]);
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 10000,
+        'has_imei' => true,
+    ]);
+    $product->inventory()->create($product->openingInventoryAttributes(0, 0));
+
+    $purchase = Purchase::record(
+        supplier: $supplier,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'quantity_in_sub_units' => 2,
+            'qty_in_text' => '2 Pices',
+            'purchase_rate' => 10000,
+            'net_purchase_rate' => 20000,
+            'imeis' => ['111111111111111', '222222222222222'],
+        ]],
+        payments: [
+            ['account_id' => $account->id, 'amount' => 20000],
+        ],
+        walletPaid: 0,
+        note: null,
+    );
+
+    return [
+        'purchase' => $purchase,
+        'product' => $product,
+        'account' => $account,
+        'supplier' => $supplier,
     ];
 }

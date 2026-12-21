@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Unit;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -112,6 +113,29 @@ class ProductForm
                     ->columns(2)
                     ->hiddenOn('edit')
                     ->schema([
+                        Checkbox::make('has_imei')
+                            ->label(__('Has IMEI'))
+                            ->live()
+                            ->columnSpanFull()
+                            ->visible(fn (): bool => Setting::current()->has_imei)
+                            ->afterStateUpdated(function (Set $set, ?bool $state): void {
+                                if (! $state) {
+                                    return;
+                                }
+
+                                $defaultUnitId = Unit::defaultUnitId();
+
+                                if ($defaultUnitId === null) {
+                                    return;
+                                }
+
+                                $set('unit_id', $defaultUnitId);
+                                $set('_main_unit_name', Unit::unitName($defaultUnitId));
+                                $set('sub_unit', null);
+                                $set('_sub_unit_name', null);
+                                $set('first_opening_stock', 0);
+                                $set('second_opening_stock', null);
+                            }),
                         Hidden::make('_main_unit_name')
                             ->dehydrated(false),
                         Hidden::make('_sub_unit_name')
@@ -123,6 +147,8 @@ class ProductForm
                             ->preload()
                             ->required()
                             ->live()
+                            ->disabled(fn (Get $get): bool => (bool) $get('has_imei'))
+                            ->dehydrated()
                             ->afterStateHydrated(function (Set $set, mixed $state): void {
                                 $set('_main_unit_name', Unit::unitName($state));
                             })
@@ -138,6 +164,7 @@ class ProductForm
                             ->searchable()
                             ->preload()
                             ->live()
+                            ->hidden(fn (Get $get): bool => (bool) $get('has_imei'))
                             ->disabled(fn (Get $get): bool => Unit::subunitOptions($get('unit_id')) === [])
                             ->afterStateHydrated(function (Set $set, mixed $state): void {
                                 $set('_sub_unit_name', Unit::unitName($state));
@@ -165,7 +192,8 @@ class ProductForm
                             ->integer()
                             ->minValue(0)
                             ->maxValue(999_999)
-                            ->default(0),
+                            ->default(0)
+                            ->hidden(fn (Get $get): bool => (bool) $get('has_imei')),
                         TextInput::make('second_opening_stock')
                             ->label(function (Get $get): string {
                                 $label = __('Sub opening stock');
@@ -177,8 +205,8 @@ class ProductForm
                             ->integer()
                             ->minValue(0)
                             ->maxValue(999_999)
-                            ->visible(fn (Get $get): bool => filled($get('sub_unit')))
-                            ->required(fn (Get $get): bool => filled($get('sub_unit'))),
+                            ->visible(fn (Get $get): bool => ! $get('has_imei') && filled($get('sub_unit')))
+                            ->required(fn (Get $get): bool => ! $get('has_imei') && filled($get('sub_unit'))),
                     ]),
                 Section::make(__('Pricing'))
                     ->icon(Heroicon::OutlinedBanknotes)

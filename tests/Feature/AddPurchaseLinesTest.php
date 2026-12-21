@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -37,6 +38,8 @@ test('append product line adds row with purchase cost rate and default qty', fun
         ->and($page->lines[0]['rate'])->toBe('9.50')
         ->and($page->lines[0]['has_sub_unit'])->toBeFalse()
         ->and($page->lines[0]['qty_main'])->toBe(1)
+        ->and($page->lines[0]['has_imei'])->toBeFalse()
+        ->and($page->lines[0]['imeis'])->toBe([])
         ->and($page->lines[0]['sub_total'])->toBe('9.50')
         ->and($page->grandTotal())->toBe(9.5);
 });
@@ -508,4 +511,161 @@ test('sync line totals normalizes single unit qty rate and sub totals', function
         ->and($page->lines[0]['qty_in_text'])->toBe('3 Pices')
         ->and($page->lines[0]['sub_total'])->toBe('31.50')
         ->and($page->grandTotal())->toBe(31.5);
+});
+
+test('imei product line starts with no tags and zero qty', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 12000,
+        'has_imei' => true,
+    ]);
+
+    $page = new AddPurchase;
+    $page->appendProductLine($product->id);
+
+    expect($page->lines)->toHaveCount(1)
+        ->and($page->lines[0]['has_imei'])->toBeTrue()
+        ->and($page->lines[0]['imeis'])->toBe([])
+        ->and($page->lines[0]['qty_main'])->toBe(0)
+        ->and($page->lines[0]['quantity_in_sub_units'])->toBe(0)
+        ->and($page->lines[0]['sub_total'])->toBe('0.00')
+        ->and($page->imeiFocusIndex)->toBe(0);
+});
+
+test('selecting the same imei product again does not raise qty', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Nokia 105',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 2000,
+        'purchase_cost' => 1500,
+        'has_imei' => true,
+    ]);
+
+    $page = new AddPurchase;
+    $page->appendProductLine($product->id);
+    $page->lines[0]['imeis'] = ['123456789012345'];
+    $page->syncLineTotals();
+    $page->appendProductLine($product->id);
+
+    expect($page->lines)->toHaveCount(1)
+        ->and($page->lines[0]['imeis'])->toBe(['123456789012345'])
+        ->and($page->lines[0]['qty_main'])->toBe(1)
+        ->and($page->imeiFocusIndex)->toBe(0);
+});
+
+test('sync line totals sets imei qty from the tag count', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Pixel',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+        'has_imei' => true,
+    ]);
+
+    $page = new AddPurchase;
+    $page->lines = [[
+        'product_id' => $product->id,
+        'product_name' => 'Pixel',
+        'rate' => '80.00',
+        'has_sub_unit' => false,
+        'main_unit_name' => 'Pices',
+        'sub_unit_name' => null,
+        'related_by_value' => null,
+        'qty_main' => 9,
+        'qty_sub' => 0,
+        'quantity_in_sub_units' => 9,
+        'qty_in_text' => '9 Pices',
+        'sub_total' => '720.00',
+        'has_imei' => true,
+        'imeis' => ['111111111111111', '222222222222222', '111111111111111', 'abc', '123456789012345678901'],
+    ]];
+
+    expect($page->syncLineTotals())->toBeNull()
+        ->and($page->lines[0]['imeis'])->toBe(['111111111111111', '222222222222222'])
+        ->and($page->lines[0]['qty_main'])->toBe(2)
+        ->and($page->lines[0]['quantity_in_sub_units'])->toBe(2)
+        ->and($page->lines[0]['qty_in_text'])->toBe('2 Pices')
+        ->and($page->lines[0]['sub_total'])->toBe('160.00')
+        ->and($page->grandTotal())->toBe(160.0);
+});
+
+test('an imei line with no tags is rejected as a zero quantity', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Pixel',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 100,
+        'purchase_cost' => 80,
+        'has_imei' => true,
+    ]);
+
+    $page = new AddPurchase;
+    $page->appendProductLine($product->id);
+
+    expect($page->syncLineTotals())->toBe('Enter a valid quantity')
+        ->and($page->lines[0]['qty_main'])->toBe(0);
+});
+
+test('add purchase shows the imei tag box for an imei product', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $unit = Unit::query()->create(['unit_name' => 'Pices']);
+    $category = Category::query()->create(['name' => 'Phones']);
+    $product = Product::query()->create([
+        'product_name' => 'Samsung A05',
+        'category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'main_unit_name' => 'Pices',
+        'sale_price' => 15000,
+        'purchase_cost' => 12000,
+        'has_imei' => true,
+    ]);
+
+    config(['app.env' => 'local']);
+
+    Livewire::test(AddPurchase::class)
+        ->call('appendProductLine', $product->id)
+        ->assertSee('Enter, comma, or paste to add')
+        ->assertSet('lines.0.product_name', 'Samsung A05')
+        ->assertSet('lines.0.has_imei', true);
 });

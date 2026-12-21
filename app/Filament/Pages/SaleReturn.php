@@ -6,6 +6,7 @@ use App\Filament\Concerns\TranslatesNavigation;
 use App\Models\Account;
 use App\Models\Order;
 use App\Models\OrderDetail;
+use App\Models\ProductImei;
 use App\Models\ReturnListProduct;
 use App\Services\StockInTextConverter;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -40,7 +41,7 @@ class SaleReturn extends Page
     }
 
     /**
-     * @param  array<int, array{order_detail_id: int, main_sub_qty: int}>  $lines
+     * @param  array<int, array{order_detail_id: int, main_sub_qty: int, imeis?: list<string>}>  $lines
      */
     public function submitReturn(array $lines, bool $refundCash, string $cashAmount, mixed $accountId): void
     {
@@ -56,16 +57,32 @@ class SaleReturn extends Page
         $kept = [];
 
         foreach ($lines as $line) {
-            $quantity = (int) ($line['main_sub_qty'] ?? 0);
+            $imeis = [];
+
+            if (is_array($line['imeis'] ?? null)) {
+                foreach ($line['imeis'] as $imei) {
+                    if (is_string($imei) || is_int($imei)) {
+                        $imeis[] = (string) $imei;
+                    }
+                }
+            }
+
+            $quantity = $imeis !== [] ? count($imeis) : (int) ($line['main_sub_qty'] ?? 0);
 
             if ($quantity < 1) {
                 continue;
             }
 
-            $kept[] = [
+            $keptLine = [
                 'order_detail_id' => (int) ($line['order_detail_id'] ?? 0),
                 'main_sub_qty' => $quantity,
             ];
+
+            if ($imeis !== []) {
+                $keptLine['imeis'] = $imeis;
+            }
+
+            $kept[] = $keptLine;
         }
 
         if ($kept === []) {
@@ -135,15 +152,24 @@ class SaleReturn extends Page
      *     factor: int,
      *     qtyMain: int,
      *     qtySub: int,
+     *     hasImei: bool,
+     *     soldImeis: list<string>,
+     *     selectedImeis: list<string>,
      * }>
      */
     #[Unexposed]
     public function returnLines(): array
     {
         $converter = app(StockInTextConverter::class);
+        $soldImeisByDetail = ProductImei::query()
+            ->where('order_id', $this->order->id)
+            ->where('is_sold', true)
+            ->orderBy('imei')
+            ->get()
+            ->groupBy('order_detail_id');
 
         return $this->order->details
-            ->map(function (OrderDetail $detail) use ($converter): ?array {
+            ->map(function (OrderDetail $detail) use ($converter, $soldImeisByDetail): ?array {
                 $returned = (int) ReturnListProduct::query()
                     ->where('order_detail_id', $detail->id)
                     ->sum('main_sub_unit');
@@ -154,7 +180,9 @@ class SaleReturn extends Page
                 }
 
                 $product = $detail->product;
-                $hasSubUnit = filled($product?->sub_unit_name) && (int) $product?->related_by_value > 0;
+                $soldImeis = $soldImeisByDetail->get($detail->id)?->pluck('imei')->values()->all() ?? [];
+                $hasImei = (bool) $product?->has_imei && $soldImeis !== [];
+                $hasSubUnit = ! $hasImei && filled($product?->sub_unit_name) && (int) $product?->related_by_value > 0;
                 $factor = $hasSubUnit ? (int) $product->related_by_value : 1;
                 $qtyText = $returned === 0
                     ? $detail->qty_in_text
@@ -175,8 +203,11 @@ class SaleReturn extends Page
                     'mainUnitName' => $product?->main_unit_name ?: 'pc',
                     'subUnitName' => $hasSubUnit ? $product->sub_unit_name : null,
                     'factor' => $factor,
-                    'qtyMain' => intdiv($ordered, $factor),
-                    'qtySub' => $ordered % $factor,
+                    'qtyMain' => $hasImei ? count($soldImeis) : intdiv($ordered, $factor),
+                    'qtySub' => $hasImei ? 0 : $ordered % $factor,
+                    'hasImei' => $hasImei,
+                    'soldImeis' => $soldImeis,
+                    'selectedImeis' => $soldImeis,
                 ];
             })
             ->filter()

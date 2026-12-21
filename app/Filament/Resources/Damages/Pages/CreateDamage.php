@@ -25,13 +25,27 @@ class CreateDamage extends CreateRecord
         $product = Product::query()->with('inventory')->findOrFail($data['product_id']);
 
         $recorder = app(ProductDamageRecorder::class);
+        $imeis = [];
+
+        if ($product->has_imei) {
+            $imeis = array_values(array_filter(
+                is_array($data['imeis'] ?? null) ? $data['imeis'] : [],
+                fn (mixed $imei): bool => is_string($imei) || is_int($imei),
+            ));
+            $imeis = array_map(fn (mixed $imei): string => (string) $imei, $imeis);
+            $data['imeis'] = $imeis;
+            $data['main_unit_qty'] = count($imeis);
+            $data['sub_unit_qty'] = null;
+        }
 
         $mainUnitQty = max(0, (int) ($data['main_unit_qty'] ?? 0));
         $subUnitQty = $product->hasSubUnitStock()
             ? max(0, (int) ($data['sub_unit_qty'] ?? 0))
             : 0;
 
-        $totalInSubUnits = $recorder->quantityFromUnits($product, $mainUnitQty, $subUnitQty);
+        $totalInSubUnits = $product->has_imei
+            ? count($imeis)
+            : $recorder->quantityFromUnits($product, $mainUnitQty, $subUnitQty);
 
         if ($totalInSubUnits <= 0) {
             $message = __('Enter a damage quantity greater than zero.');
@@ -80,7 +94,12 @@ class CreateDamage extends CreateRecord
             $data['_main_unit_name'],
             $data['_sub_unit_name'],
             $data['_available_stock_in_text'],
+            $data['_has_imei'],
         );
+
+        if (! $product->has_imei) {
+            unset($data['imeis']);
+        }
 
         return $data;
     }
@@ -95,11 +114,9 @@ class CreateDamage extends CreateRecord
         try {
             return app(ProductDamageRecorder::class)->record($product, $data);
         } catch (RuntimeException $exception) {
-            if ($exception->getMessage() !== 'Damage quantity exceeds available stock.') {
-                throw $exception;
-            }
-
-            $message = __('Damage quantity cannot exceed available stock.');
+            $message = $exception->getMessage() === 'Damage quantity exceeds available stock.'
+                ? __('Damage quantity cannot exceed available stock.')
+                : __($exception->getMessage());
 
             Notification::make()
                 ->title($message)
@@ -108,6 +125,7 @@ class CreateDamage extends CreateRecord
 
             throw ValidationException::withMessages([
                 'data.main_unit_qty' => $message,
+                'data.imeis' => $message,
             ]);
         }
     }

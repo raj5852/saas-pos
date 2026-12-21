@@ -33,6 +33,8 @@ use RuntimeException;
     'purchase_cost',
     'product_details',
     'product_image',
+    'has_variant',
+    'has_imei',
 ])]
 class Product extends Model
 {
@@ -111,6 +113,14 @@ class Product extends Model
     public function returnListProducts(): HasMany
     {
         return $this->hasMany(ReturnListProduct::class);
+    }
+
+    /**
+     * @return HasMany<ProductImei, $this>
+     */
+    public function imeis(): HasMany
+    {
+        return $this->hasMany(ProductImei::class);
     }
 
     /**
@@ -973,6 +983,9 @@ class Product extends Model
             if (blank($product->product_code)) {
                 $product->product_code = static::generateProductCode($product->tenant_id);
             }
+
+            $product->has_variant ??= false;
+            $product->has_imei ??= false;
         });
     }
 
@@ -986,6 +999,8 @@ class Product extends Model
             'sale_price' => 'decimal:2',
             'sub_unit_sale_price' => 'decimal:2',
             'purchase_cost' => 'decimal:2',
+            'has_variant' => 'boolean',
+            'has_imei' => 'boolean',
         ];
     }
 }

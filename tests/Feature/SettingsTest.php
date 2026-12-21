@@ -28,7 +28,30 @@ test('settings page shows general and order sms tabs with placeholders', functio
         ->assertSee('{bill_no}')
         ->assertSee('Estimated SMS per order')
         ->assertSee('Preview with sample data')
-        ->assertSee('Available placeholders');
+        ->assertSee('Available placeholders')
+        ->assertSee('Has variant')
+        ->assertSee('Has IMEI');
+});
+
+test('settings saves has variant and has imei', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    Setting::current()->update(['company_name' => 'Demo Store']);
+
+    Livewire::test(Settings::class)
+        ->fillForm([
+            'has_variant' => true,
+            'has_imei' => true,
+        ])
+        ->call('save')
+        ->assertNotified();
+
+    $setting = Setting::current()->fresh();
+
+    expect($setting->has_variant)->toBeTrue()
+        ->and($setting->has_imei)->toBeTrue();
 });
 
 test('settings saves order sms template', function () {
