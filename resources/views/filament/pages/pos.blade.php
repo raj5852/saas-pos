@@ -1,5 +1,6 @@
 @php
     $currency = \App\Models\Setting::currencyName();
+    $hasImei = (bool) \App\Models\Setting::current()->has_imei;
     $inputClass = 'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500';
     $cellInputClass = 'block w-full min-w-0 rounded-md border border-brand/70 bg-white px-2 py-1.5 text-center text-sm text-gray-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-brand/50 dark:bg-gray-950 dark:text-white';
     $headerCellClass = 'border-r border-white/25 px-2 py-2.5 text-center text-sm font-semibold text-white last:border-r-0';
@@ -9,7 +10,8 @@
     class="grid gap-6 lg:grid-cols-12"
     x-data="{
         lines: $wire.$entangle('lines', false),
-        barcode: $wire.$entangle('barcodeInput', true),
+        barcode: $wire.$entangle('barcodeInput', false),
+        serial: $wire.$entangle('serialInput', false),
         cartTotal: '0.00',
         imeiDraft: {},
         imeiError: {},
@@ -212,6 +214,17 @@
                 this.$nextTick(() => this.$refs.barcodeScan?.focus())
             })
         },
+        submitSerial() {
+            const serial = (this.serial ?? '').trim()
+
+            if (! serial) {
+                return
+            }
+
+            $wire.appendProductLineBySerial(serial).then(() => {
+                this.$nextTick(() => this.$refs.serialScan?.focus())
+            })
+        },
         productQuery: '',
         productResults: [],
         productSearchOpen: false,
@@ -280,6 +293,25 @@
                     x-on:keydown.enter.prevent="submitBarcode()"
                 />
             </div>
+
+            @if ($hasImei)
+                <div class="relative">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-brand">
+                        <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" />
+                        </svg>
+                    </span>
+                    <input
+                        x-ref="serialScan"
+                        type="text"
+                        class="{{ $inputClass }} pl-10"
+                        placeholder="{{ __('Search Serial') }}"
+                        autocomplete="off"
+                        x-model="serial"
+                        x-on:keydown.enter.prevent="submitSerial()"
+                    />
+                </div>
+            @endif
 
             <div class="relative" x-on:click.outside="productSearchOpen = false">
                 <input
@@ -660,6 +692,16 @@
                 </label>
                 <input id="new_customer_email" type="email" class="{{ $modalInputClass }}" wire:model="new_customer_email" />
                 @error('new_customer_email')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-200" for="new_customer_phone">
+                    {{ __('Phone') }}
+                </label>
+                <input id="new_customer_phone" type="tel" class="{{ $modalInputClass }}" wire:model="new_customer_phone" />
+                @error('new_customer_phone')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
             </div>

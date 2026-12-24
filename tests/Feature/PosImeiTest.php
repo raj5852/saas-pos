@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductImei;
 use App\Models\Purchase;
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Unit;
@@ -56,6 +57,101 @@ test('scanning an unsold imei adds that product and tag', function () {
         ->and($page->lines[0]['imeis'])->toBe(['111111111111111'])
         ->and($page->lines[0]['qty_main'])->toBe(1)
         ->and($page->barcodeInput)->toBe('');
+});
+
+test('scanning an unsold serial adds that product and tag', function () {
+    [$page, $product] = posImeiPage();
+
+    $page->appendProductLineBySerial('111111111111111');
+
+    expect($page->lines)->toHaveCount(1)
+        ->and($page->lines[0]['product_id'])->toBe($product->id)
+        ->and($page->lines[0]['imeis'])->toBe(['111111111111111'])
+        ->and($page->lines[0]['qty_main'])->toBe(1)
+        ->and($page->serialInput)->toBe('');
+});
+
+test('scanning a second serial of the same product raises the line quantity', function () {
+    [$page, $product] = posImeiPage();
+
+    $page->appendProductLineBySerial('111111111111111');
+    $page->appendProductLineBySerial('222222222222222');
+
+    expect($page->lines)->toHaveCount(1)
+        ->and($page->lines[0]['product_id'])->toBe($product->id)
+        ->and($page->lines[0]['imeis'])->toBe(['111111111111111', '222222222222222'])
+        ->and($page->lines[0]['qty_main'])->toBe(2)
+        ->and($page->serialInput)->toBe('');
+});
+
+test('an unknown serial adds no pos line', function () {
+    [$page] = posImeiPage();
+
+    $page->appendProductLineBySerial('999999999999999');
+
+    expect($page->lines)->toBe([]);
+});
+
+test('a sold serial adds no pos line', function () {
+    [$page, $product, $customer, $account] = posImeiPage();
+
+    Order::record(
+        customer: $customer,
+        date: now()->toDateString(),
+        lines: [[
+            'product_id' => $product->id,
+            'main_sub_qty' => 1,
+            'qty_in_text' => '1 Pices',
+            'price' => 15000,
+            'net_amount' => 15000,
+            'imeis' => ['111111111111111'],
+        ]],
+        payments: [['account_id' => $account->id, 'amount' => 15000]],
+        walletPaid: 0,
+        discount: null,
+        isFlatDiscount: null,
+        discountAmount: 0,
+        note: null,
+    );
+
+    $page->appendProductLineBySerial('111111111111111');
+
+    expect($page->lines)->toBe([]);
+});
+
+test('a damaged serial adds no pos line', function () {
+    [$page, $product] = posImeiPage();
+
+    app(ProductDamageRecorder::class)->record($product, [
+        'product_id' => $product->id,
+        'main_unit_qty' => 1,
+        'sub_unit_qty' => null,
+        'main_sub_qty' => 1,
+        'main_sub_qty_in_text' => '1 Pices',
+        'date' => now()->toDateString(),
+        'note' => null,
+        'imeis' => ['111111111111111'],
+    ]);
+
+    $page->appendProductLineBySerial('111111111111111');
+
+    expect($page->lines)->toBe([]);
+});
+
+test('pos shows search serial only when imei is enabled', function () {
+    posImeiPage();
+
+    $this->get(Pos::getUrl())
+        ->assertOk()
+        ->assertDontSee('Search Serial');
+
+    Setting::current()->update(['has_imei' => true]);
+
+    $this->get(Pos::getUrl())
+        ->assertOk()
+        ->assertSee('Search Serial')
+        ->assertSee("\$entangle('serialInput', false)", false)
+        ->assertDontSee("\$entangle('serialInput', true)", false);
 });
 
 test('saving a pos sale with two unsold imeis marks those rows sold and sells stock fifo', function () {

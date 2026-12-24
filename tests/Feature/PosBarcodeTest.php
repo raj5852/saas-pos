@@ -179,6 +179,7 @@ test('saving a customer from pos selects the new customer', function () {
     $page = new Pos;
     $page->new_customer_name = 'Karim Store';
     $page->new_customer_email = 'karim@example.com';
+    $page->new_customer_phone = '01712223344';
     $page->new_customer_address = 'Dhaka';
     $page->new_customer_note = 'Walk-in';
     $page->new_customer_opening_receivable = '150';
@@ -191,6 +192,7 @@ test('saving a customer from pos selects the new customer', function () {
 
     expect($customer)->not->toBeNull()
         ->and($customer->email)->toBe('karim@example.com')
+        ->and($customer->phone)->toBe('01712223344')
         ->and($customer->wallet_balance)->toBe('130.00')
         ->and($customer->is_default)->toBeFalse()
         ->and($page->customer_id)->toBe($customer->id)
@@ -200,6 +202,18 @@ test('saving a customer from pos selects the new customer', function () {
         ->and($ledger->type)->toBe(CustomerLedgerType::Opening)
         ->and($ledger->credit)->toBe('130.00')
         ->and($ledger->debit)->toBe('0.00');
+});
+
+test('pos add customer modal shows a phone input', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $this->get(Pos::getUrl())
+        ->assertOk()
+        ->assertSee('id="new_customer_phone"', false)
+        ->assertSee(__('Phone'));
 });
 
 test('customer search returns at most twenty results', function () {

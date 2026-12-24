@@ -25,9 +25,11 @@ All damage writes and deletes go through `ProductDamageRecorder`. Never decremen
 
 If batch lines exist but cannot cover the full damage qty, throw. If there are no batch lines with stock, only inventory is updated (legacy path).
 
+An IMEI product requires unsold tags. Quantity is the tag count. Allocation uses those tags’ purchase batches, `damages.imeis` stores the tags, and each matching `product_imeis` row gets that `damage_id`.
+
 ## Delete flow
 
-`deleteRecord()` reverses allocations using stored JSON, then inventory, then deletes the damage row. Filament delete actions on list and edit must call this method.
+`deleteRecord()` reverses allocations using stored JSON, then inventory, then deletes the damage row. For an IMEI damage it also clears `damage_id` on those rows. Refuse when a damaged IMEI is no longer on this entry. Filament delete actions on list and edit must call this method.
 
 ## Verification
 

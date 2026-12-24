@@ -56,6 +56,8 @@ class Pos extends Page
 
     public string $barcodeInput = '';
 
+    public string $serialInput = '';
+
     public ?int $customer_id = null;
 
     public string $selectedCustomerName = '';
@@ -65,6 +67,8 @@ class Pos extends Page
     public string $new_customer_name = '';
 
     public string $new_customer_email = '';
+
+    public string $new_customer_phone = '';
 
     public string $new_customer_address = '';
 
@@ -186,6 +190,7 @@ class Pos extends Page
             $validated = $this->validate([
                 'new_customer_name' => ['required', 'string', 'max:255'],
                 'new_customer_email' => ['nullable', 'email', 'max:255'],
+                'new_customer_phone' => ['nullable', 'string', 'max:255'],
                 'new_customer_address' => ['nullable', 'string', 'max:2000'],
                 'new_customer_note' => ['nullable', 'string', 'max:2000'],
                 'new_customer_opening_receivable' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
@@ -201,6 +206,7 @@ class Pos extends Page
             $customer = Customer::query()->create([
                 'name' => $validated['new_customer_name'],
                 'email' => filled($validated['new_customer_email'] ?? null) ? $validated['new_customer_email'] : null,
+                'phone' => filled($validated['new_customer_phone'] ?? null) ? $validated['new_customer_phone'] : null,
                 'address' => filled($validated['new_customer_address'] ?? null) ? $validated['new_customer_address'] : null,
                 'note' => filled($validated['new_customer_note'] ?? null) ? $validated['new_customer_note'] : null,
                 'wallet_balance' => Customer::walletBalance(
@@ -225,6 +231,7 @@ class Pos extends Page
     {
         $this->new_customer_name = '';
         $this->new_customer_email = '';
+        $this->new_customer_phone = '';
         $this->new_customer_address = '';
         $this->new_customer_note = '';
         $this->new_customer_opening_receivable = '0';
@@ -270,16 +277,24 @@ class Pos extends Page
             return;
         }
 
-        if ($row->is_sold) {
-            Notification::make()
-                ->title(__('This IMEI is already sold'))
-                ->danger()
-                ->send();
-
+        if (! $this->appendUnsoldImei($row)) {
             return;
         }
 
-        if ($row->damage_id !== null) {
+        $this->barcodeInput = '';
+    }
+
+    public function appendProductLineBySerial(string $serial): void
+    {
+        $serial = preg_replace('/\s+/', '', trim($serial));
+
+        if (blank($serial)) {
+            return;
+        }
+
+        $row = ProductImei::query()->where('imei', $serial)->first();
+
+        if ($row === null) {
             Notification::make()
                 ->title(__('This IMEI is not in stock'))
                 ->danger()
@@ -288,9 +303,37 @@ class Pos extends Page
             return;
         }
 
-        $this->barcodeInput = '';
+        if (! $this->appendUnsoldImei($row)) {
+            return;
+        }
+
+        $this->serialInput = '';
+    }
+
+    private function appendUnsoldImei(ProductImei $row): bool
+    {
+        if ($row->is_sold) {
+            Notification::make()
+                ->title(__('This IMEI is already sold'))
+                ->danger()
+                ->send();
+
+            return false;
+        }
+
+        if ($row->damage_id !== null) {
+            Notification::make()
+                ->title(__('This IMEI is not in stock'))
+                ->danger()
+                ->send();
+
+            return false;
+        }
+
         $this->appendProductLine((int) $row->product_id);
         $this->addImeiToProductLine((int) $row->product_id, (string) $row->imei);
+
+        return true;
     }
 
     /**
