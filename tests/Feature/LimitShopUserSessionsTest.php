@@ -62,23 +62,43 @@ test('an expired shop session does not count toward the device limit', function 
         ->and(DB::table('sessions')->where('id', 'active-session')->exists())->toBeTrue();
 });
 
-test('another shop user sessions stay when this user logs in over the session limit', function () {
+test('a staff login over the shop session limit removes the oldest shop session', function () {
+    useDatabaseSessions();
+    config(['session.max_concurrent' => 2]);
+
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $owner = User::factory()->create(['tenant_id' => $tenant->id]);
+    $staff = User::factory()->staff()->create(['tenant_id' => $tenant->id]);
+
+    insertShopSession('owner-session', $owner, now()->subMinutes(12)->getTimestamp());
+    insertShopSession('staff-session', $staff, now()->subMinutes(2)->getTimestamp());
+
+    $this->get('/');
+
+    event(new Login('web', $owner, false));
+
+    expect(DB::table('sessions')->where('id', 'owner-session')->exists())->toBeFalse()
+        ->and(DB::table('sessions')->where('id', 'staff-session')->exists())->toBeTrue();
+});
+
+test('another shop sessions stay when this shop logs in over the session limit', function () {
     useDatabaseSessions();
     config(['session.max_concurrent' => 2]);
 
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
-    $otherUser = User::factory()->create(['tenant_id' => $tenant->id]);
+    $otherTenant = Tenant::query()->create(['name' => 'Other Store']);
+    $otherUser = User::factory()->create(['tenant_id' => $otherTenant->id]);
 
     insertShopSession('oldest-session', $user, now()->subMinutes(10)->getTimestamp());
     insertShopSession('newer-session', $user, now()->subMinutes(2)->getTimestamp());
-    insertShopSession('other-user-session', $otherUser, now()->subMinutes(12)->getTimestamp());
+    insertShopSession('other-shop-session', $otherUser, now()->subMinutes(12)->getTimestamp());
 
     $this->get('/');
 
     event(new Login('web', $user, false));
 
-    expect(DB::table('sessions')->where('id', 'other-user-session')->exists())->toBeTrue()
+    expect(DB::table('sessions')->where('id', 'other-shop-session')->exists())->toBeTrue()
         ->and(DB::table('sessions')->where('id', 'oldest-session')->exists())->toBeFalse();
 });
 

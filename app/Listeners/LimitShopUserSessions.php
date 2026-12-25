@@ -24,12 +24,13 @@ class LimitShopUserSessions
         $activeSince = now()->subMinutes((int) config('session.lifetime'))->getTimestamp();
 
         $otherSessionIds = DB::table('sessions')
-            ->where('user_id', $user->id)
-            ->where('id', '!=', $currentSessionId)
-            ->where('last_activity', '>=', $activeSince)
-            ->orderBy('last_activity')
-            ->orderBy('id')
-            ->pluck('id');
+            ->join('users', 'users.id', '=', 'sessions.user_id')
+            ->where('users.tenant_id', $user->tenant_id)
+            ->where('sessions.id', '!=', $currentSessionId)
+            ->where('sessions.last_activity', '>=', $activeSince)
+            ->orderBy('sessions.last_activity')
+            ->orderBy('sessions.id')
+            ->pluck('sessions.id');
 
         $allowedOtherSessions = max(1, (int) config('session.max_concurrent')) - 1;
 
