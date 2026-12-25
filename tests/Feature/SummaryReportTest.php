@@ -141,6 +141,20 @@ test('summary report aggregates between start and end month inclusive', function
         ->assertSee('Karim Mia');
 });
 
+test('summary report defaults the end month to this month', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $this->actingAs($user);
+
+    $page = new SummaryReport;
+    $page->mount();
+
+    expect($page->startMonth)->toBe('2026-01')
+        ->and($page->endMonth)->toBe('2026-03');
+});
+
 test('summary report top products subtract returned quantity and amount', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);

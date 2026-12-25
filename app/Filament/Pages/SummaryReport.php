@@ -50,7 +50,7 @@ class SummaryReport extends Page
             ?? now()->copy()->startOfYear()->format('Y-m');
 
         $this->endMonth = self::normalizeMonthInput($this->endMonth)
-            ?? now()->copy()->endOfYear()->format('Y-m');
+            ?? now()->format('Y-m');
     }
 
     public function getTitle(): string|Htmlable

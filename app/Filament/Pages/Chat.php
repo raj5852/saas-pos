@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Ai\Agents\PosSupportAgent;
 use App\Filament\Concerns\TranslatesNavigation;
+use App\Models\Setting;
 use App\Models\User;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -11,13 +12,13 @@ use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Ai\Contracts\ConversationStore;
 use Laravel\Ai\Contracts\VerifiesConversationOwnership;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
 use Throwable;
-use UnitEnum;
 
 class Chat extends Page
 {
@@ -34,9 +35,7 @@ class Chat extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Setting & Customize';
-
-    protected static ?int $navigationSort = 45;
+    protected static ?int $navigationSort = -1;
 
     protected static ?string $title = 'AI Support';
 
@@ -50,6 +49,8 @@ class Chat extends Page
 
     public ?string $errorMessage = null;
 
+    public int $aiCredit = 0;
+
     /**
      * @var list<array{id: string, title: string, preview: string, time: string}>
      */
@@ -62,7 +63,9 @@ class Chat extends Page
 
     public function mount(): void
     {
+        $this->refreshAiCredit();
         $this->refreshConversations();
+        $this->startNewChat();
     }
 
     public function getHeading(): string|Htmlable
@@ -126,12 +129,21 @@ class Chat extends Page
 
         $this->errorMessage = null;
 
+        if (! $this->shopHasAiCredit()) {
+            $this->refreshAiCredit();
+            $this->errorMessage = __('AI credit is finished.');
+
+            return;
+        }
+
         try {
             $agent = new PosSupportAgent;
 
             $response = $this->conversationId === null
                 ? $agent->forUser($user)->prompt($text)
                 : $agent->continue($this->conversationId, as: $user)->prompt($text);
+
+            $this->spendAiCredit();
 
             $this->conversationId = $response->conversationId;
             $this->composingNewChat = false;
@@ -141,6 +153,7 @@ class Chat extends Page
             }
 
             $this->refreshConversations();
+            $this->refreshAiCredit();
         } catch (Throwable $exception) {
             report($exception);
 
@@ -150,6 +163,7 @@ class Chat extends Page
             }
 
             $this->errorMessage = __('The assistant could not reply. Please try again.');
+            $this->refreshAiCredit();
         }
     }
 
@@ -161,7 +175,7 @@ class Chat extends Page
         return [
             'id' => 'welcome',
             'from' => 'ai',
-            'text' => 'আসসালামু আলাইকুম! আমি স্টোরা সহকারী। প্রোডাক্ট যোগ বা ব্র্যান্ড তৈরি কীভাবে করবেন জিজ্ঞাসা করুন, অথবা নিজের প্রশ্ন লিখুন।',
+            'text' => 'আসসালামু আলাইকুম। কীভাবে সাহায্য করতে পারি?',
             'time' => now()->format('g:i A'),
             'dateLabel' => __('Today'),
         ];
@@ -174,6 +188,47 @@ class Chat extends Page
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    private function refreshAiCredit(): void
+    {
+        $this->aiCredit = (int) Setting::current()->ai_credit;
+    }
+
+    private function shopHasAiCredit(): bool
+    {
+        return DB::transaction(function (): bool {
+            $setting = $this->lockedSetting();
+
+            return (int) $setting->ai_credit > 0;
+        });
+    }
+
+    private function spendAiCredit(): void
+    {
+        DB::transaction(function (): void {
+            $setting = $this->lockedSetting();
+
+            if ((int) $setting->ai_credit < 1) {
+                return;
+            }
+
+            $setting->ai_credit = (int) $setting->ai_credit - 1;
+            $setting->save();
+        });
+    }
+
+    private function lockedSetting(): Setting
+    {
+        $setting = Setting::query()->lockForUpdate()->first();
+
+        if ($setting !== null) {
+            return $setting;
+        }
+
+        $setting = Setting::current();
+
+        return Setting::query()->lockForUpdate()->findOrFail($setting->id);
     }
 
     private function ownsConversation(string $conversationId, User $user, ConversationStore $store): bool
@@ -228,6 +283,7 @@ class Chat extends Page
             ->where('conversation_id', $conversationId)
             ->orderBy('id')
             ->get()
+            ->filter(fn (ConversationMessage $message): bool => filled($message->content))
             ->map(function (ConversationMessage $message): array {
                 return [
                     'id' => $message->id,

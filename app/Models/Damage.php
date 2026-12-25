@@ -32,6 +32,17 @@ class Damage extends Model
     }
 
     /**
+     * @return array{damage_count_today: int, damage_count: int}
+     */
+    public static function summaryFigures(): array
+    {
+        return [
+            'damage_count_today' => static::query()->whereDate('date', now()->toDateString())->count(),
+            'damage_count' => static::query()->count(),
+        ];
+    }
+
+    /**
      * @return HasMany<ProductImei, $this>
      */
     public function productImeis(): HasMany

@@ -32,6 +32,7 @@ class EditTenant extends EditRecord
             'address' => $setting?->address,
             'phone' => $setting?->phone,
             'sms_count' => (int) ($setting?->sms_count ?? 0),
+            'ai_credit' => (int) ($setting?->ai_credit ?? 0),
             'whatsapp_number' => $tenant->tenantInfo?->whatsapp_number,
             'note' => $tenant->tenantInfo?->note,
         ];

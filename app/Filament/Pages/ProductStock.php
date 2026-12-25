@@ -6,6 +6,7 @@ use App\Filament\Actions\CurrentPageFilamentExportHeaderAction;
 use App\Filament\Concerns\TranslatesNavigation;
 use App\Filament\Resources\Products\Tables\ProductStockTable;
 use App\Models\Product;
+use App\Models\ProductInventory;
 use BackedEnum;
 use Barryvdh\DomPDF\PDF;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -66,6 +67,18 @@ class ProductStock extends Page implements HasTable
     public function getTitle(): string|Htmlable
     {
         return __('Stock');
+    }
+
+    /**
+     * @return array{product_count: int, sale_value: float, purchase_value: float}
+     */
+    public static function summaryFigures(): array
+    {
+        return [
+            'product_count' => Product::query()->count(),
+            'sale_value' => round((float) ProductInventory::query()->sum('sale_value'), 2),
+            'purchase_value' => round((float) ProductInventory::query()->sum('purchase_value'), 2),
+        ];
     }
 
     #[Unexposed]

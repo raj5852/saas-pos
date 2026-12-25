@@ -101,6 +101,7 @@ class Tenant extends Model
      *     whatsapp_number?: string|null,
      *     note?: string|null,
      *     sms_count?: int|string|null,
+     *     ai_credit?: int|string|null,
      * }  $data
      */
     public static function provision(array $data): self
@@ -131,6 +132,7 @@ class Tenant extends Model
             ]);
             $setting->tenant_id = $tenant->id;
             $setting->sms_count = self::smsCountFrom($data);
+            $setting->ai_credit = self::aiCreditFrom($data);
             $setting->save();
 
             (new TenantDefaultsSeeder)->run($tenant->id);
@@ -152,6 +154,7 @@ class Tenant extends Model
      *     whatsapp_number?: string|null,
      *     note?: string|null,
      *     sms_count?: int|string|null,
+     *     ai_credit?: int|string|null,
      * }  $data
      */
     public function syncShopDetails(array $data): void
@@ -196,6 +199,10 @@ class Tenant extends Model
                 $setting->sms_count = self::smsCountFrom($data);
             }
 
+            if (array_key_exists('ai_credit', $data)) {
+                $setting->ai_credit = self::aiCreditFrom($data);
+            }
+
             $setting->save();
 
             $this->tenantInfo()->updateOrCreate([], TenantInfo::attributesFrom($data));
@@ -222,6 +229,28 @@ class Tenant extends Model
         }
 
         return $count;
+    }
+
+    /**
+     * @param  array{ai_credit?: int|string|null}  $data
+     */
+    private static function aiCreditFrom(array $data): int
+    {
+        if (! array_key_exists('ai_credit', $data) || $data['ai_credit'] === null || $data['ai_credit'] === '') {
+            return 0;
+        }
+
+        $credit = $data['ai_credit'];
+
+        if (is_string($credit) && preg_match('/^\d+$/', $credit) === 1) {
+            $credit = (int) $credit;
+        }
+
+        if (! is_int($credit) || $credit < 0 || $credit > 999999999) {
+            throw new InvalidArgumentException('Enter a whole AI credit from 0 to 999999999.');
+        }
+
+        return $credit;
     }
 
     /**

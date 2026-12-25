@@ -115,7 +115,34 @@ test('the tenant create form shows whatsapp number and note', function () {
         ->assertOk()
         ->assertSee('WhatsApp number')
         ->assertSee('Note')
-        ->assertSee('SMS count');
+        ->assertSee('SMS count')
+        ->assertSee('AI credit');
+});
+
+test('the tenants list sums ai credits', function () {
+    $superadmin = User::factory()->superadmin()->create();
+
+    Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+        'ai_credit' => 80,
+    ]);
+    Tenant::provision([
+        'name' => 'Rahim Store',
+        'admin_email' => 'rahim@shop.test',
+        'admin_password' => 'secret-password',
+        'ai_credit' => 15,
+    ]);
+
+    $this->actingAs($superadmin)
+        ->get(ListTenants::getUrl(panel: 'superadmin'))
+        ->assertOk()
+        ->assertSee('AI credit')
+        ->assertSee('80')
+        ->assertSee('15')
+        ->assertSee('Sum')
+        ->assertSee('95');
 });
 
 test('superadmin users cannot access the shop panel', function () {

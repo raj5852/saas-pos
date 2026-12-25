@@ -450,13 +450,21 @@ class Sales extends Page implements HasTable
      */
     public function salesSummary(): array
     {
+        return self::summaryFigures();
+    }
+
+    /**
+     * @return array{sold_today: float, received_today: float, profit_today: float, total_sold: float}
+     */
+    public static function summaryFigures(): array
+    {
         $today = Order::query()->whereDate('date', now()->toDateString());
 
         return [
-            'sold_today' => round((float) $today->clone()->sum('receivable'), 2),
+            'sold_today' => round((float) $today->clone()->toBase()->selectRaw('SUM(receivable - product_returned) as sold_today')->value('sold_today'), 2),
             'received_today' => round((float) $today->clone()->sum('paid'), 2),
             'profit_today' => round((float) $today->clone()->sum('profit'), 2),
-            'total_sold' => round((float) Order::query()->sum('receivable'), 2),
+            'total_sold' => round((float) Order::query()->toBase()->selectRaw('SUM(receivable - product_returned) as total_sold')->value('total_sold'), 2),
         ];
     }
 

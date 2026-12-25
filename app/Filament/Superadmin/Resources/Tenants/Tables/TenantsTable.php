@@ -56,6 +56,12 @@ class TenantsTable
                     ->placeholder('—')
                     ->sortable()
                     ->summarize(Sum::make()),
+                TextColumn::make('setting.ai_credit')
+                    ->label('AI credit')
+                    ->numeric()
+                    ->placeholder('—')
+                    ->sortable()
+                    ->summarize(Sum::make()),
                 TextColumn::make('users_count')
                     ->label('Users')
                     ->counts('users')
