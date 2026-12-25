@@ -338,7 +338,7 @@ test('the shop login page shows the brand panel and the sign-in form', function 
         ->assertSee('shop-login-aside', false)
         ->assertSee(__('Log in to your shop'), false)
         ->assertSee(__('Run your entire shop from one powerful POS'), false)
-        ->assertSee(__('Unlimited Products'), false)
+        ->assertSee(__('Up to 5,000 products'), false)
         ->assertSee('type="email"', false)
         ->assertSee('type="password"', false)
         ->assertSee(route('guest.locale', 'bn'), false);

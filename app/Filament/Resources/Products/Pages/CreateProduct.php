@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\Unit;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,19 @@ class CreateProduct extends CreateRecord
     protected int $openingMainStock = 0;
 
     protected int $openingSubStock = 0;
+
+    #[Unexposed]
+    public function mount(): void
+    {
+        parent::mount();
+
+        $this->refuseWhenLimitReached(redirect: true);
+    }
+
+    protected function beforeCreate(): void
+    {
+        $this->refuseWhenLimitReached();
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -82,6 +96,8 @@ class CreateProduct extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         return DB::transaction(function () use ($data): Model {
+            $this->refuseWhenLimitReached();
+
             /** @var Product $product */
             $product = parent::handleRecordCreation($data);
 
@@ -93,5 +109,25 @@ class CreateProduct extends CreateRecord
 
             return $product;
         });
+    }
+
+    private function refuseWhenLimitReached(bool $redirect = false): void
+    {
+        if (! Product::hasReachedLimit()) {
+            return;
+        }
+
+        Notification::make()
+            ->title(__('Cannot create: this shop already has 5,000 products.'))
+            ->danger()
+            ->send();
+
+        if ($redirect) {
+            $this->redirect(ProductResource::getUrl('index'));
+
+            return;
+        }
+
+        $this->halt();
     }
 }

@@ -3,9 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="{{ __('Modern POS software for shops in Bangladesh. One unlimited plan—sales, stock, purchases, dues, and reports.') }}">
-
-    <title>{{ $title ?? config('app.name') }} — {{ __('All-in-One POS') }}</title>
+    @include('partials.marketing-seo')
 
     @include('partials.favicon')
 
@@ -82,7 +80,27 @@
 
     <footer class="bg-ink text-slate-400">
         <div class="mx-auto flex max-w-[1240px] flex-col gap-3 px-5 py-10 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <p>&copy; {{ now()->year }} {{ config('app.name') }}. {{ __('All rights reserved.') }}</p>
+            <div class="flex flex-col gap-1.5">
+                <p>&copy; {{ now()->year }} {{ config('app.name') }}. {{ __('All rights reserved.') }}</p>
+                <p>
+                    @if ($locale === 'bn')
+                        <a
+                            href="https://esolutionbangla.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="font-medium text-slate-300 transition hover:text-white"
+                        >ESolution Bd</a>{{ __('-era product') }}
+                    @else
+                        {{ __('A product of') }}
+                        <a
+                            href="https://esolutionbangla.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="font-medium text-slate-300 transition hover:text-white"
+                        >ESolution Bd</a>
+                    @endif
+                </p>
+            </div>
             <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="{{ __('About') }}">
                 <a href="{{ route('about') }}" class="transition hover:text-white">{{ __('About') }}</a>
                 <a href="{{ route('privacy') }}" class="transition hover:text-white">{{ __('Privacy Policy') }}</a>

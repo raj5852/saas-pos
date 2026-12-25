@@ -40,6 +40,8 @@ class Product extends Model
 {
     public const PRODUCT_CODE_LENGTH = 10;
 
+    public const MAX_PER_TENANT = 5000;
+
     use BelongsToTenant;
     use PurgesPublicUpload;
 
@@ -247,6 +249,11 @@ class Product extends Model
         }
 
         return $this->subUnitPriceFromMain((float) $this->sale_price);
+    }
+
+    public static function hasReachedLimit(): bool
+    {
+        return static::query()->count() >= self::MAX_PER_TENANT;
     }
 
     public static function generateProductCode(?int $tenantId = null): string

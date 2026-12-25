@@ -93,7 +93,7 @@
         <div class="mx-auto max-w-[1240px] px-5 sm:px-8">
             <div class="mx-auto max-w-2xl text-center">
                 <h2 class="text-3xl font-semibold tracking-[-0.8px] text-ink sm:text-4xl">{{ __('Simple, honest pricing') }}</h2>
-                <p class="mt-3 text-base text-stone-600">{{ __('One unlimited plan. Choose monthly, 6-month, or yearly billing.') }}</p>
+                <p class="mt-3 text-base text-stone-600">{{ __('One plan. Choose monthly, 6-month, or yearly billing.') }}</p>
                 <p class="mt-6 text-sm font-semibold text-ink">{{ __('All-in-One POS – Everything Unlimited') }}</p>
                 <p class="mt-1 text-sm text-stone-500">{{ __('Every feature included below—no upgrades required.') }}</p>
             </div>

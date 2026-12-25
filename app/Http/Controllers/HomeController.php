@@ -19,13 +19,20 @@ class HomeController extends Controller
 
         app()->setLocale($locale);
 
+        $durations = $this->durations();
+        $faqs = $this->faqs();
+
         return view('home', [
-            'durations' => $this->durations(),
+            'durations' => $durations,
             'features' => $this->features(),
             'reasons' => $this->reasons(),
-            'faqs' => $this->faqs(),
+            'faqs' => $faqs,
             'subscribeUrl' => $this->whatsappUrl(__('Hello, I want to subscribe.')),
             'whatsappNumber' => '+'.self::WHATSAPP_NUMBER,
+            'seoTitle' => config('app.name').' — '.__('POS software for shops in Bangladesh'),
+            'metaDescription' => __('POS software for shops in Bangladesh. Sales, stock, purchases, dues, IMEI, and reports. Up to 5,000 products. One plan, no per-seat fees.'),
+            'canonical' => route('home'),
+            'jsonLd' => $this->jsonLd($durations, $faqs),
         ]);
     }
 
@@ -92,7 +99,7 @@ class HomeController extends Controller
     private function features(): array
     {
         return [
-            __('Unlimited Products'),
+            __('Up to 5,000 products'),
             __('Unlimited Sales'),
             __('Unlimited Customers'),
             __('Unlimited Suppliers'),
@@ -105,6 +112,7 @@ class HomeController extends Controller
             __('Due Management'),
             __('Return Management'),
             __('Damage Management'),
+            __('IMEI / Serial number Management'),
             __('Customer Ledger'),
             __('Supplier Ledger'),
             __('Customer Reports'),
@@ -125,7 +133,7 @@ class HomeController extends Controller
         return [
             [
                 'title' => __('Built for retail & wholesale'),
-                'body' => __('Track sales, purchases, stock, dues, and accounts in one place—without product or user limits.'),
+                'body' => __('Track sales, purchases, stock, dues, and accounts in one place—up to 5,000 products with no per-seat fees.'),
             ],
             [
                 'title' => __('Accurate inventory & FIFO costing'),
@@ -167,6 +175,61 @@ class HomeController extends Controller
             [
                 'question' => __('Can I cancel my subscription?'),
                 'answer' => __('Yes. You can cancel at any time. Money already paid is not refunded.'),
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array{id: string, months: int, label: string, price: int, original: int, discount_label: ?string, savings: int, per_month: float, highlight: bool, whatsapp: string}>  $durations
+     * @param  list<array{question: string, answer: string}>  $faqs
+     * @return array<string, mixed>
+     */
+    private function jsonLd(array $durations, array $faqs): array
+    {
+        $prices = array_column($durations, 'price');
+
+        return [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'Organization',
+                    'name' => 'ESolution Bd',
+                    'url' => 'https://esolutionbangla.com/',
+                    'brand' => [
+                        '@type' => 'Brand',
+                        'name' => config('app.name'),
+                    ],
+                ],
+                [
+                    '@type' => 'SoftwareApplication',
+                    'name' => config('app.name'),
+                    'applicationCategory' => 'BusinessApplication',
+                    'operatingSystem' => 'Web',
+                    'description' => __('POS software for shops in Bangladesh. Sales, stock, purchases, dues, IMEI, and reports. Up to 5,000 products. One plan, no per-seat fees.'),
+                    'offers' => [
+                        '@type' => 'AggregateOffer',
+                        'priceCurrency' => 'BDT',
+                        'lowPrice' => (string) min($prices),
+                        'highPrice' => (string) max($prices),
+                        'offerCount' => count($durations),
+                    ],
+                    'publisher' => [
+                        '@type' => 'Organization',
+                        'name' => 'ESolution Bd',
+                        'url' => 'https://esolutionbangla.com/',
+                    ],
+                ],
+                [
+                    '@type' => 'FAQPage',
+                    'mainEntity' => array_map(fn (array $faq): array => [
+                        '@type' => 'Question',
+                        'name' => $faq['question'],
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => $faq['answer'],
+                        ],
+                    ], $faqs),
+                ],
             ],
         ];
     }
