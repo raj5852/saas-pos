@@ -51,6 +51,10 @@
                 <p class="mt-5 max-w-xl text-base leading-7 text-slate-400 sm:text-lg">
                     {{ config('app.name') }} is point-of-sale software for shops in Bangladesh. We help owners run sales, stock, purchases, and accounts from one place—without buying modules later.
                 </p>
+                <p class="mt-4 max-w-xl text-sm leading-6 text-slate-500">
+                    Developed and operated by
+                    <a href="https://esolutionbangla.com/" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-300 transition hover:text-white">ESolution Bd</a>.
+                </p>
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                     <a
                         href="{{ $whatsappUrl }}"

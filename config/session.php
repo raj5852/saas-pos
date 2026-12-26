@@ -36,6 +36,8 @@ return [
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
+    'max_concurrent' => (int) env('MAX_CONCURRENT_SESSIONS', 20),
+
     /*
     |--------------------------------------------------------------------------
     | Session Encryption

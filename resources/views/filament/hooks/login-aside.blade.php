@@ -1,7 +1,7 @@
 @php
     $locale = app()->getLocale();
     $points = [
-        __('Unlimited Products'),
+        __('Up to 5,000 products'),
         __('Sales Management'),
         __('Stock Management'),
     ];

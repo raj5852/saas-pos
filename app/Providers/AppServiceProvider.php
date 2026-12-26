@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\LimitShopUserSessions;
 use App\Listeners\RecordLoginHistory;
 use App\Models\Role;
 use App\Models\User;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(Login::class, [RecordLoginHistory::class, 'handleLogin']);
+        Event::listen(Login::class, [LimitShopUserSessions::class, 'handle']);
         Event::listen(Logout::class, [RecordLoginHistory::class, 'handleLogout']);
 
         Gate::before(function (User $user, string $ability, array $arguments = []): ?bool {
