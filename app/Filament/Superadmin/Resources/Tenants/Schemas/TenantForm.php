@@ -39,6 +39,14 @@ class TenantForm
                             ->maxValue(999999999)
                             ->default(0)
                             ->required(),
+                        TextInput::make('ai_credit')
+                            ->label('AI credit')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(999999999)
+                            ->default(0)
+                            ->required(),
                     ]),
                 Section::make('Shop login')
                     ->description('This user signs in at /user to run the POS.')

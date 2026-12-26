@@ -61,7 +61,8 @@ test('provisioning a tenant creates the shop user and settings', function () {
         ->and($setting->phone)->toBe('01700000000')
         ->and($setting->invoice_logo_type)->toBe(InvoiceLogoType::Both)
         ->and($setting->order_sms_template)->toBe(OrderSmsTemplate::defaultTemplate())
-        ->and($setting->sms_count)->toBe(0);
+        ->and($setting->sms_count)->toBe(0)
+        ->and($setting->ai_credit)->toBe(0);
 
     $userPanel = Filament::getPanel('user');
 
@@ -174,4 +175,40 @@ test('provisioning a tenant stores the sms count on settings', function () {
     ]))->toThrow(InvalidArgumentException::class);
 
     expect($setting?->fresh()->sms_count)->toBe(40);
+});
+
+test('provisioning a tenant stores the ai credit on settings', function () {
+    $tenant = Tenant::provision([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'admin_password' => 'secret-password',
+        'ai_credit' => 80,
+    ]);
+
+    $setting = Setting::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+
+    expect($setting?->ai_credit)->toBe(80);
+
+    $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'ai_credit' => 15,
+    ]);
+
+    expect($setting?->fresh()->ai_credit)->toBe(15);
+
+    $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+    ]);
+
+    expect($setting?->fresh()->ai_credit)->toBe(15);
+
+    expect(fn () => $tenant->syncShopDetails([
+        'name' => 'Karim Store',
+        'admin_email' => 'karim@shop.test',
+        'ai_credit' => -1,
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect($setting?->fresh()->ai_credit)->toBe(15);
 });

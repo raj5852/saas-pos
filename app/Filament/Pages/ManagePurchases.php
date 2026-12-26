@@ -88,6 +88,25 @@ class ManagePurchases extends Page implements HasTable
         return __('Manage Purchases');
     }
 
+    /**
+     * @return array{payable_today: float, paid_today: float, due_today: float, purchase_count_today: int, total_payable: float, total_paid: float, total_due: float, purchase_count: int}
+     */
+    public static function summaryFigures(): array
+    {
+        $today = Purchase::query()->whereDate('date', now()->toDateString());
+
+        return [
+            'payable_today' => round((float) $today->clone()->sum('payable'), 2),
+            'paid_today' => round((float) $today->clone()->sum('paid'), 2),
+            'due_today' => round((float) $today->clone()->sum('due'), 2),
+            'purchase_count_today' => $today->clone()->count(),
+            'total_payable' => round((float) Purchase::query()->sum('payable'), 2),
+            'total_paid' => round((float) Purchase::query()->sum('paid'), 2),
+            'total_due' => round((float) Purchase::query()->sum('due'), 2),
+            'purchase_count' => Purchase::query()->count(),
+        ];
+    }
+
     #[Unexposed]
     public function table(Table $table): Table
     {

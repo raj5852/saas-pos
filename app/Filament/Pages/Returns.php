@@ -77,6 +77,21 @@ class Returns extends Page implements HasTable
         return __('Returns');
     }
 
+    /**
+     * @return array{returned_today: float, return_count_today: int, total_returned: float, return_count: int}
+     */
+    public static function summaryFigures(): array
+    {
+        $today = ReturnList::query()->whereDate('sale_date', now()->toDateString());
+
+        return [
+            'returned_today' => round((float) $today->clone()->sum('total'), 2),
+            'return_count_today' => $today->clone()->count(),
+            'total_returned' => round((float) ReturnList::query()->sum('total'), 2),
+            'return_count' => ReturnList::query()->count(),
+        ];
+    }
+
     #[Unexposed]
     public function table(Table $table): Table
     {

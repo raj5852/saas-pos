@@ -70,6 +70,8 @@ class Setting extends Model
             $setting->locale ??= ShopLocale::English;
             $setting->last_purchase_bill_no ??= 0;
             $setting->last_invoice_no ??= 0;
+            $setting->sms_count ??= 0;
+            $setting->ai_credit ??= 0;
             $setting->has_variant ??= false;
             $setting->has_imei ??= false;
         });
@@ -234,6 +236,7 @@ class Setting extends Model
             'primary_color' => PanelColor::class,
             'locale' => ShopLocale::class,
             'sms_count' => 'integer',
+            'ai_credit' => 'integer',
             'last_purchase_bill_no' => 'integer',
             'last_invoice_no' => 'integer',
             'has_variant' => 'boolean',

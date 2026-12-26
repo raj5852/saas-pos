@@ -20,6 +20,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Ai\Concerns\HasConversations;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -30,7 +31,7 @@ class User extends Authenticatable implements FilamentUser
     public const IMPERSONATOR_SESSION_KEY = 'impersonator_id';
 
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasConversations, HasFactory, HasRoles, Notifiable;
 
     public function assignOwnerRole(): void
     {

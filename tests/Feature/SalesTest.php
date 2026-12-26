@@ -337,6 +337,34 @@ test('the sales summary shows today and the shop total in a row', function () {
         ->assertSee('600.00');
 });
 
+test('the sales summary subtracts returns from sold today and total sold', function () {
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+    $this->actingAs($user);
+
+    $customer = Customer::query()->create(['name' => 'Karim Mia']);
+
+    Order::query()->create([
+        'date' => now()->toDateString(),
+        'customer_id' => $customer->id,
+        'invoice_no' => 1,
+        'receivable' => 180,
+        'paid' => 180,
+        'product_returned' => 30,
+        'due' => 0,
+        'purchase_cost' => 100,
+        'profit' => 50,
+        'is_paid' => true,
+    ]);
+
+    expect(Sales::summaryFigures())
+        ->sold_today->toBe(150.0)
+        ->total_sold->toBe(150.0)
+        ->received_today->toBe(180.0)
+        ->profit_today->toBe(50.0);
+});
+
 test('sales export uses the sales on the current table page', function () {
     $tenant = Tenant::query()->create(['name' => 'Demo Store']);
     $user = User::factory()->create(['tenant_id' => $tenant->id]);
