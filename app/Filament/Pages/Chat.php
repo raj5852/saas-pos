@@ -14,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Laravel\Ai\Contracts\ConversationStore;
 use Laravel\Ai\Contracts\VerifiesConversationOwnership;
 use Laravel\Ai\Models\Conversation;
@@ -175,7 +176,7 @@ class Chat extends Page
         return [
             'id' => 'welcome',
             'from' => 'ai',
-            'text' => 'আসসালামু আলাইকুম। কীভাবে সাহায্য করতে পারি?',
+            'text' => 'Hello, কীভাবে সাহায্য করতে পারি?',
             'time' => now()->format('g:i A'),
             'dateLabel' => __('Today'),
         ];
@@ -268,13 +269,30 @@ class Chat extends Page
                     'id' => $conversation->id,
                     'title' => $conversation->title,
                     'preview' => $latest instanceof ConversationMessage
-                        ? (string) $latest->content
+                        ? $this->conversationPreview((string) $latest->content)
                         : '',
                     'time' => $conversation->updated_at?->diffForHumans(short: true) ?? '',
                 ];
             })
             ->values()
             ->all();
+    }
+
+    private function conversationPreview(string $content): string
+    {
+        $plain = html_entity_decode(
+            strip_tags(Str::markdown($content, [
+                'html_input' => 'strip',
+                'allow_unsafe_links' => false,
+            ])),
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8',
+        );
+
+        $plain = str_replace(['**', '__'], '', $plain);
+        $plain = preg_replace('/\s+/u', ' ', $plain) ?? $plain;
+
+        return trim($plain);
     }
 
     private function loadMessages(string $conversationId): void

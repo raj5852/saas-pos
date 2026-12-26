@@ -165,7 +165,8 @@ test('ai support opens a new chat even when older chats exist', function () {
 
     $this->get(Chat::getUrl())
         ->assertSuccessful()
-        ->assertSee('আসসালামু আলাইকুম। কীভাবে সাহায্য করতে পারি?')
+        ->assertSee('Hello, কীভাবে সাহায্য করতে পারি?')
+        ->assertDontSee('আসসালামু আলাইকুম। কীভাবে সাহায্য করতে পারি?')
         ->assertSee('অ্যাকাউন্ট ব্যালেন্স কত?')
         ->assertSee('How do I create a brand?')
         ->assertDontSee('selectConversation(this.conversations[0].id)', false);
@@ -414,6 +415,31 @@ test('a continued ai support chat keeps only the last 7 messages', function () {
         ->and($history)->not->toContain('Question 1')
         ->and($history)->not->toContain('Reply 1')
         ->and($history)->not->toContain('Question 2');
+});
+
+test('ai support chat list preview hides markdown from the last reply', function () {
+    PosSupportAgent::fake([
+        'পণ্য যোগ করার ধাপ: 1. **পণ্য** পেজে যান। [পণ্য খুলুন](/user/products)',
+    ]);
+
+    $tenant = Tenant::query()->create(['name' => 'Demo Store']);
+    $user = User::factory()->create(['tenant_id' => $tenant->id]);
+    $user->assignOwnerRole();
+
+    $this->actingAs($user);
+
+    $setting = Setting::current();
+    $setting->ai_credit = 5;
+    $setting->save();
+
+    $page = new Chat;
+    $page->mount();
+    $page->sendMessage('How do I add a product?', app(ConversationStore::class));
+
+    expect($page->conversations)->toHaveCount(1)
+        ->and($page->conversations[0]['preview'])->toBe('পণ্য যোগ করার ধাপ: 1. পণ্য পেজে যান। পণ্য খুলুন')
+        ->and($page->conversations[0]['preview'])->not->toContain('**')
+        ->and($page->conversations[0]['preview'])->not->toContain('/user/products');
 });
 
 test('a guest is sent to the panel login from ai support', function () {

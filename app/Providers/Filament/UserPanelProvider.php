@@ -115,6 +115,13 @@ class UserPanelProvider extends PanelProvider
             ])
             ->profile()
             ->userMenuItems([
+                Action::make('installApp')
+                    ->label(fn (): string => __('Install app'))
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->extraAttributes([
+                        'id' => 'shop-install-app',
+                    ])
+                    ->actionJs('window.shopInstallApp()'),
                 Action::make('leaveImpersonation')
                     ->label(fn (): string => __('Back to superadmin'))
                     ->icon(Heroicon::OutlinedArrowLeftEndOnRectangle)
@@ -146,7 +153,7 @@ class UserPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
-                fn (): string => Blade::render('@RegisterServiceWorkerScript'),
+                fn (): string => Blade::render('@RegisterServiceWorkerScript').view('filament.hooks.pwa-install')->render(),
             )
             ->plugin(
                 FilamentShieldPlugin::make()
