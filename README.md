@@ -1,58 +1,311 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SaaS POS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A powerful **Multi-Tenant Point of Sale (POS) SaaS Platform** built with Laravel 13 and Filament 5. Designed to help retail, wholesale, electronics, and other businesses manage sales, inventory, purchases, customers, suppliers, and finances from one platform.
 
-## About Laravel
+## Features
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### 1. Sales Management
+- Create and manage sales
+- Generate sales invoices
+- Partial and full payments
+- Due management
+- Sales returns and adjustments
+- Automatic SMS notifications after sales
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### 2. Product & Inventory Management
+- Product and category management
+- Stock management
+- Multiple units of measurement
+- Purchase batch management
+- FIFO-based costing
+- IMEI and serial number tracking
+- Damaged product management
+- Stock adjustments
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### 3. Purchase Management
+- Create and manage purchases
+- Purchase invoices
+- Supplier management
+- Purchase returns
+- Purchase reports
 
-## Learning Laravel
+### 4. Customer Management
+- Customer profiles
+- Customer ledger
+- Customer due tracking
+- Customer wallet and balance
+- Customer purchase history
+- Promotional SMS to customers
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 5. Supplier Management
+- Supplier profiles
+- Supplier ledger
+- Supplier due tracking
+- Supplier wallet and balance
+- Purchase history
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 6. Financial Management
+- Expense management
+- Payment management
+- Multiple payment accounts
+- Bank account management
+- Payment transaction history
+- Multiple shop owners
+- Owner investment management
+- Owner withdrawal management
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 7. Reports & Analytics
+- Sales reports
+- Purchase reports
+- Customer reports
+- Stock reports
+- Profit and loss reports
+- Expense reports
+- Financial summaries
 
-## Agentic Development
+### 8. User & Access Management
+- Multiple staff accounts
+- Role-based access control
+- Custom permissions
+- User management
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 9. SMS & Communication
+- Automatic SMS after successful sales
+- SMS notifications with invoice and due information
+- Promotional bulk SMS to customers
+
+### 10. SaaS & Multi-Tenant Management
+- Multi-tenant shop management
+- Dedicated shop panels
+- Superadmin panel
+- Subscription management
+- Shop management
+- Demo shop with seeded data
+
+### 11. Additional Features
+- English and Bangla language support
+- Dynamic software settings
+- Responsive user interface
+- AI Support
+
+## Tech Stack
+
+- **Backend:** Laravel 13
+- **Admin Panel:** Filament 5
+- **Frontend:** Blade / Livewire
+- **Database:** SQLite / MySQL
+- **Package Manager:** Composer / npm
+- **Build Tool:** Vite
+- **Architecture:** Multi-Tenant SaaS
+
+## Requirements
+
+- PHP 8.3+ (PHP 8.4 recommended)
+- Composer
+- Node.js 20+
+- npm
+- SQLite or MySQL
+- [Laravel Herd](https://herd.laravel.com/) (Optional)
+
+## Installation
+
+### 1. Clone the Repository
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <repository-url> saas-pos
+cd saas-pos
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### 2. Install Dependencies
 
-## Contributing
+```bash
+composer install
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 3. Configure Environment
 
-## Code of Conduct
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Update `APP_URL` in your `.env` file.
 
-## Security Vulnerabilities
+For Laravel Herd:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```env
+APP_URL=https://saas-pos.test
+```
+
+### 4. Install Frontend Dependencies
+
+```bash
+npm install
+npm run build
+```
+
+### 5. Database Configuration
+
+SQLite is the default database.
+
+Create the database file if it does not exist:
+
+```bash
+touch database/database.sqlite
+```
+
+For MySQL, update your `.env` file:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=saas_pos
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Make sure the MySQL database exists before running migrations.
+
+### 6. Run Migrations & Seed Demo Data
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+**Warning:** This command drops all existing tables and recreates the database. Use it only on a local or disposable database.
+
+### 7. Start the Application
+
+If you are using Laravel Herd, the application will be served automatically.
+
+Without Herd:
+
+```bash
+composer run dev
+```
+
+Open:
+
+```text
+http://localhost:8000
+```
+
+## Demo Login Credentials
+
+After running `php artisan migrate:fresh --seed`, you can access the application using the following credentials.
+
+### Shop Owner
+
+| Field | Value |
+|---|---|
+| Panel | Shop Panel |
+| URL | `/user` |
+| Email | `admin@admin.com` |
+| Password | `password123` |
+| Shop | Demo Store |
+
+### Superadmin
+
+| Field | Value |
+|---|---|
+| Panel | Superadmin Panel |
+| URL | `/superadmin` |
+| Email | `superadmin@admin.com` |
+| Password | `password` |
+
+**Note:** Demo credentials are for local development only. Change them before deploying to production.
+
+## Application Panels
+
+| Panel | URL | Description |
+|---|---|---|
+| Shop Panel | `/user` | Manage daily shop operations |
+| Superadmin Panel | `/superadmin` | Manage the SaaS platform |
+
+## Testing
+
+Run the test suite:
+
+```bash
+php artisan test --compact
+```
+
+Or:
+
+```bash
+php artisan test
+```
+
+## Useful Artisan Commands
+
+Clear application caches:
+
+```bash
+php artisan optimize:clear
+```
+
+Run migrations:
+
+```bash
+php artisan migrate
+```
+
+Rebuild frontend assets:
+
+```bash
+npm run build
+```
+
+Run the queue worker:
+
+```bash
+php artisan queue:work
+```
+
+## Project Structure
+
+```text
+saas-pos/
+├── app/
+│   ├── Filament/
+│   │   ├── Resources/
+│   │   └── Pages/
+│   ├── Models/
+│   ├── Providers/
+│   └── ...
+├── bootstrap/
+├── config/
+├── database/
+│   ├── migrations/
+│   ├── seeders/
+│   └── database.sqlite
+├── public/
+├── resources/
+│   ├── views/
+│   ├── css/
+│   └── js/
+├── routes/
+├── tests/
+├── .env.example
+├── composer.json
+├── package.json
+└── README.md
+```
+
+## Security
+
+- Never commit your `.env` file.
+- Use strong passwords in production.
+- Change default demo credentials.
+- Configure proper tenant access restrictions.
+- Keep Laravel and dependencies updated.
+- Configure HTTPS for production deployments.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is currently proprietary software. All rights reserved unless otherwise specified.
+
+---
+
+**Built with Laravel 13 and Filament 5.**
